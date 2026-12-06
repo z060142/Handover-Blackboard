@@ -7,7 +7,7 @@ const { Store } = require('./store');
 const { makeOps, OpError } = require('./ops');
 const { makeMcp } = require('./mcp');
 const { validateResponse, validateDoc, INTERACTIVE } = require('./schema');
-const { PAGE_CAP } = require('./store');
+const { PAGE_CAP, THEMES } = require('./store');
 const integrations = require('./integrations');
 const { renderGuide } = require('./guide');
 
@@ -98,6 +98,16 @@ function serveFile(res, file, extra = {}) {
       'Content-Length': st.size, 'Cache-Control': 'no-cache', ...extra,
     });
     fs.createReadStream(file).pipe(res);
+  });
+}
+
+// The UI pages carry the active theme on <html>, so the first paint already has the right look
+// (the pages switch it live afterwards, see public/themes.js).
+function servePage(res, file) {
+  fs.readFile(file, 'utf8', (err, html) => {
+    if (err) { send(res, 404, { error: 'not found' }); return; }
+    res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache' });
+    res.end(html.replace(/<html(?=[\s>])/i, `<html data-theme="${store.settings.theme}"`));
   });
 }
 
@@ -192,7 +202,7 @@ async function route(req, res) {
   if (p === '/api/boards' && m === 'GET') {
     const all = [...store.boards.values()].map((b) => store.summary(b))
       .sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
-    return send(res, 200, { boards: all });
+    return send(res, 200, { boards: all, theme: store.settings.theme });
   }
   const bm = p.match(/^\/api\/boards\/([^/]+)(?:\/([a-z-]+))?$/);
   if (bm) {
@@ -257,7 +267,9 @@ async function route(req, res) {
     const rel = p === '/' ? 'index.html' : decodeURIComponent(p).replace(/^\/+/, '');
     const file = path.resolve(PUBLIC, rel);
     if (!file.startsWith(PUBLIC + path.sep)) throw new OpError(404, 'not found');
-    return serveFile(res, file);
+    if (file.endsWith('.html')) return servePage(res, file);
+    // Bundled fonts are also used inside sandboxed agent HTML frames (opaque origin), which need CORS.
+    return serveFile(res, file, file.endsWith('.woff2') ? { 'Access-Control-Allow-Origin': '*' } : {});
   }
   throw new OpError(404, 'not found');
 }
@@ -361,7 +373,11 @@ async function admin(req, res, u, action, m) {
   }
   if (action === 'settings') {
     if (m === 'GET') return send(res, 200, { settings: store.settings, page_cap: PAGE_CAP });
-    if (m === 'POST') return send(res, 200, { settings: store.setSettings(await jsonBody(req)), page_cap: PAGE_CAP });
+    if (m === 'POST') {
+      const patch = await jsonBody(req);
+      if (patch.theme !== undefined && !THEMES.includes(patch.theme)) throw new OpError(422, `unknown theme; use one of: ${THEMES.join(', ')}`);
+      return send(res, 200, { settings: store.setSettings(patch), page_cap: PAGE_CAP });
+    }
   }
   if (action === 'log' && m === 'GET') {
     const n = Math.max(10, Math.min(2000, Number(u.searchParams.get('lines')) || 300));

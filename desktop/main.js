@@ -151,6 +151,15 @@ ipcMain.on('relaunch', () => { quitting = true; app.relaunch(); app.quit(); });
 ipcMain.on('open-data', () => shell.openPath(dataDir));
 ipcMain.on('open-log', () => shell.openPath(path.join(dataDir, 'server.log')));
 ipcMain.on('flash', () => { if (win && !win.isFocused()) win.flashFrame(true); });
+// The page's theme decides the colours of the window controls drawn over it.
+ipcMain.on('title-bar', (e, c) => {
+  const hex = /^#[0-9a-f]{6}$/i;
+  if (!win || !c || !hex.test(c.color) || !hex.test(c.symbolColor)) return;
+  try {
+    win.setTitleBarOverlay({ color: c.color, symbolColor: c.symbolColor, height: 40 });
+    if (hex.test(c.background)) win.setBackgroundColor(c.background); // shown while the window resizes
+  } catch {}
+});
 
 app.on('second-instance', showWindow);
 app.on('before-quit', () => { quitting = true; try { require('../server/server.js').stop(); } catch {} });

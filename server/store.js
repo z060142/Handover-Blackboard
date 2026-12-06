@@ -12,7 +12,8 @@ const HISTORY_KEEP = 50;    // versions kept per page
 const PAGE_RE = /^[A-Za-z][A-Za-z0-9_-]{0,23}$/;
 const STATUS_RANK = ['waiting', 'blocked', 'working', 'done', 'idle'];
 const INTERACTIVE_STORED = ['choice', 'form']; // html / popup sends are events only
-const DEFAULT_SETTINGS = { max_pages: 3, trust_mode: false };
+const THEMES = ['blackboard', 'whiteboard', 'terminal', 'hud', 'legend']; // looks of the viewer (public/themes.js)
+const DEFAULT_SETTINGS = { max_pages: 3, trust_mode: false, theme: 'blackboard' };
 
 function fileKey(sid) {
   const safe = sid.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 40);
@@ -44,6 +45,7 @@ class Store extends EventEmitter {
     try { Object.assign(this.settings, JSON.parse(fs.readFileSync(this.settingsFile, 'utf8'))); } catch {}
     this.settings.max_pages = clampPages(this.settings.max_pages);
     this.settings.trust_mode = !!this.settings.trust_mode;
+    if (!THEMES.includes(this.settings.theme)) this.settings.theme = DEFAULT_SETTINGS.theme;
     this.history = new Map(); // "<file_key>/<page>" -> versions (loaded on demand)
     this.boards = new Map(); // sid -> board
     this.byToken = new Map(); // token -> sid
@@ -124,8 +126,10 @@ class Store extends EventEmitter {
   setSettings(patch) {
     if (patch.max_pages !== undefined) this.settings.max_pages = clampPages(patch.max_pages);
     if (patch.trust_mode !== undefined) this.settings.trust_mode = !!patch.trust_mode;
+    if (THEMES.includes(patch.theme)) this.settings.theme = patch.theme;
     fs.writeFileSync(this.settingsFile, JSON.stringify(this.settings, null, 1));
-    this.emit('change', { sid: null, rev: 0, kind: 'settings' });
+    // Open viewers switch theme from this event, without a reload.
+    this.emit('change', { sid: null, rev: 0, kind: 'settings', theme: this.settings.theme });
     return this.settings;
   }
 
@@ -303,4 +307,4 @@ class Store extends EventEmitter {
   }
 }
 
-module.exports = { Store, fileKey, PAGE_CAP, PAGE_RE };
+module.exports = { Store, fileKey, PAGE_CAP, PAGE_RE, THEMES };

@@ -2,15 +2,16 @@
 // Opens showing the whole image; a click zooms in at that point (drag to pan, no scrollbars);
 // another click zooms back out. Esc or a click outside the frame closes it.
 
+// The --viewer-* variables are set by the themes (themes/<name>.css); the fallbacks are the blackboard.
 const CSS = `
-.viewer { position: fixed; inset: 0; z-index: 60; background: rgba(8, 6, 4, .86); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.viewer { position: fixed; inset: 0; z-index: 60; background: var(--viewer-veil, rgba(8, 6, 4, .86)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
 .viewer[hidden] { display: none; }
-.viewer-frame { position: relative; overflow: hidden; border: 8px solid #6b4a2f; border-radius: 6px; background: #1d1712; box-shadow: 0 12px 40px rgba(0, 0, 0, .5); touch-action: none; }
+.viewer-frame { position: relative; overflow: hidden; border: 8px solid var(--viewer-edge, #6b4a2f); border-radius: 6px; background: var(--viewer-bg, #1d1712); box-shadow: 0 12px 40px rgba(0, 0, 0, .5); touch-action: none; }
 .viewer-frame img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; user-select: none; -webkit-user-drag: none; cursor: zoom-in; }
 .viewer-frame.zoomed img { cursor: grab; }
 .viewer-frame.zoomed.dragging img { cursor: grabbing; }
 .viewer-frame.animate img { transition: transform .18s ease-out; }
-.viewer-hint { color: #d9c8ad; font-size: 13px; }
+.viewer-hint { color: var(--viewer-hint, #d9c8ad); font-size: 13px; }
 `;
 
 let root, frame, img, hint;
@@ -131,11 +132,12 @@ export function openViewer(src, alt = '') {
 }
 
 // Open an inline <svg> (e.g. a flowchart) in the viewer: copy it into a standalone image,
-// resolving the page's CSS variables and the few class styles it relies on.
+// resolving the page's CSS variables (the active theme's values) and the few class styles it relies on.
 export function openSvgElement(svg, alt = '') {
   const cs = getComputedStyle(svg);
   const vb = svg.viewBox.baseVal;
-  const bg = getComputedStyle(document.documentElement).getPropertyValue('--slate').trim() || '#2c4436';
+  const root = getComputedStyle(document.documentElement);
+  const bg = root.getPropertyValue('--viewer-paper').trim() || root.getPropertyValue('--slate').trim() || '#2c4436';
   const css = `svg{font-family:${cs.fontFamily};font-size:${cs.fontSize}}`
     + '.flow-label-bg{fill:var(--slate-deep, #1f3328);opacity:.9}.flow-edge-label{font-size:12px}';
   const resolve = (s) => s.replace(/var\(--([a-z0-9-]+)(?:,\s*([^)]+))?\)/gi, (m, k, def) => cs.getPropertyValue(`--${k}`).trim() || (def || '').trim() || m);

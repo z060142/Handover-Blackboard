@@ -1,5 +1,6 @@
 import { blockHtml, threadHtml, inline, esc, md, htmlDoc, gridStyle } from './render.js';
 import { openViewer, openSvgElement } from './zoom.js';
+import { applyTheme, themeWord } from './themes.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const STATUS = {
@@ -37,7 +38,9 @@ async function api(path, opt = {}) {
 }
 
 async function loadList() {
-  state.list = (await api('/api/boards')).boards;
+  const r = await api('/api/boards');
+  state.list = r.boards;
+  setTheme(r.theme);
   const visible = visibleList();
   if (!state.current || !state.list.some((b) => b.session_id === state.current)) {
     const fromHash = sidFromHash();
@@ -76,6 +79,16 @@ function markSeen(sid) {
   localStorage.setItem('hb.seenp', JSON.stringify(state.seenPage));
 }
 
+// ---------- theme ----------
+// Switch the look live (no reload), then redraw everything: SVG images, flowcharts and agent
+// HTML were drawn with the old theme's colours and strokes.
+function setTheme(name) {
+  if (!applyTheme(name)) return;
+  $('#board').dataset.page = ''; // skip the block-level diff
+  renderPlates();
+  renderBoard();
+}
+
 function select(sid) {
   if (sid === state.current) return;
   state.current = sid;
@@ -95,7 +108,7 @@ function connect() {
   es.onmessage = (e) => {
     const ev = JSON.parse(e.data);
     if (ev.type !== 'board') return;
-    if (ev.kind === 'settings') { if (state.current) loadBoard(state.current); return; }
+    if (ev.kind === 'settings') { if (ev.theme) setTheme(ev.theme); if (state.current) loadBoard(state.current); return; }
     if (ev.kind === 'removed') { state.boards.delete(ev.sid); if (state.current === ev.sid) state.current = null; loadList(); return; }
     refreshList();
     if (ev.sid === state.current) loadBoard(ev.sid);
@@ -145,7 +158,7 @@ function renderPlates() {
   const waiting = state.list.filter((b) => !b.archived && b.status === 'waiting').length;
   document.title = waiting ? `(${waiting}) Handover Blackboard` : 'Handover Blackboard';
   if (!vis.length) {
-    el.innerHTML = `<span class="plates-empty">${state.showArchived ? '沒有封存的黑板' : ''}</span>`;
+    el.innerHTML = `<span class="plates-empty">${state.showArchived ? esc(themeWord('emptyArchived')) : ''}</span>`;
   } else {
     el.innerHTML = vis.map((b) => {
       const st = STATUS[b.status] || STATUS.idle;
@@ -154,7 +167,7 @@ function renderPlates() {
         <span class="dot"></span><span class="plate-name">${esc(b.name)}</span>${unseen ? '<span class="new">新</span>' : ''}</button>`;
     }).join('');
   }
-  $('#btn-archived').textContent = state.showArchived ? '回到黑板' : `已封存${state.list.some((b) => b.archived) ? ` (${state.list.filter((b) => b.archived).length})` : ''}`;
+  $('#btn-archived').textContent = state.showArchived ? themeWord('back') : `已封存${state.list.some((b) => b.archived) ? ` (${state.list.filter((b) => b.archived).length})` : ''}`;
 }
 
 $('#plates').addEventListener('click', (e) => {
@@ -176,7 +189,7 @@ function relTime(iso) {
 function emptyHtml() {
   const origin = location.origin;
   return `<div class="empty">
-    <h1 class="chalk-title">${state.showArchived ? '沒有封存的黑板' : '黑板還是空的'}</h1>
+    <h1 class="chalk-title">${esc(themeWord(state.showArchived ? 'emptyArchived' : 'empty'))}</h1>
     ${state.showArchived ? '' : `<p>等 agent 來註冊它的黑板。讓 agent 連上 MCP：</p>
     <pre class="code"><code>claude mcp add --transport http blackboard ${esc(origin)}/mcp</code></pre>
     <p>或直接用 HTTP API，說明在 <a href="/api/spec" target="_blank">${esc(origin)}/api/spec</a></p>`}
@@ -242,7 +255,7 @@ function renderBoard() {
     });
   } else {
     root.innerHTML = `${head}<div class="grid" style="${gridStyle(doc)}">
-      ${blocks.length ? blocks.map(([, html]) => html).join('') : '<div class="board-blank">（agent 已註冊，黑板還沒寫東西）</div>'}
+      ${blocks.length ? blocks.map(([, html]) => html).join('') : `<div class="board-blank">${esc(themeWord('blank'))}</div>`}
     </div>`;
     root.dataset.page = ctx.sid;
     const g = $('.grid', root);
@@ -615,4 +628,7 @@ setInterval(() => {
 }, 30000);
 
 if (document.fonts) document.fonts.ready.then(scheduleFit);
+// A theme switch brings in other fonts later: fit again whenever a batch of fonts has loaded.
+if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', scheduleFit);
+applyTheme(document.documentElement.dataset.theme); // the server put the active theme on <html>
 connect();

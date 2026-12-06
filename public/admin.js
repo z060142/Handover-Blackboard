@@ -1,4 +1,5 @@
 import { openViewer, openSvgElement } from './zoom.js';
+import { THEMES, applyTheme, currentTheme, themeWord } from './themes.js';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const STATUS = { working: '進行中', waiting: '等你回覆', blocked: '卡住', done: '完成', idle: '閒置' };
@@ -67,6 +68,7 @@ async function refresh() {
     const [s, b] = await Promise.all([api('/api/admin/status'), api('/api/admin/boards')]);
     state.status = s;
     state.boards = b.boards;
+    setTheme(s.settings.theme);
     renderOverview();
     renderBoards();
     renderConnect();
@@ -199,6 +201,37 @@ $('#rows').addEventListener('click', async (e) => {
         break;
       default:
     }
+  } catch (err) { toast(err.message, true); }
+});
+
+// ---------- appearance (theme) ----------
+function setTheme(name) {
+  // The version preview is drawn in the theme too: reload it when the theme changed.
+  if (applyTheme(name) && state.hist) $('#hist-frame').contentWindow?.location.reload();
+  renderThemes();
+}
+// One swatch per theme: the miniature is drawn by admin.css from data-swatch, the names and
+// descriptions come from the wording table in themes.js.
+function renderThemes() {
+  const list = $('#theme-list');
+  const cur = currentTheme();
+  if (!list.children.length) {
+    list.innerHTML = THEMES.map((t) => `<button type="button" class="theme-opt" role="radio" data-pick="${t}">
+      <span class="swatch" data-swatch="${t}" aria-hidden="true"><i class="sw-tab"></i><i class="sw-board"><i class="sw-title"></i><i class="sw-line"></i><i class="sw-line s"></i><i class="sw-dots"></i></i><i class="sw-ledge"></i></span>
+      <b>${esc(themeWord('name', t))}</b><span class="theme-desc">${esc(themeWord('desc', t))}</span></button>`).join('');
+  }
+  for (const b of list.children) { b.classList.toggle('on', b.dataset.pick === cur); b.setAttribute('aria-checked', b.dataset.pick === cur); }
+  // Themed wording (the table in themes.js): the way back, and the tab that lists the boards.
+  $('.back').textContent = `← ${themeWord('back')}`;
+  $('#tabs [data-tab="boards"]').textContent = themeWord('surface').replace(/^[a-z]/, (c) => c.toUpperCase());
+}
+$('#theme-list').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-pick]');
+  if (!b || b.dataset.pick === currentTheme()) return;
+  try {
+    const r = await api('/api/admin/settings', { method: 'POST', body: { theme: b.dataset.pick } });
+    setTheme(r.settings.theme);
+    toast(`外觀：${themeWord('name', r.settings.theme)}`); // new UI string (i18n)
   } catch (err) { toast(err.message, true); }
 });
 
@@ -503,4 +536,5 @@ setInterval(() => { if (state.tab === 'overview' || state.tab === 'boards') refr
 
 const initial = location.hash.slice(1);
 if (['overview', 'boards', 'agents', 'connect', 'settings', 'log', 'about'].includes(initial)) showTab(initial);
+applyTheme(document.documentElement.dataset.theme); // the server put the active theme on <html>
 connect();

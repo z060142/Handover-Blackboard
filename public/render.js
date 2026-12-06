@@ -3,6 +3,7 @@
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 import { flowSvg } from './flow.js';
+import { themeVars, themeFrame } from './themes.js';
 
 const COLORS = ['yellow', 'pink', 'red', 'blue', 'green', 'orange', 'muted'];
 
@@ -141,7 +142,7 @@ const R = {
   },
 
   // Inline SVG is shown as an <img>, so its scripts, event handlers and external loads never run.
-  // var(--pink) etc. become the board's chalk colours; the default colour is chalk white.
+  // var(--pink) etc. become the active theme's colours; the default colour is its text colour.
   svg: (b) => R.image({ src: svgDataUri(b.svg), alt: b.alt, caption: b.caption, fit: b.fit }),
 
   flow: (b) => flowSvg(b),
@@ -220,9 +221,8 @@ const R = {
     </div>`,
 };
 
-const CHALK = { chalk: '#efece2', 'chalk-2': 'rgba(239,236,226,.78)', 'chalk-dim': 'rgba(239,236,226,.52)', 'chalk-line': 'rgba(239,236,226,.24)',
-  yellow: '#f4dc7a', pink: '#f4a3b8', red: '#ef8075', blue: '#95cbef', green: '#addf9f', orange: '#f4b676' };
 function svgDataUri(svg) {
+  const CHALK = themeVars().colors;
   let s = String(svg).replace(/var\(--([a-z0-9-]+)\)/gi, (m, k) => CHALK[k] || m);
   if (!/<svg[^>]*\scolor=/i.test(s)) s = s.replace(/<svg(?=[\s>])/i, `<svg color="${CHALK.chalk}"`);
   const bytes = new TextEncoder().encode(s);
@@ -238,10 +238,11 @@ const trustOff = () => '<div class="trust-off">放權模式已關閉，這個區
 // window.blackboard.send(value) delivers value to the agent's inbox; the page also reports
 // its content size so the board can tell the agent when it overflows its cell.
 export function htmlDoc(html, { scroll = false } = {}) {
-  const csp = `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https:; img-src data: blob: https: ${location.origin}; font-src data: https:; media-src data: blob: https:; form-action 'none'`;
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${esc(csp)}"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@300;400;700&display=swap">
-<style>:root{color-scheme:dark;--chalk:#efece2;--chalk-2:rgba(239,236,226,.78);--chalk-dim:rgba(239,236,226,.52);--yellow:#f4dc7a;--pink:#f4a3b8;--red:#ef8075;--blue:#95cbef;--green:#addf9f;--orange:#f4b676;--slate:#2c4436}
-html,body{margin:0;${scroll ? '' : 'height:100%;overflow:hidden;'}background:transparent;color:var(--chalk);font-family:'LXGW WenKai TC','Klee One','Microsoft JhengHei UI','PingFang TC','Noto Sans TC',sans-serif;font-size:15px;line-height:1.5}</style>
+  const t = themeFrame(); // the active theme: fonts, colour scheme, colour variables
+  const csp = `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https:; img-src data: blob: https: ${location.origin}; font-src data: https: ${location.origin}; media-src data: blob: https:; form-action 'none'`;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${esc(csp)}">${t.links}
+<style>${t.css}
+html,body{margin:0;${scroll ? '' : 'height:100%;overflow:hidden;'}background:transparent;color:var(--chalk);font-family:${t.font};font-size:15px;line-height:1.5}</style>
 <script>(()=>{const post=(m)=>parent.postMessage(Object.assign({__hb:1},m),'*');let last=0;
 window.blackboard={send(value){const t=Date.now();if(t-last<400)return false;last=t;post({type:'send',value});return true;}};
 const size=()=>{const d=document.documentElement;post({type:'size',w:d.scrollWidth,h:d.scrollHeight});};
