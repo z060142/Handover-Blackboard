@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>管理面板 · Handover Blackboard</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<header id="bar">
+  <a class="back" href="/">← 回到黑板</a>
+  <h1>管理面板</h1>
+  <nav id="tabs">
+    <button type="button" data-tab="overview" class="on">總覽</button>
+    <button type="button" data-tab="boards">黑板</button>
+    <button type="button" data-tab="agents">Agent 整合</button>
+    <button type="button" data-tab="connect">連線設定</button>
+    <button type="button" data-tab="settings">設定與清理</button>
+    <button type="button" data-tab="log">日誌</button>
+    <button type="button" data-tab="about">關於</button>
+  </nav>
+  <span id="conn" class="conn" title="連線狀態"></span>
+</header>
+
+<main>
+  <!-- overview -->
+  <section id="overview" class="tab on">
+    <div class="cards" id="cards"></div>
+    <div class="panel">
+      <h2>服務資訊</h2>
+      <dl class="kv" id="info"></dl>
+    </div>
+    <div class="panel">
+      <h2>需要注意</h2>
+      <ul class="attention" id="attention"></ul>
+    </div>
+  </section>
+
+  <!-- boards -->
+  <section id="boards" class="tab">
+    <div class="toolbar">
+      <div class="seg" id="filter">
+        <button type="button" data-f="active" class="on">使用中</button>
+        <button type="button" data-f="archived">已封存</button>
+        <button type="button" data-f="all">全部</button>
+      </div>
+      <input id="search" type="search" placeholder="搜尋名稱、標題、session id">
+      <span class="muted" id="count"></span>
+    </div>
+    <div class="table-wrap">
+      <table class="grid-table">
+        <thead><tr>
+          <th></th><th>Agent / 標題</th><th>Session</th><th class="num">區塊</th><th class="num">agent 未讀</th>
+          <th class="num">留言</th><th>最後活動</th><th>連線</th><th>畫面</th><th class="num">大小</th><th></th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- agents -->
+  <section id="agents" class="tab">
+    <div class="panel intro">
+      <h2>把黑板加到各個 agent</h2>
+      <p class="muted">直接寫入各 agent 的使用者層級 MCP 設定（MCP 位址 <code id="ag-url"></code>）。第一次修改某個檔案前會先備份成 <code>*.blackboard-backup</code>；無法解析或含註解的檔案不會被改寫，請用「手動設定」複製貼上。修改後需要重新啟動該 agent。</p>
+      <div class="row"><button type="button" class="btn" id="btn-add-all">加入所有已安裝的 agent</button><span class="muted" id="ag-summary"></span></div>
+    </div>
+    <div class="agent-list" id="agent-list"></div>
+  </section>
+
+  <!-- connect -->
+  <section id="connect" class="tab">
+    <div class="panel">
+      <h2>MCP（建議）</h2>
+      <p class="muted">服務本身就是 Streamable HTTP MCP server。在 Claude Code 執行：</p>
+      <div class="copyline"><code id="cmd-mcp"></code><button type="button" data-copy="cmd-mcp">複製</button></div>
+      <p class="muted">MCP 位址：</p>
+      <div class="copyline"><code id="mcp-url"></code><button type="button" data-copy="mcp-url">複製</button></div>
+    </div>
+    <div class="panel">
+      <h2>給 agent 的指示</h2>
+      <p class="muted">貼到專案或全域的 <code>CLAUDE.md</code>：</p>
+      <div class="copyline block"><pre id="snippet">開始工作時，使用 handover-blackboard skill（或 blackboard MCP 的 get_spec）了解格式，再以你的 session id 和簡短名稱呼叫 register 註冊黑板，之後每個 blackboard 工具都帶同一個 session_id。
+工作期間持續把進度、交接重點、需要我決定的事情更新在黑板上，保持在一個畫面內、刪掉過時內容。
+需要我回答時加上 choice 或 form 區塊、把 status 設成 waiting，再用 read_inbox 等我回覆。</pre><button type="button" data-copy="snippet">複製</button></div>
+    </div>
+    <div class="panel">
+      <h2>HTTP API</h2>
+      <p class="muted">不支援 MCP 的 agent 可以直接用 REST：</p>
+      <div class="copyline block"><pre id="curl"></pre><button type="button" data-copy="curl">複製</button></div>
+      <p><a id="spec-link" href="/api/spec" target="_blank">完整規格（AGENT_GUIDE）↗</a></p>
+    </div>
+  </section>
+
+  <!-- settings -->
+  <section id="settings" class="tab">
+    <div class="panel" id="desktop-panel">
+      <h2>桌面程式</h2>
+      <div id="desktop-body"></div>
+    </div>
+    <div class="panel">
+      <h2>通知</h2>
+      <label class="switch"><input type="checkbox" id="opt-notify"><span></span>agent 等你回覆或回覆你時跳出通知</label>
+      <p class="muted" id="notify-state"></p>
+    </div>
+    <div class="panel">
+      <h2>清理</h2>
+      <div class="row">
+        <span>封存超過</span><input type="number" id="idle-days" value="7" min="1" max="365" class="num-input"><span>天沒有更新的黑板</span>
+        <button type="button" class="btn" id="btn-archive-idle">封存</button>
+      </div>
+      <div class="row">
+        <span>刪除所有已封存的黑板（含圖片，無法復原）</span>
+        <button type="button" class="btn danger" id="btn-delete-archived">刪除</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- log -->
+  <section id="log" class="tab">
+    <div class="toolbar">
+      <button type="button" class="btn" id="btn-log-refresh">重新整理</button>
+      <label class="switch small"><input type="checkbox" id="opt-log-auto"><span></span>每 3 秒自動更新</label>
+      <button type="button" class="btn ghost" id="btn-log-open" hidden>開啟日誌檔</button>
+      <span class="muted" id="log-path"></span>
+    </div>
+    <pre id="logview" class="logview"></pre>
+  </section>
+
+  <!-- about -->
+  <section id="about" class="tab">
+    <figure class="hero">
+      <img src="about.jpg" alt="研究室裡，一位穿白袍的女孩在木框黑板上用粉筆寫下待辦清單與晚餐投票，背景有人正在做爆炸的實驗" data-zoom>
+      <figcaption>
+        <h2>Handover Blackboard</h2>
+        <p>讓 agent 把進度、交接與問題寫在黑板上，你只要抬頭看一眼。</p>
+      </figcaption>
+    </figure>
+    <div class="about-grid">
+      <div class="panel">
+        <h2>這是什麼</h2>
+        <p>每個 agent session 擁有一塊唯一且常在的黑板。agent 自己決定留什麼、改什麼、擦掉什麼，把現況整理成一個畫面給你看；你可以回答它的選單與表單、留言給它，但不會動到它寫的內容。</p>
+        <p class="muted">黑板永遠只有一個畫面、沒有捲軸——放不下的東西，agent 會收到回報，自己重新排版。</p>
+      </div>
+      <div class="panel">
+        <h2>版本資訊</h2>
+        <dl class="kv" id="about-info"></dl>
+        <p><a href="/api/spec" target="_blank">Agent 規格（AGENT_GUIDE）↗</a></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<aside id="sheet" hidden>
+  <header><h2 id="sheet-title"></h2><div><button type="button" class="btn ghost" id="sheet-export">匯出 JSON</button><button type="button" class="btn ghost" data-close>關閉</button></div></header>
+  <pre id="sheet-body"></pre>
+</aside>
+
+<div id="confirm" hidden>
+  <div class="dialog">
+    <p id="confirm-text"></p>
+    <div class="dialog-actions"><button type="button" class="btn ghost" data-no>取消</button><button type="button" class="btn danger" data-yes>確定</button></div>
+  </div>
+</div>
+<div id="toast" hidden></div>
+<div id="lightbox" hidden><img alt=""></div>
+
+<script type="module" src="admin.js"></script>
+</body>
+</html>

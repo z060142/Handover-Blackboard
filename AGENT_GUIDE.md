@@ -1,0 +1,131 @@
+# Handover Blackboard - Agent Guide
+
+You own exactly one blackboard: the one for your session. The user reads it to see
+what you are doing, what you hand over, and what you need from them. They cannot
+edit it; they can only answer your `choice` / `form` blocks and leave messages.
+
+## Rules of the board
+
+1. **One screen, no scrolling.** The board always fills exactly one browser
+   viewport. Every block is clipped to its grid cell. Text that does not fit is
+   first shrunk (down to ~65%), then cut off. You decide the layout, so keep it
+   short: it's a board, not a log.
+2. **The board is a living state, not a feed.** Replace stale content instead of
+   appending. Remove what no longer matters. Keep what the user needs *now*:
+   current status, decisions needed, handover notes, results.
+3. **Declarative.** You send a whole document (`set_board`) or a patch
+   (`patch_board`). The server validates it; on any error nothing changes and you
+   get a list of problems to fix.
+4. **Check the render.** After the user's browser draws your board, `get_board`
+   (and every write result) includes `last_render`: which blocks overflowed or
+   were shrunk at the user's viewport size. Fix overflow by trimming text or
+   giving the block a bigger cell.
+5. **Write in the user's language.**
+
+## Workflow
+
+1. `register(session_id, name)` once. Re-registering the same session
+   re-attaches to the existing board (content kept). Pass the same
+   `session_id` to every other tool: MCP 2026-07-28 is stateless, so the
+   `session_id` argument is what selects your board. (Older clients that keep an
+   MCP session are also bound to the registered board by connection.)
+2. `set_board({...})` to draw. Set `status`:
+   `working` | `waiting` (you need the user) | `blocked` | `done` | `idle`.
+3. While working, `patch_board` to update parts.
+4. When you need input: add a `choice` or `form` block, set status `waiting`,
+   then `read_inbox(wait_seconds=...)` to wait for the answer.
+5. Answer user messages with `reply(text)` or by updating the board.
+
+## Document
+
+```json
+{
+  "title": "Refactor of the payment module",
+  "subtitle": "Session 3 - handover to you for review",
+  "status": "waiting",
+  "layout": {
+    "areas": [
+      "summary summary ask",
+      "tasks   stats   ask",
+      "tasks   links   links"
+    ],
+    "cols": ["2fr", "1fr", "1.4fr"],
+    "rows": ["auto", "1fr", "1fr"],
+    "gap": "normal"
+  },
+  "blocks": [ { "id": "summary", "type": "text", "md": "..." } ]
+}
+```
+
+- `layout.areas`: rows of space-separated block ids (CSS grid-template-areas).
+  Use `.` for an empty cell. Each id's cells must form a rectangle. Max 12x12.
+  Omit `layout` for an automatic grid (fine for up to ~6 blocks).
+- `layout.cols` / `layout.rows`: optional track sizes, one per column / row:
+  `1fr`, `2.5fr`, `auto`, `240px`, `30%`. Default all `1fr`. `auto` rows take
+  the height of their content - good for a short summary strip.
+- `gap`: `tight` | `normal` | `loose`.
+- Blocks not placed in `areas` are hidden (you get a warning).
+
+## Common block fields
+
+| field   | meaning |
+|---------|---------|
+| `id`    | required, `^[A-Za-z][A-Za-z0-9_-]{0,31}$`, unique; also the area name |
+| `type`  | required, one of the types below |
+| `title` | optional chalk heading of the block |
+| `tone`  | `default` `muted` `yellow` `pink` `red` `blue` `green` `orange` |
+| `bare`  | `true` to draw without the frame (e.g. a big free-text area) |
+
+## Block types
+
+| type | fields |
+|------|--------|
+| `text` | `md` - board markdown (see below) |
+| `callout` | `md`, `icon` (<=4 chars, e.g. `!`), use `tone` for colour (default yellow) |
+| `stats` | `items: [{label, value, hint?, tone?, circle?}]` big numbers; `circle:true` draws a chalk circle around it |
+| `tasks` | `items: [{text, state, note?}]`, state `todo` `doing` `done` `blocked` `skipped` (strings allowed = todo) |
+| `timeline` | `items: [{time, text, tone?}]` |
+| `table` | `columns: [..]`, `rows: [[..], ..]` (cells accept inline markdown) |
+| `kv` | `items: [{key, value}]` or an object map |
+| `image` | `src`, `alt?`, `caption?`, `fit: contain|cover`. src = https URL, a URL from `attach_file`, or `data:image/...;base64,` |
+| `links` | `items: [{label, url, desc?}]` |
+| `code` | `code`, `lang?` |
+| `progress` | `items: [{label, value, max=100, tone?}]` |
+| `choice` | `question?`, `options: [{id, label, desc?}]` (or strings), `multiple?`, `allow_other?`, `submit_label?` - the user picks; you receive the answer |
+| `form` | `intro?`, `fields: [{id, label, type, required?, placeholder?, options?, default?}]`, `submit_label?`; type `text` `textarea` `number` `select` `radio` `checkbox` `date` |
+| `thread` | `placeholder?` - shows the message thread with you inside the layout, with an input box |
+
+The user can always message you from the board's toolbar even without a
+`thread` block.
+
+### Responses
+
+- The latest answer to each `choice`/`form` is kept on the board and shown to
+  the user, until you remove the block, change its type, call
+  `clear_response(block_id)`, or patch with `reset_responses: [ids]`.
+- To ask a *new* question, use a new block id (e.g. `ask2`).
+- `read_inbox` returns events `{seq, kind: choice|form|message, block_id, value, at}`
+  and marks them read; the user sees that you have read them.
+
+## Board markdown
+
+Block text is markdown-lite, rendered as chalk on a board, not as a document:
+
+- `# / ## / ###` headings, paragraphs, `---` rule, `> quote`
+- lists `- item`, `1. item`, task list `- [ ] todo` / `- [x] done`
+- `**bold**`, `*italic*`, `~~strike~~`, `` `code` ``, fenced ``` code blocks
+- `[label](https://...)` links, bare URLs, `![alt](src)` images
+- `==highlight==` - chalk underline highlight
+- `{pink:text}` - coloured chalk; colours `yellow pink red blue green orange muted`
+- `((text))` - circled in chalk, for the one thing that must be seen
+
+Not supported: raw HTML, tables (use the `table` block).
+
+## Layout tips
+
+- 3-6 blocks per screen is the sweet spot. A board with 12 tiny blocks is unreadable.
+- Put what needs the user (choice/form/callout) where the eye lands: top right or
+  a wide top row.
+- Use `rows: ["auto", ...]` for a one-line summary strip.
+- Prefer `stats`, `tasks`, `progress` over paragraphs of prose.
+- If `last_render.overflow` lists a block, it is cut off for the user. Fix it.

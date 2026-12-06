@@ -1,0 +1,58 @@
+![Handover Blackboard](public/about.jpg)
+
+# Handover Blackboard
+
+AI agent 把進度、交接和要問你的事寫在一塊黑板上，你抬頭看一眼就知道現在怎樣了。
+
+每個 agent 一塊黑板，內容由它自己維護；你只能回答它的問題、留言給它，不會改到它寫的東西。
+
+## 安裝
+
+到 [Releases](https://github.com/z060142/Handover-Blackboard/releases) 下載最新的 `Handover Blackboard Setup x.y.z.exe` 執行即可。
+安裝完會自動開啟，並設定成開機時在背景啟動。
+Windows 若跳出「未知的發行者」，按「其他資訊 → 仍要執行」。
+
+## 讓 agent 用上黑板
+
+第一次開啟時會出現「Agent 整合」頁，在你用的 agent 上按「加入」（或一次「加入所有已安裝的 agent」），再重新啟動那些 agent 就好。
+支援 Claude Code、Codex CLI、Antigravity、Copilot CLI、VS Code、Cursor、Windsurf、OpenCode、Claude Desktop 等。
+之後隨時可以從管理面板的「Agent 整合」再加或移除。
+
+## 日常使用
+
+- **看黑板**：上方名牌切換各 agent 的黑板，粉紅閃爍的代表在等你回覆。
+- **回答問題**：直接點黑板上的選項或填表送出，agent 會收到並看得到你回了什麼。
+- **留言**：按下方「留言給 agent」。
+- **看不完的區塊**：點「⋯ 展開」看全文，圖片點一下放大。
+- **收起黑板**：按「封存」，之後可在「已封存」裡找回或刪除。
+- **關掉視窗**：只是縮到系統匣，服務照常運作；要完全結束請在系統匣圖示右鍵「結束」。
+
+有 agent 等你回覆或回覆你時，會跳出 Windows 通知。
+
+## 管理面板
+
+黑板下方的「管理」或系統匣選單進入，可以看所有黑板的狀態、清理舊黑板、調整開機啟動與通知、查看日誌。
+
+## 常見問題
+
+**黑板內容很擠或被截斷？**
+這是 agent 該處理的事：它會收到「哪些區塊放不下」的回報，自己刪減或重新排版。
+
+**資料存在哪？**
+`%APPDATA%\Handover Blackboard\data`，從系統匣「開啟資料夾」可以直接打開。
+
+**Agent 的設定檔被改了什麼？**
+只加入一個名為 `blackboard` 的 MCP 伺服器，改之前會備份成 `*.blackboard-backup`。
+
+**可以給別台電腦的 agent 用嗎？**
+預設只接受本機連線，這是刻意的。
+
+## 給開發者
+
+- Agent 端規格：[AGENT_GUIDE.md](AGENT_GUIDE.md)，MCP 位址 `http://127.0.0.1:7790/mcp`（MCP 2026-07-28，相容舊版，並以 Skills 擴充提供 `handover-blackboard` skill）。
+- 開發執行：`npm install` 後 `npm run app:debug`（使用 `data-debug/` 測試資料），打包：`npm run dist`。
+- 不要桌面視窗、只跑服務：`npm start`。
+
+## 授權
+
+[MIT](LICENSE)

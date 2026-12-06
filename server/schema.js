@@ -1,0 +1,400 @@
+'use strict';
+// Declarative board document: validation + normalization.
+// The board is a fixed set of block types placed on a CSS grid via named areas.
+
+const TONES = ['default', 'muted', 'yellow', 'pink', 'red', 'blue', 'green', 'orange'];
+const STATUSES = ['working', 'waiting', 'blocked', 'done', 'idle'];
+const TASK_STATES = ['todo', 'doing', 'done', 'blocked', 'skipped'];
+const FIELD_TYPES = ['text', 'textarea', 'number', 'select', 'radio', 'checkbox', 'date'];
+const BLOCK_TYPES = ['text', 'callout', 'stats', 'tasks', 'timeline', 'table', 'kv', 'image',
+  'links', 'code', 'progress', 'choice', 'form', 'thread'];
+const INTERACTIVE = ['choice', 'form'];
+const GAPS = ['tight', 'normal', 'loose'];
+const ID_RE = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/;
+const TRACK_RE = /^(\d+(\.\d+)?fr|auto|min-content|max-content|\d+(\.\d+)?(px|%))$/;
+const MAX_BLOCKS = 24;
+const MAX_GRID = 12;
+
+class Ctx {
+  constructor() { this.errors = []; this.warnings = []; }
+  err(p, m) { this.errors.push(`${p}: ${m}`); }
+  warn(p, m) { this.warnings.push(`${p}: ${m}`); }
+}
+
+function str(v, p, max, ctx, opt = {}) {
+  if (v === undefined || v === null || v === '') {
+    if (opt.required) ctx.err(p, 'is required');
+    return opt.def;
+  }
+  if (typeof v === 'number' || typeof v === 'boolean') v = String(v);
+  if (typeof v !== 'string') { ctx.err(p, 'must be a string'); return opt.def; }
+  if (v.length > max) { ctx.warn(p, `truncated to ${max} chars`); v = v.slice(0, max); }
+  return v;
+}
+
+function enm(v, p, list, ctx, def) {
+  if (v === undefined || v === null || v === '') return def;
+  if (!list.includes(v)) { ctx.err(p, `must be one of ${list.join('|')}`); return def; }
+  return v;
+}
+
+function num(v, p, ctx, def) {
+  if (v === undefined || v === null || v === '') return def;
+  const n = Number(v);
+  if (!Number.isFinite(n)) { ctx.err(p, 'must be a number'); return def; }
+  return n;
+}
+
+function list(v, p, max, ctx, opt = {}) {
+  if (v === undefined || v === null) {
+    if (opt.required) ctx.err(p, 'is required');
+    return [];
+  }
+  if (!Array.isArray(v)) { ctx.err(p, 'must be an array'); return []; }
+  if (opt.min && v.length < opt.min) ctx.err(p, `needs at least ${opt.min} items`);
+  if (v.length > max) { ctx.warn(p, `only the first ${max} items are kept`); v = v.slice(0, max); }
+  return v;
+}
+
+function obj(v, p, ctx) {
+  if (v && typeof v === 'object' && !Array.isArray(v)) return v;
+  ctx.err(p, 'must be an object');
+  return null;
+}
+
+function safeUrl(u, { image = false } = {}) {
+  if (typeof u !== 'string') return null;
+  u = u.trim();
+  if (image) {
+    if (/^https?:\/\//i.test(u) || /^\/assets\//.test(u)) return u;
+    if (/^data:image\/(png|jpeg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(u)) return u;
+    return null;
+  }
+  if (/^\s*(javascript|data|vbscript|file):/i.test(u)) return null;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(u) || u.startsWith('/')) return u;
+  return null;
+}
+
+const mdOf = (b) => b.md ?? b.content ?? b.text ?? b.body;
+
+const NORMALIZERS = {
+  text(b, p, c) {
+    return { md: str(mdOf(b), `${p}.md`, 6000, c, { required: true, def: '' }) };
+  },
+  callout(b, p, c) {
+    return {
+      md: str(mdOf(b), `${p}.md`, 3000, c, { required: true, def: '' }),
+      icon: str(b.icon, `${p}.icon`, 4, c),
+    };
+  },
+  stats(b, p, c) {
+    return {
+      items: list(b.items, `${p}.items`, 8, c, { required: true, min: 1 }).map((it, i) => {
+        const q = `${p}.items[${i}]`;
+        if (!obj(it, q, c)) return null;
+        return {
+          label: str(it.label, `${q}.label`, 60, c, { def: '' }),
+          value: str(it.value, `${q}.value`, 24, c, { required: true, def: '' }),
+          hint: str(it.hint, `${q}.hint`, 80, c),
+          tone: enm(it.tone, `${q}.tone`, TONES, c),
+          circle: !!it.circle,
+        };
+      }).filter(Boolean),
+    };
+  },
+  tasks(b, p, c) {
+    return {
+      items: list(b.items, `${p}.items`, 30, c, { required: true }).map((it, i) => {
+        const q = `${p}.items[${i}]`;
+        if (typeof it === 'string') it = { text: it };
+        if (!obj(it, q, c)) return null;
+        return {
+          text: str(it.text, `${q}.text`, 300, c, { required: true, def: '' }),
+          state: enm(it.state, `${q}.state`, TASK_STATES, c, 'todo'),
+          note: str(it.note, `${q}.note`, 120, c),
+        };
+      }).filter(Boolean),
+    };
+  },
+  timeline(b, p, c) {
+    return {
+      items: list(b.items, `${p}.items`, 20, c, { required: true }).map((it, i) => {
+        const q = `${p}.items[${i}]`;
+        if (!obj(it, q, c)) return null;
+        return {
+          time: str(it.time, `${q}.time`, 40, c, { def: '' }),
+          text: str(it.text, `${q}.text`, 300, c, { required: true, def: '' }),
+          tone: enm(it.tone, `${q}.tone`, TONES, c),
+        };
+      }).filter(Boolean),
+    };
+  },
+  table(b, p, c) {
+    const columns = list(b.columns, `${p}.columns`, 10, c, { required: true, min: 1 })
+      .map((x, i) => str(x, `${p}.columns[${i}]`, 60, c, { def: '' }));
+    const rows = list(b.rows, `${p}.rows`, 40, c, { required: true }).map((r, i) => {
+      if (!Array.isArray(r)) { c.err(`${p}.rows[${i}]`, 'must be an array of cells'); return []; }
+      if (r.length > columns.length) c.warn(`${p}.rows[${i}]`, 'has more cells than columns; extra cells dropped');
+      return r.slice(0, columns.length).map((x, j) => str(x, `${p}.rows[${i}][${j}]`, 300, c, { def: '' }));
+    });
+    return { columns, rows };
+  },
+  kv(b, p, c) {
+    let items = b.items;
+    if (items && typeof items === 'object' && !Array.isArray(items)) {
+      items = Object.entries(items).map(([key, value]) => ({ key, value }));
+    }
+    return {
+      items: list(items, `${p}.items`, 20, c, { required: true }).map((it, i) => {
+        const q = `${p}.items[${i}]`;
+        if (!obj(it, q, c)) return null;
+        return {
+          key: str(it.key, `${q}.key`, 60, c, { required: true, def: '' }),
+          value: str(it.value, `${q}.value`, 400, c, { def: '' }),
+        };
+      }).filter(Boolean),
+    };
+  },
+  image(b, p, c) {
+    const src = safeUrl(b.src, { image: true });
+    if (!src) c.err(`${p}.src`, 'must be an http(s) URL, a /assets/... URL from attach_file, or a data:image base64 URI');
+    return {
+      src: src || '',
+      alt: str(b.alt, `${p}.alt`, 200, c, { def: '' }),
+      caption: str(b.caption, `${p}.caption`, 200, c),
+      fit: enm(b.fit, `${p}.fit`, ['contain', 'cover'], c, 'contain'),
+    };
+  },
+  links(b, p, c) {
+    return {
+      items: list(b.items, `${p}.items`, 16, c, { required: true }).map((it, i) => {
+        const q = `${p}.items[${i}]`;
+        if (!obj(it, q, c)) return null;
+        const url = safeUrl(it.url);
+        if (!url) { c.err(`${q}.url`, 'is missing or uses a blocked scheme'); return null; }
+        return {
+          label: str(it.label, `${q}.label`, 100, c, { def: url }),
+          url,
+          desc: str(it.desc, `${q}.desc`, 200, c),
+        };
+      }).filter(Boolean),
+    };
+  },
+  code(b, p, c) {
+    return {
+      code: str(b.code ?? b.content, `${p}.code`, 8000, c, { required: true, def: '' }),
+      lang: str(b.lang, `${p}.lang`, 20, c),
+    };
+  },
+  progress(b, p, c) {
+    return {
+      items: list(b.items, `${p}.items`, 10, c, { required: true }).map((it, i) => {
+        const q = `${p}.items[${i}]`;
+        if (!obj(it, q, c)) return null;
+        const max = num(it.max, `${q}.max`, c, 100) || 100;
+        return {
+          label: str(it.label, `${q}.label`, 80, c, { def: '' }),
+          value: Math.max(0, Math.min(max, num(it.value, `${q}.value`, c, 0))),
+          max,
+          tone: enm(it.tone, `${q}.tone`, TONES, c),
+        };
+      }).filter(Boolean),
+    };
+  },
+  choice(b, p, c) {
+    const seen = new Set();
+    const options = list(b.options, `${p}.options`, 12, c, { required: true, min: 2 }).map((o, i) => {
+      const q = `${p}.options[${i}]`;
+      if (typeof o === 'string') o = { id: `o${i + 1}`, label: o };
+      if (!obj(o, q, c)) return null;
+      const id = str(o.id, `${q}.id`, 32, c, { def: `o${i + 1}` });
+      if (seen.has(id)) c.err(`${q}.id`, `duplicate option id "${id}"`);
+      seen.add(id);
+      return {
+        id,
+        label: str(o.label, `${q}.label`, 120, c, { required: true, def: '' }),
+        desc: str(o.desc, `${q}.desc`, 200, c),
+      };
+    }).filter(Boolean);
+    return {
+      question: str(b.question, `${p}.question`, 1000, c),
+      options,
+      multiple: !!b.multiple,
+      allow_other: !!b.allow_other,
+      submit_label: str(b.submit_label, `${p}.submit_label`, 30, c),
+    };
+  },
+  form(b, p, c) {
+    const seen = new Set();
+    const fields = list(b.fields, `${p}.fields`, 12, c, { required: true, min: 1 }).map((f, i) => {
+      const q = `${p}.fields[${i}]`;
+      if (!obj(f, q, c)) return null;
+      const id = str(f.id, `${q}.id`, 32, c, { required: true, def: `f${i + 1}` });
+      if (seen.has(id)) c.err(`${q}.id`, `duplicate field id "${id}"`);
+      seen.add(id);
+      const type = enm(f.type, `${q}.type`, FIELD_TYPES, c, 'text');
+      const out = {
+        id, type,
+        label: str(f.label, `${q}.label`, 120, c, { def: id }),
+        required: !!f.required,
+        placeholder: str(f.placeholder, `${q}.placeholder`, 120, c),
+      };
+      if (type === 'select' || type === 'radio') {
+        out.options = list(f.options, `${q}.options`, 20, c, { required: true, min: 1 }).map((o, j) => {
+          if (typeof o === 'string' || typeof o === 'number') return { value: String(o), label: String(o) };
+          if (!obj(o, `${q}.options[${j}]`, c)) return null;
+          const value = str(o.value, `${q}.options[${j}].value`, 80, c, { required: true, def: '' });
+          return { value, label: str(o.label, `${q}.options[${j}].label`, 120, c, { def: value }) };
+        }).filter(Boolean);
+      }
+      if (f.default !== undefined) {
+        out.default = type === 'checkbox' ? !!f.default : str(f.default, `${q}.default`, 2000, c);
+      }
+      return out;
+    }).filter(Boolean);
+    return {
+      intro: str(b.intro, `${p}.intro`, 1000, c),
+      fields,
+      submit_label: str(b.submit_label, `${p}.submit_label`, 30, c),
+    };
+  },
+  thread(b, p, c) {
+    return { placeholder: str(b.placeholder, `${p}.placeholder`, 80, c) };
+  },
+};
+
+function normalizeBlock(b, p, ctx) {
+  if (!obj(b, p, ctx)) return null;
+  const id = b.id;
+  if (typeof id !== 'string' || !ID_RE.test(id)) {
+    ctx.err(`${p}.id`, 'must match /^[A-Za-z][A-Za-z0-9_-]{0,31}$/');
+    return null;
+  }
+  p = `blocks.${id}`;
+  if (!BLOCK_TYPES.includes(b.type)) {
+    ctx.err(`${p}.type`, `must be one of ${BLOCK_TYPES.join('|')}`);
+    return null;
+  }
+  const base = {
+    id,
+    type: b.type,
+    title: str(b.title, `${p}.title`, 80, ctx),
+    tone: enm(b.tone, `${p}.tone`, TONES, ctx),
+    bare: !!b.bare,
+  };
+  const body = NORMALIZERS[b.type](b, p, ctx);
+  const out = { ...base, ...body };
+  for (const k of Object.keys(out)) if (out[k] === undefined) delete out[k];
+  return out;
+}
+
+function normalizeLayout(raw, blockIds, ctx) {
+  if (raw === undefined || raw === null) return { areas: null, gap: 'normal' };
+  if (!obj(raw, 'layout', ctx)) return { areas: null, gap: 'normal' };
+  const out = { areas: null, gap: enm(raw.gap, 'layout.gap', GAPS, ctx, 'normal') };
+  let areas = raw.areas;
+  if (typeof areas === 'string') areas = areas.split(/\n|\|/);
+  if (areas === undefined || areas === null) return out;
+  if (!Array.isArray(areas) || areas.length === 0) { ctx.err('layout.areas', 'must be a non-empty array of row strings'); return out; }
+  const grid = areas.map((r) => String(r).trim().split(/\s+/));
+  const ncols = grid[0].length;
+  if (grid.length > MAX_GRID || ncols > MAX_GRID) ctx.err('layout.areas', `grid may be at most ${MAX_GRID}x${MAX_GRID}`);
+  grid.forEach((r, i) => {
+    if (r.length !== ncols) ctx.err(`layout.areas[${i}]`, `has ${r.length} cells, expected ${ncols} (every row must have the same number of cells)`);
+  });
+  const ids = new Set(blockIds);
+  const rects = {};
+  grid.forEach((r, y) => r.forEach((t, x) => {
+    if (t === '.') return;
+    if (!ids.has(t)) { ctx.err(`layout.areas[${y}]`, `"${t}" is not a block id (use "." for empty cells)`); return; }
+    const R = rects[t] || (rects[t] = { x0: x, x1: x, y0: y, y1: y, n: 0 });
+    R.x0 = Math.min(R.x0, x); R.x1 = Math.max(R.x1, x);
+    R.y0 = Math.min(R.y0, y); R.y1 = Math.max(R.y1, y); R.n++;
+  }));
+  for (const [t, R] of Object.entries(rects)) {
+    if ((R.x1 - R.x0 + 1) * (R.y1 - R.y0 + 1) !== R.n) ctx.err('layout.areas', `area "${t}" is not a rectangle`);
+  }
+  for (const id of blockIds) {
+    if (!rects[id]) ctx.warn(`blocks.${id}`, 'is not placed in layout.areas and will be hidden');
+  }
+  const tracks = (v, n, name) => {
+    if (v === undefined || v === null) return Array(n).fill('1fr');
+    if (typeof v === 'string') v = v.trim().split(/\s+/);
+    if (!Array.isArray(v) || v.length !== n) { ctx.err(`layout.${name}`, `must list exactly ${n} track sizes`); return Array(n).fill('1fr'); }
+    return v.map((t, i) => {
+      t = String(t).trim();
+      if (!TRACK_RE.test(t)) { ctx.err(`layout.${name}[${i}]`, 'must be like "1fr", "2fr", "auto", "240px" or "30%"'); return '1fr'; }
+      return t;
+    });
+  };
+  out.areas = grid.map((r) => r.join(' '));
+  out.cols = tracks(raw.cols, ncols, 'cols');
+  out.rows = tracks(raw.rows, grid.length, 'rows');
+  return out;
+}
+
+// Validate and normalize a whole document. Returns { doc, errors, warnings }.
+function validateDoc(input) {
+  const ctx = new Ctx();
+  if (!input || typeof input !== 'object') {
+    ctx.err('document', 'must be an object');
+    return { doc: null, errors: ctx.errors, warnings: ctx.warnings };
+  }
+  const rawBlocks = list(input.blocks, 'blocks', MAX_BLOCKS, ctx, {});
+  const blocks = [];
+  const seen = new Set();
+  rawBlocks.forEach((b, i) => {
+    const nb = normalizeBlock(b, `blocks[${i}]`, ctx);
+    if (!nb) return;
+    if (seen.has(nb.id)) { ctx.err(`blocks[${i}].id`, `duplicate block id "${nb.id}"`); return; }
+    seen.add(nb.id);
+    blocks.push(nb);
+  });
+  const doc = {
+    title: str(input.title, 'title', 120, ctx, { def: '' }),
+    subtitle: str(input.subtitle, 'subtitle', 240, ctx, { def: '' }),
+    status: enm(input.status, 'status', STATUSES, ctx, 'working'),
+    layout: normalizeLayout(input.layout, blocks.map((b) => b.id), ctx),
+    blocks,
+  };
+  if (!doc.layout.areas && blocks.length > 6) {
+    ctx.warn('layout', 'no layout.areas given for more than 6 blocks; the automatic grid may look cramped');
+  }
+  if (JSON.stringify(doc).length > 1024 * 1024) ctx.err('document', 'is larger than 1 MiB; attach images with attach_file instead of data URIs');
+  return { doc, errors: ctx.errors, warnings: ctx.warnings };
+}
+
+// Validate a user's response against an interactive block.
+function validateResponse(block, value) {
+  if (block.type === 'choice') {
+    if (!value || typeof value !== 'object') return { error: 'value must be an object' };
+    const sel = Array.isArray(value.selected) ? value.selected.map(String) : [];
+    const valid = new Set(block.options.map((o) => o.id));
+    for (const s of sel) if (!valid.has(s)) return { error: `unknown option "${s}"` };
+    if (!block.multiple && sel.length > 1) return { error: 'only one option may be selected' };
+    const other = block.allow_other && typeof value.other === 'string' ? value.other.slice(0, 2000).trim() : '';
+    if (sel.length === 0 && !other) return { error: 'select an option' };
+    const labels = sel.map((s) => block.options.find((o) => o.id === s).label);
+    return { value: { selected: sel, labels, ...(other ? { other } : {}) } };
+  }
+  if (block.type === 'form') {
+    if (!value || typeof value !== 'object') return { error: 'value must be an object' };
+    const out = {};
+    for (const f of block.fields) {
+      let v = value[f.id];
+      if (f.type === 'checkbox') { out[f.id] = !!v; if (f.required && !v) return { error: `${f.label} is required` }; continue; }
+      v = v === undefined || v === null ? '' : String(v).slice(0, 4000).trim();
+      if (f.required && v === '') return { error: `${f.label} is required` };
+      if (v !== '' && f.type === 'number' && !Number.isFinite(Number(v))) return { error: `${f.label} must be a number` };
+      if (v !== '' && (f.type === 'select' || f.type === 'radio') && !f.options.some((o) => o.value === v)) return { error: `${f.label}: invalid option` };
+      out[f.id] = f.type === 'number' && v !== '' ? Number(v) : v;
+    }
+    return { value: out };
+  }
+  return { error: 'block does not accept responses' };
+}
+
+module.exports = {
+  validateDoc, validateResponse, safeUrl,
+  BLOCK_TYPES, INTERACTIVE, TONES, STATUSES, ID_RE,
+};

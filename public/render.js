@@ -1,0 +1,226 @@
+// Board markdown + block renderers. Everything is escaped; no raw HTML from agents.
+
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const COLORS = ['yellow', 'pink', 'red', 'blue', 'green', 'orange', 'muted'];
+
+export function safeHref(u, image = false) {
+  u = String(u ?? '').trim();
+  if (image) return /^(https?:\/\/|\/assets\/|data:image\/(png|jpeg|gif|webp|svg\+xml);base64,)/i.test(u) ? u : null;
+  if (/^(javascript|data|vbscript|file):/i.test(u)) return null;
+  return /^([a-z][a-z0-9+.-]*:|\/)/i.test(u) ? u : null;
+}
+
+// ---------- inline ----------
+export function inline(src) {
+  const slots = [];
+  const keep = (html) => `\u0001${slots.push(html) - 1}\u0002`;
+  let s = String(src ?? '');
+  s = s.replace(/`([^`\n]+)`/g, (_, c) => keep(`<code>${esc(c)}</code>`));
+  s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, u) => {
+    const h = safeHref(u, true);
+    return h ? keep(`<img src="${esc(h)}" alt="${esc(alt)}" class="md-img" data-zoom>`) : keep(esc(alt));
+  });
+  s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, t, u) => {
+    const h = safeHref(u);
+    return h ? keep(`<a href="${esc(h)}" target="_blank" rel="noopener noreferrer">`) + t + keep('</a>') : t;
+  });
+  s = s.replace(/\bhttps?:\/\/[^\s<>()\u0001\u0002]+[^\s<>()\u0001\u0002.,;:!?'"]/g, (u) =>
+    keep(`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u.replace(/^https?:\/\//, ''))}</a>`));
+  s = esc(s);
+  s = s.replace(/\*\*(?=\S)([\s\S]*?\S)\*\*/g, '<strong>$1</strong>');
+  s = s.replace(/~~(?=\S)([\s\S]*?\S)~~/g, '<del>$1</del>');
+  s = s.replace(/==(?=\S)([\s\S]*?\S)==/g, '<mark>$1</mark>');
+  s = s.replace(/(^|[^\w*])\*(?=\S)([^*\n]*?\S)\*(?!\w)/g, '$1<em>$2</em>');
+  s = s.replace(/(^|[^\w])_(?=\S)([^_\n]*?\S)_(?!\w)/g, '$1<em>$2</em>');
+  s = s.replace(/\(\((?=\S)([^()\n]{1,40}?)\)\)/g, '<span class="circled">$1</span>');
+  for (let i = 0; i < 2; i++) {
+    s = s.replace(new RegExp(`\\{(${COLORS.join('|')}):([^{}]+)\\}`, 'g'), '<span class="c-$1">$2</span>');
+  }
+  for (let i = 0; i < 4 && s.includes('\u0001'); i++) s = s.replace(/\u0001(\d+)\u0002/g, (_, n) => slots[n]);
+  return s;
+}
+
+// ---------- block-level markdown ----------
+export function md(src) {
+  const lines = String(src ?? '').replace(/\r\n?/g, '\n').split('\n');
+  const out = [];
+  let para = [];
+  const flush = () => { if (para.length) { out.push(`<p>${para.map(inline).join('<br>')}</p>`); para = []; } };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    let m;
+    if ((m = line.match(/^\s*```\s*([\w+-]*)\s*$/))) {
+      flush();
+      const buf = [];
+      while (++i < lines.length && !/^\s*```\s*$/.test(lines[i])) buf.push(lines[i]);
+      out.push(`<pre class="md-code"><code>${esc(buf.join('\n'))}</code></pre>`);
+      continue;
+    }
+    if ((m = line.match(/^(#{1,3})\s+(.*)$/))) { flush(); out.push(`<h${m[1].length + 2} class="md-h${m[1].length}">${inline(m[2])}</h${m[1].length + 2}>`); continue; }
+    if (/^\s*(-{3,}|\*{3,})\s*$/.test(line)) { flush(); out.push('<hr>'); continue; }
+    if (/^>\s?/.test(line)) {
+      flush();
+      const buf = [];
+      while (i < lines.length && /^>\s?/.test(lines[i])) buf.push(lines[i++].replace(/^>\s?/, ''));
+      i--;
+      out.push(`<blockquote>${buf.map(inline).join('<br>')}</blockquote>`);
+      continue;
+    }
+    if (/^\s*([-*+]|\d+[.)])\s+/.test(line)) {
+      flush();
+      const ordered = /^\s*\d/.test(line);
+      const items = [];
+      while (i < lines.length && /^\s*([-*+]|\d+[.)])\s+/.test(lines[i])) {
+        const mm = lines[i].match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
+        const nested = mm[1].length >= 2;
+        let text = mm[3];
+        let cls = nested ? 'nested' : '';
+        const t = text.match(/^\[([ xX])\]\s+(.*)$/);
+        if (t) { cls += t[1] === ' ' ? ' task' : ' task done'; text = t[2]; }
+        items.push(`<li class="${cls.trim()}">${inline(text)}</li>`);
+        i++;
+      }
+      i--;
+      out.push(ordered ? `<ol>${items.join('')}</ol>` : `<ul>${items.join('')}</ul>`);
+      continue;
+    }
+    if (!line.trim()) { flush(); continue; }
+    para.push(line);
+  }
+  flush();
+  return out.join('');
+}
+
+// ---------- helpers ----------
+const STATE_LABEL = { todo: '待辦', doing: '進行中', done: '完成', blocked: '卡住', skipped: '略過' };
+const tone = (t) => (t && t !== 'default' ? ` tone-${t}` : '');
+const fmtTime = (iso) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
+function responseNote(resp) {
+  if (!resp) return '';
+  const read = resp.read_at ? `<span class="read">agent 已讀 ${fmtTime(resp.read_at)}</span>` : '<span class="unread">agent 尚未讀取</span>';
+  return `<div class="resp-note">已送出 ${fmtTime(resp.at)} · ${read} <button type="button" class="link" data-act="edit-response">修改回應</button></div>`;
+}
+
+// ---------- block renderers: (block, ctx) -> html ----------
+const R = {
+  text: (b) => `<div class="md">${md(b.md)}</div>`,
+
+  callout: (b) => `<div class="callout-inner">${b.icon ? `<span class="callout-icon">${esc(b.icon)}</span>` : ''}<div class="md">${md(b.md)}</div></div>`,
+
+  stats: (b) => `<div class="stats n${b.items.length}">${b.items.map((it) => `
+    <div class="stat${tone(it.tone)}">
+      <div class="stat-value${it.circle ? ' circled' : ''}">${esc(it.value)}</div>
+      <div class="stat-label">${inline(it.label)}</div>
+      ${it.hint ? `<div class="stat-hint">${inline(it.hint)}</div>` : ''}
+    </div>`).join('')}</div>`,
+
+  tasks: (b) => `<ul class="tasks">${b.items.map((it) => `
+    <li class="task-${it.state}"><span class="box" title="${STATE_LABEL[it.state]}"></span>
+      <span class="task-text">${inline(it.text)}${it.note ? ` <span class="task-note">${inline(it.note)}</span>` : ''}</span></li>`).join('')}</ul>`,
+
+  timeline: (b) => `<ol class="timeline">${b.items.map((it) => `
+    <li class="${tone(it.tone).trim()}"><span class="tl-time">${esc(it.time)}</span><span class="tl-text">${inline(it.text)}</span></li>`).join('')}</ol>`,
+
+  table: (b) => `<table class="chalk-table"><thead><tr>${b.columns.map((c) => `<th>${inline(c)}</th>`).join('')}</tr></thead>
+    <tbody>${b.rows.map((r) => `<tr>${b.columns.map((_, i) => `<td>${inline(r[i] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table>`,
+
+  kv: (b) => `<dl class="kv">${b.items.map((it) => `<dt>${inline(it.key)}</dt><dd>${inline(it.value)}</dd>`).join('')}</dl>`,
+
+  image: (b) => {
+    const src = safeHref(b.src, true);
+    return `<figure class="img-fig fit-${b.fit}">${src ? `<img src="${esc(src)}" alt="${esc(b.alt)}" data-zoom>` : '<div class="img-missing">圖片無法顯示</div>'}
+      ${b.caption ? `<figcaption>${inline(b.caption)}</figcaption>` : ''}</figure>`;
+  },
+
+  links: (b) => `<ul class="links">${b.items.map((it) => {
+    const h = safeHref(it.url);
+    return `<li><a href="${esc(h || '#')}" target="_blank" rel="noopener noreferrer">${inline(it.label)}</a>${it.desc ? `<span class="link-desc">${inline(it.desc)}</span>` : ''}</li>`;
+  }).join('')}</ul>`,
+
+  code: (b) => `<pre class="code">${b.lang ? `<span class="lang">${esc(b.lang)}</span>` : ''}<code>${esc(b.code)}</code></pre>`,
+
+  progress: (b) => `<div class="progress">${b.items.map((it) => {
+    const pct = Math.round((it.value / it.max) * 100);
+    return `<div class="pg${tone(it.tone)}"><div class="pg-head"><span>${inline(it.label)}</span><span class="pg-num">${it.max === 100 ? `${pct}%` : `${esc(it.value)} / ${esc(it.max)}`}</span></div>
+      <div class="pg-bar"><i style="width:${pct}%"></i></div></div>`;
+  }).join('')}</div>`,
+
+  choice: (b, ctx) => {
+    const resp = ctx.board.responses[b.id];
+    const editing = ctx.editing.has(`${ctx.sid}|${b.id}`);
+    const locked = resp && !editing;
+    const draft = ctx.drafts.get(`${ctx.sid}|${b.id}|__sel`) || (resp ? resp.value.selected : []);
+    const other = ctx.drafts.get(`${ctx.sid}|${b.id}|__other`) ?? (resp ? resp.value.other || '' : '');
+    return `<form class="choice${locked ? ' locked' : ''}" data-block="${esc(b.id)}" data-kind="choice">
+      ${b.question ? `<div class="md question">${md(b.question)}</div>` : ''}
+      <ul class="options">${b.options.map((o) => `
+        <li><label class="opt${draft.includes(o.id) ? ' on' : ''}">
+          <input type="${b.multiple ? 'checkbox' : 'radio'}" name="sel" value="${esc(o.id)}" ${draft.includes(o.id) ? 'checked' : ''} ${locked ? 'disabled' : ''}>
+          <span class="opt-mark"></span><span class="opt-label">${inline(o.label)}</span>
+          ${o.desc ? `<span class="opt-desc">${inline(o.desc)}</span>` : ''}</label></li>`).join('')}
+      </ul>
+      ${b.allow_other ? `<input class="chalk-input other" name="__other" data-draft="__other" placeholder="其他（自行填寫）" value="${esc(other)}" ${locked ? 'disabled' : ''}>` : ''}
+      ${locked ? responseNote(resp) : `<div class="actions"><button type="submit" class="chalk-btn">${esc(b.submit_label || '送出')}</button>${editing ? '<button type="button" class="link" data-act="cancel-edit">取消</button>' : ''}</div>`}
+    </form>`;
+  },
+
+  form: (b, ctx) => {
+    const resp = ctx.board.responses[b.id];
+    const editing = ctx.editing.has(`${ctx.sid}|${b.id}`);
+    const locked = resp && !editing;
+    const dis = locked ? 'disabled' : '';
+    const val = (f) => {
+      const d = ctx.drafts.get(`${ctx.sid}|${b.id}|${f.id}`);
+      if (d !== undefined) return d;
+      if (resp && resp.value[f.id] !== undefined) return resp.value[f.id];
+      return f.default ?? (f.type === 'checkbox' ? false : '');
+    };
+    const field = (f) => {
+      const v = val(f);
+      const name = esc(f.id);
+      const ph = f.placeholder ? ` placeholder="${esc(f.placeholder)}"` : '';
+      const req = f.required ? '<i class="req">*</i>' : '';
+      switch (f.type) {
+        case 'textarea': return `<label class="field wide"><span>${inline(f.label)}${req}</span><textarea class="chalk-input" name="${name}" data-draft="${name}" rows="2"${ph} ${dis}>${esc(v)}</textarea></label>`;
+        case 'select': return `<label class="field"><span>${inline(f.label)}${req}</span><select class="chalk-input" name="${name}" data-draft="${name}" ${dis}><option value="">—</option>${f.options.map((o) => `<option value="${esc(o.value)}" ${String(v) === o.value ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select></label>`;
+        case 'radio': return `<fieldset class="field wide"><span>${inline(f.label)}${req}</span><div class="radios">${f.options.map((o) => `<label class="opt-inline"><input type="radio" name="${name}" data-draft="${name}" value="${esc(o.value)}" ${String(v) === o.value ? 'checked' : ''} ${dis}><span class="opt-mark"></span>${esc(o.label)}</label>`).join('')}</div></fieldset>`;
+        case 'checkbox': return `<label class="field check"><input type="checkbox" name="${name}" data-draft="${name}" ${v ? 'checked' : ''} ${dis}><span class="opt-mark sq"></span><span>${inline(f.label)}${req}</span></label>`;
+        default: return `<label class="field"><span>${inline(f.label)}${req}</span><input class="chalk-input" type="${f.type}" name="${name}" data-draft="${name}" value="${esc(v)}"${ph} ${dis}></label>`;
+      }
+    };
+    return `<form class="bform${locked ? ' locked' : ''}" data-block="${esc(b.id)}" data-kind="form">
+      ${b.intro ? `<div class="md">${md(b.intro)}</div>` : ''}
+      <div class="fields">${b.fields.map(field).join('')}</div>
+      ${locked ? responseNote(resp) : `<div class="actions"><button type="submit" class="chalk-btn">${esc(b.submit_label || '送出')}</button>${editing ? '<button type="button" class="link" data-act="cancel-edit">取消</button>' : ''}</div>`}
+    </form>`;
+  },
+
+  thread: (b, ctx) => `<div class="inline-thread">
+      <div class="thread-list compact">${threadHtml(ctx.board.thread.slice(-30))}</div>
+      <form class="composer" data-kind="message"><input class="chalk-input" name="text" data-draft="__msg" data-block="${esc(b.id)}" placeholder="${esc(b.placeholder || '留言給 agent…')}" value="${esc(ctx.drafts.get(`${ctx.sid}|${b.id}|__msg`) || '')}"><button type="submit" class="chalk-btn small">送出</button></form>
+    </div>`,
+};
+
+export function threadHtml(msgs) {
+  if (!msgs.length) return '<div class="thread-empty">還沒有留言</div>';
+  return msgs.map((m) => `<div class="msg from-${m.from}"><div class="msg-meta">${m.from === 'user' ? '你' : 'agent'} · ${fmtTime(m.at)}${m.from === 'user' ? (m.read_at ? ' · 已讀' : ' · 未讀') : ''}</div><div class="msg-text">${inline(m.text).replace(/\n/g, '<br>')}</div></div>`).join('');
+}
+
+export function blockHtml(b, ctx) {
+  const fn = R[b.type];
+  if (!fn) return '';
+  const cls = ['blk', `blk-${b.type}`, b.bare ? 'bare' : '', b.tone && b.tone !== 'default' ? `tone-${b.tone}` : ''].filter(Boolean).join(' ');
+  // Named areas only exist when the agent sent layout.areas; otherwise blocks flow into the auto grid.
+  const area = ctx.useAreas ? ` style="grid-area:${esc(b.id)}"` : '';
+  return `<article class="${cls}" data-id="${esc(b.id)}"${area}>
+    ${b.title ? `<h3 class="blk-title">${inline(b.title)}</h3>` : ''}
+    <div class="blk-body">${fn(b, ctx)}</div>
+    <button type="button" class="cut-badge" data-act="expand" title="內容超出，點此展開">⋯ 展開</button>
+  </article>`;
+}

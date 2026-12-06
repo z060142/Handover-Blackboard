@@ -1,0 +1,456 @@
+import { blockHtml, threadHtml, inline, esc } from './render.js';
+
+const $ = (s, el = document) => el.querySelector(s);
+const STATUS = {
+  working: { label: '進行中', cls: 'st-working' },
+  waiting: { label: '等你回覆', cls: 'st-waiting' },
+  blocked: { label: '卡住了', cls: 'st-blocked' },
+  done: { label: '完成', cls: 'st-done' },
+  idle: { label: '閒置', cls: 'st-idle' },
+};
+const SCALES = [1.25, 1.15, 1.07, 1, 0.92, 0.84, 0.76, 0.7, 0.65];
+
+const state = {
+  list: [],
+  boards: new Map(), // sid -> full board
+  current: null,
+  showArchived: false,
+  drafts: new Map(),
+  editing: new Set(),
+  seen: JSON.parse(localStorage.getItem('hb.seen') || '{}'),
+  lastReport: new Map(),
+};
+
+// ---------- api ----------
+async function api(path, opt = {}) {
+  const r = await fetch(path, {
+    ...opt,
+    headers: { 'Content-Type': 'application/json', ...(opt.headers || {}) },
+    body: opt.body ? JSON.stringify(opt.body) : undefined,
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
+  return data;
+}
+
+async function loadList() {
+  state.list = (await api('/api/boards')).boards;
+  const visible = visibleList();
+  if (!state.current || !state.list.some((b) => b.session_id === state.current)) {
+    const fromHash = sidFromHash();
+    const pick = (fromHash && state.list.find((b) => b.session_id === fromHash)) || visible[0];
+    state.current = pick ? pick.session_id : null;
+  }
+  renderPlates();
+  if (state.current) await loadBoard(state.current); else renderBoard();
+}
+
+async function loadBoard(sid) {
+  try {
+    state.boards.set(sid, await api(`/api/boards/${encodeURIComponent(sid)}`));
+  } catch { state.boards.delete(sid); }
+  if (sid === state.current) { markSeen(sid); renderBoard(); }
+  renderPlates();
+}
+
+function visibleList() { return state.list.filter((b) => !!b.archived === state.showArchived); }
+function sidFromHash() { const m = location.hash.match(/^#\/b\/(.+)$/); return m ? decodeURIComponent(m[1]) : null; }
+
+function markSeen(sid) {
+  const b = state.boards.get(sid);
+  if (!b) return;
+  state.seen[sid] = b.rev;
+  localStorage.setItem('hb.seen', JSON.stringify(state.seen));
+}
+
+function select(sid) {
+  if (sid === state.current) return;
+  state.current = sid;
+  history.replaceState(null, '', `#/b/${encodeURIComponent(sid)}`);
+  closeDrawer();
+  renderPlates();
+  if (state.boards.has(sid)) { markSeen(sid); renderBoard(); }
+  loadBoard(sid);
+}
+
+// ---------- live ----------
+function connect() {
+  const es = new EventSource('/api/stream');
+  const conn = $('#conn');
+  es.onopen = () => { conn.className = 'conn on'; conn.title = '已連線'; loadList(); };
+  es.onerror = () => { conn.className = 'conn off'; conn.title = '連線中斷，重新連線中…'; };
+  es.onmessage = (e) => {
+    const ev = JSON.parse(e.data);
+    if (ev.type !== 'board') return;
+    if (ev.kind === 'removed') { state.boards.delete(ev.sid); if (state.current === ev.sid) state.current = null; loadList(); return; }
+    refreshList();
+    if (ev.sid === state.current) loadBoard(ev.sid);
+    else state.boards.delete(ev.sid);
+  };
+}
+
+let listTimer;
+function refreshList() {
+  clearTimeout(listTimer);
+  listTimer = setTimeout(async () => {
+    const prev = new Map(state.list.map((b) => [b.session_id, b]));
+    state.list = (await api('/api/boards')).boards;
+    for (const b of state.list) {
+      const old = prev.get(b.session_id);
+      if (!old || b.archived) continue;
+      if (b.status === 'waiting' && old.status !== 'waiting') notify(`${b.name} 等你回覆`, b.title || '', b.session_id);
+      const m = b.last_agent_msg;
+      if (m && (!old.last_agent_msg || m.id > old.last_agent_msg.id)) notify(`${b.name} 回覆了`, m.text, b.session_id);
+    }
+    renderPlates();
+  }, 80);
+}
+
+// ---------- notifications ----------
+function notify(title, body, sid) {
+  if (document.hasFocus() && !document.hidden && sid === state.current) return;
+  if (localStorage.getItem('hb.notify') === 'off') return;
+  if (window.desktop) window.desktop.flash();
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const n = new Notification(title, { body, icon: '/favicon.svg', tag: `${sid}:${title}` });
+  n.onclick = () => {
+    if (window.desktop) window.desktop.show(); else window.focus();
+    select(sid);
+    n.close();
+  };
+}
+if ('Notification' in window && Notification.permission === 'default') {
+  // Browsers only allow the permission prompt after a user gesture.
+  addEventListener('pointerdown', () => Notification.requestPermission(), { once: true });
+}
+
+// ---------- plates (tabs) ----------
+function renderPlates() {
+  const el = $('#plates');
+  const vis = visibleList();
+  const waiting = state.list.filter((b) => !b.archived && b.status === 'waiting').length;
+  document.title = waiting ? `(${waiting}) Handover Blackboard` : 'Handover Blackboard';
+  if (!vis.length) {
+    el.innerHTML = `<span class="plates-empty">${state.showArchived ? '沒有封存的黑板' : ''}</span>`;
+  } else {
+    el.innerHTML = vis.map((b) => {
+      const st = STATUS[b.status] || STATUS.idle;
+      const unseen = b.session_id !== state.current && (state.seen[b.session_id] ?? -1) < b.rev;
+      return `<button type="button" class="plate ${st.cls}${b.session_id === state.current ? ' active' : ''}" data-sid="${esc(b.session_id)}" title="${esc(b.title || b.name)} · ${st.label}">
+        <span class="dot"></span><span class="plate-name">${esc(b.name)}</span>${unseen ? '<span class="new">新</span>' : ''}</button>`;
+    }).join('');
+  }
+  $('#btn-archived').textContent = state.showArchived ? '回到黑板' : `已封存${state.list.some((b) => b.archived) ? ` (${state.list.filter((b) => b.archived).length})` : ''}`;
+}
+
+$('#plates').addEventListener('click', (e) => {
+  const p = e.target.closest('.plate');
+  if (p) select(p.dataset.sid);
+});
+
+// ---------- board ----------
+function relTime(iso) {
+  if (!iso) return '—';
+  const s = Math.round((Date.now() - new Date(iso)) / 1000);
+  if (s < 45) return '剛剛';
+  if (s < 3600) return `${Math.round(s / 60)} 分鐘前`;
+  if (s < 86400) return `${Math.round(s / 3600)} 小時前`;
+  return `${Math.round(s / 86400)} 天前`;
+}
+
+function gridStyle(doc) {
+  const L = doc.layout || {};
+  const gap = { tight: '0.6rem', normal: '1rem', loose: '1.6rem' }[L.gap || 'normal'];
+  const tr = (t) => (/fr$/.test(t) ? `minmax(0,${t})` : t);
+  if (L.areas && L.areas.length) {
+    return `grid-template-areas:${L.areas.map((r) => `'${r}'`).join(' ')};grid-template-columns:${L.cols.map(tr).join(' ')};grid-template-rows:${L.rows.map(tr).join(' ')};gap:${gap}`;
+  }
+  const n = doc.blocks.length || 1;
+  const cols = n <= 3 ? n : n <= 4 ? 2 : 3;
+  const rows = Math.ceil(n / cols);
+  return `grid-template-columns:repeat(${cols},minmax(0,1fr));grid-template-rows:repeat(${rows},minmax(0,1fr));gap:${gap}`;
+}
+
+function emptyHtml() {
+  const origin = location.origin;
+  return `<div class="empty">
+    <h1 class="chalk-title">${state.showArchived ? '沒有封存的黑板' : '黑板還是空的'}</h1>
+    ${state.showArchived ? '' : `<p>等 agent 來註冊它的黑板。讓 agent 連上 MCP：</p>
+    <pre class="code"><code>claude mcp add --transport http blackboard ${esc(origin)}/mcp</code></pre>
+    <p>或直接用 HTTP API，說明在 <a href="/api/spec" target="_blank">${esc(origin)}/api/spec</a></p>`}
+  </div>`;
+}
+
+function captureFocus() {
+  const a = document.activeElement;
+  if (!a || !$('#board').contains(a) || !a.name) return null;
+  const blk = a.closest('[data-id]');
+  return { id: blk && blk.dataset.id, name: a.name, value: a.type === 'radio' || a.type === 'checkbox' ? a.value : null, s: a.selectionStart, e: a.selectionEnd };
+}
+
+function restoreFocus(f) {
+  if (!f || !f.id) return;
+  const blk = $(`#board [data-id="${CSS.escape(f.id)}"]`);
+  if (!blk) return;
+  const sel = `[name="${CSS.escape(f.name)}"]${f.value !== null ? `[value="${CSS.escape(f.value)}"]` : ''}`;
+  const el = blk.querySelector(sel);
+  if (!el) return;
+  el.focus({ preventScroll: true });
+  try { if (f.s !== null && f.s !== undefined) el.setSelectionRange(f.s, f.e); } catch {}
+}
+
+function renderBoard() {
+  const root = $('#board');
+  const b = state.current && state.boards.get(state.current);
+  $('#btn-thread').disabled = !b;
+  $('#btn-archive').disabled = !b;
+  if (!b) { root.innerHTML = emptyHtml(); $('#ledge-info').textContent = ''; return; }
+  const focus = captureFocus();
+  const doc = b.doc;
+  const st = STATUS[doc.status] || STATUS.idle;
+  const ctx = { board: b, sid: b.session_id, drafts: state.drafts, editing: state.editing, useAreas: !!(doc.layout && doc.layout.areas && doc.layout.areas.length) };
+  root.innerHTML = `
+    <header class="board-head">
+      <div class="bh-main">
+        <h1 class="chalk-title">${inline(doc.title || b.name)}</h1>
+        ${doc.subtitle ? `<div class="bh-sub">${inline(doc.subtitle)}</div>` : ''}
+      </div>
+      <div class="bh-side">
+        <span class="status ${st.cls}">${st.label}</span>
+        <span class="bh-meta"><b>${esc(b.name)}</b> · <span class="sid" title="${esc(b.session_id)}">${esc(b.session_id.slice(0, 8))}</span> · <span data-rel="${esc(b.updated_at)}">${relTime(b.updated_at)}</span></span>
+      </div>
+    </header>
+    <div class="grid" style="${gridStyle(doc)}">
+      ${doc.blocks.length ? doc.blocks.map((x) => blockHtml(x, ctx)).join('') : '<div class="board-blank">（agent 已註冊，黑板還沒寫東西）</div>'}
+    </div>`;
+  root.classList.toggle('archived', !!b.archived);
+  $('#btn-archive').textContent = b.archived ? '取消封存' : '封存';
+  restoreFocus(focus);
+  renderLedge(b);
+  renderDrawer();
+  scheduleFit();
+}
+
+function renderLedge(b) {
+  const agentMsgs = b.thread.filter((m) => m.from === 'agent');
+  const lastSeenReply = Number(localStorage.getItem(`hb.reply.${b.session_id}`) || 0);
+  const newReplies = agentMsgs.filter((m) => m.id > lastSeenReply).length;
+  const cnt = $('#btn-thread .count');
+  cnt.hidden = !newReplies || !$('#drawer').hidden;
+  cnt.textContent = newReplies;
+  const parts = [`agent 最後動作 <span data-rel="${esc(b.last_seen_at || b.updated_at)}">${relTime(b.last_seen_at || b.updated_at)}</span>`];
+  if (b.unread_by_agent) parts.push(`<span class="c-pink">${b.unread_by_agent} 則回應 agent 還沒讀</span>`);
+  $('#ledge-info').innerHTML = parts.join(' · ');
+}
+
+// ---------- fit to cell ----------
+let fitRaf;
+function scheduleFit() { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(() => requestAnimationFrame(fitAll)); }
+
+function fitAll() {
+  const b = state.boards.get(state.current);
+  if (!b) return;
+  const overflow = [];
+  const shrunk = [];
+  for (const blk of document.querySelectorAll('#board .blk')) {
+    if (blk.classList.contains('blk-image')) continue;
+    const body = blk.querySelector('.blk-body');
+    let k = 1;
+    let over = false;
+    for (const s of SCALES) {
+      k = s;
+      body.style.setProperty('--k', s);
+      over = body.scrollHeight > body.clientHeight + 2 || body.scrollWidth > body.clientWidth + 2;
+      if (!over) break;
+    }
+    blk.classList.toggle('cut', over);
+    if (over) overflow.push(blk.dataset.id);
+    else if (k < 1) shrunk.push({ id: blk.dataset.id, scale: k });
+  }
+  const grid = $('#board .grid');
+  if (grid && grid.scrollHeight > grid.clientHeight + 2) overflow.push('(layout: grid taller than screen - check "auto" rows)');
+  report(b, overflow, shrunk);
+}
+
+function report(b, overflow, shrunk) {
+  const viewport = { w: innerWidth, h: innerHeight };
+  const key = JSON.stringify([b.rev, viewport, overflow, shrunk]);
+  if (state.lastReport.get(b.session_id) === key) return;
+  state.lastReport.set(b.session_id, key);
+  api(`/api/boards/${encodeURIComponent(b.session_id)}/render`, { method: 'POST', body: { rev: b.rev, viewport, overflow, shrunk } }).catch(() => {});
+}
+
+let resizeT;
+addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(scheduleFit, 150); });
+$('#board').addEventListener('load', (e) => { if (e.target.tagName === 'IMG') scheduleFit(); }, true);
+
+// ---------- interactions ----------
+const board = $('#board');
+const dkey = (blockId, name) => `${state.current}|${blockId}|${name}`;
+
+board.addEventListener('input', (e) => {
+  const t = e.target;
+  const form = t.closest('form[data-block], .composer');
+  const blk = t.closest('[data-id]');
+  if (!blk) return;
+  if (t.dataset.draft) state.drafts.set(dkey(blk.dataset.id, t.dataset.draft), t.type === 'checkbox' ? t.checked : t.value);
+  if (form && form.dataset.kind === 'choice' && t.name === 'sel') {
+    const sel = [...form.querySelectorAll('input[name=sel]:checked')].map((x) => x.value);
+    state.drafts.set(dkey(blk.dataset.id, '__sel'), sel);
+    form.querySelectorAll('.opt').forEach((o) => o.classList.toggle('on', o.querySelector('input').checked));
+  }
+});
+
+board.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const blk = form.closest('[data-id]');
+  const sid = state.current;
+  const blockId = blk.dataset.id;
+  const btn = form.querySelector('button[type=submit]');
+  try {
+    if (btn) btn.disabled = true;
+    if (form.dataset.kind === 'choice') {
+      const selected = [...form.querySelectorAll('input[name=sel]:checked')].map((x) => x.value);
+      const other = form.querySelector('[name=__other]');
+      await api(`/api/boards/${encodeURIComponent(sid)}/respond`, { method: 'POST', body: { block_id: blockId, value: { selected, other: other ? other.value : undefined } } });
+      clearDrafts(blockId);
+    } else if (form.dataset.kind === 'form') {
+      const value = {};
+      for (const el of form.querySelectorAll('[name]')) {
+        if (el.type === 'radio') { if (el.checked) value[el.name] = el.value; else if (!(el.name in value)) value[el.name] = ''; }
+        else if (el.type === 'checkbox') value[el.name] = el.checked;
+        else value[el.name] = el.value;
+      }
+      await api(`/api/boards/${encodeURIComponent(sid)}/respond`, { method: 'POST', body: { block_id: blockId, value } });
+      clearDrafts(blockId);
+    } else if (form.dataset.kind === 'message') {
+      const input = form.querySelector('[name=text]');
+      if (!input.value.trim()) return;
+      await api(`/api/boards/${encodeURIComponent(sid)}/messages`, { method: 'POST', body: { text: input.value } });
+      state.drafts.delete(dkey(blockId, '__msg'));
+      input.value = '';
+    }
+    state.editing.delete(`${sid}|${blockId}`);
+  } catch (err) {
+    toast(err.message, blk);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+});
+
+function clearDrafts(blockId) {
+  const prefix = `${state.current}|${blockId}|`;
+  for (const k of [...state.drafts.keys()]) if (k.startsWith(prefix)) state.drafts.delete(k);
+}
+
+function toast(msg, near) {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  (near || document.body).appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
+
+board.addEventListener('click', (e) => {
+  const act = e.target.closest('[data-act]');
+  const blk = e.target.closest('[data-id]');
+  if (act && blk) {
+    const key = `${state.current}|${blk.dataset.id}`;
+    if (act.dataset.act === 'edit-response') { state.editing.add(key); renderBoard(); }
+    if (act.dataset.act === 'cancel-edit') { state.editing.delete(key); clearDrafts(blk.dataset.id); renderBoard(); }
+    if (act.dataset.act === 'expand') openModal(blk);
+    return;
+  }
+  const img = e.target.closest('img[data-zoom]');
+  if (img) openImage(img.src, img.alt);
+});
+
+// ---------- modal / lightbox ----------
+function openModal(blk) {
+  const m = $('#modal');
+  const inner = $('.modal-inner', m);
+  const clone = blk.cloneNode(true);
+  clone.classList.remove('cut');
+  clone.querySelector('.cut-badge')?.remove();
+  clone.style.gridArea = '';
+  clone.querySelector('.blk-body').style.setProperty('--k', 1);
+  clone.querySelectorAll('form').forEach((f) => { f.querySelectorAll('input,textarea,select,button').forEach((x) => { x.disabled = true; }); });
+  inner.innerHTML = '<p class="modal-hint">完整內容（唯讀，按 Esc 或點背景關閉）</p>';
+  inner.appendChild(clone);
+  m.hidden = false;
+}
+function openImage(src, alt) {
+  const m = $('#modal');
+  $('.modal-inner', m).innerHTML = `<img class="lightbox" src="${esc(src)}" alt="${esc(alt || '')}">`;
+  m.hidden = false;
+}
+$('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal' || e.target.classList.contains('lightbox')) e.currentTarget.hidden = true; });
+
+// ---------- drawer (messages) ----------
+function openDrawer() {
+  $('#drawer').hidden = false;
+  renderDrawer();
+  $('#drawer textarea').focus();
+}
+function closeDrawer() { $('#drawer').hidden = true; const b = state.boards.get(state.current); if (b) renderLedge(b); }
+function renderDrawer() {
+  const d = $('#drawer');
+  const b = state.boards.get(state.current);
+  if (d.hidden || !b) return;
+  $('h2', d).textContent = `留言 · ${b.name}`;
+  const list = $('#drawer-list');
+  list.innerHTML = threadHtml(b.thread);
+  list.scrollTop = list.scrollHeight;
+  const last = b.thread.filter((m) => m.from === 'agent').pop();
+  if (last) localStorage.setItem(`hb.reply.${b.session_id}`, last.id);
+  $('#btn-thread .count').hidden = true;
+}
+$('#btn-thread').addEventListener('click', () => ($('#drawer').hidden ? openDrawer() : closeDrawer()));
+$('#drawer [data-close]').addEventListener('click', closeDrawer);
+$('#drawer-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const ta = e.target.text;
+  if (!ta.value.trim() || !state.current) return;
+  try {
+    await api(`/api/boards/${encodeURIComponent(state.current)}/messages`, { method: 'POST', body: { text: ta.value } });
+    ta.value = '';
+  } catch (err) { toast(err.message, $('#drawer')); }
+});
+$('#drawer textarea').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#drawer-form').requestSubmit(); }
+});
+
+// ---------- ledge buttons ----------
+$('#btn-archive').addEventListener('click', async () => {
+  const b = state.boards.get(state.current);
+  if (!b) return;
+  await api(`/api/boards/${encodeURIComponent(b.session_id)}/archive`, { method: 'POST', body: { archived: !b.archived } });
+  state.current = null;
+  await loadList();
+});
+$('#btn-archived').addEventListener('click', async () => {
+  state.showArchived = !state.showArchived;
+  state.current = null;
+  await loadList();
+});
+
+// ---------- keyboard ----------
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { $('#modal').hidden = true; if (!$('#drawer').hidden) closeDrawer(); return; }
+  if (e.target.closest('input,textarea,select')) return;
+  if (e.key === '[' || e.key === ']') {
+    const vis = visibleList();
+    const i = vis.findIndex((b) => b.session_id === state.current);
+    const n = vis[(i + (e.key === ']' ? 1 : -1) + vis.length) % vis.length];
+    if (n) select(n.session_id);
+  }
+});
+addEventListener('hashchange', () => { const s = sidFromHash(); if (s && s !== state.current) select(s); });
+
+setInterval(() => {
+  document.querySelectorAll('[data-rel]').forEach((el) => { el.textContent = relTime(el.dataset.rel); });
+}, 30000);
+
+if (document.fonts) document.fonts.ready.then(scheduleFit);
+connect();

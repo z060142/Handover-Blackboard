@@ -1,0 +1,401 @@
+'use strict';
+// MCP server over Streamable HTTP (JSON responses only).
+//
+// Dual-era (spec 2026-07-28 "Versioning and Compatibility"):
+//  - Modern (2026-07-28): stateless. Every request carries
+//    params._meta["io.modelcontextprotocol/protocolVersion"]; server/discover replaces initialize;
+//    no Mcp-Session-Id. Boards are selected by the `session_id` tool argument.
+//  - Legacy (2025-11-25 / 2025-06-18 / 2025-03-26 / 2024-11-05): initialize + Mcp-Session-Id.
+//    `register` additionally binds the MCP session to its board.
+//
+// Extensions: io.modelcontextprotocol/skills (SEP-2640) - the "handover-blackboard" skill is served
+// as skill:// resources with skills/list and skills/get.
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const { OpError } = require('./ops');
+
+const MODERN = ['2026-07-28'];
+const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
+const ALL_VERSIONS = [...MODERN, ...LEGACY];
+const SESSION_TTL = 7 * 24 * 3600 * 1000;
+const META = 'io.modelcontextprotocol/';
+const SKILLS_EXT = 'io.modelcontextprotocol/skills';
+const SERVER_INFO = { name: 'handover-blackboard', title: 'Handover Blackboard', version: (() => { try { return require('../package.json').version; } catch { return '0.0.0'; } })() };
+
+const INSTRUCTIONS = `Handover Blackboard: a one-screen board the user watches to see your progress, handovers and questions.
+1. Call register(session_id, name) first with your own session id and a short agent name; pass the same session_id to every other tool.
+2. Draw with set_board / patch_board. The board is a living state: replace and remove stale content, do not append logs. It must fit one screen without scrolling.
+3. Ask the user with choice/form blocks, set status "waiting", then read_inbox(session_id, wait_seconds).
+Full guidance: the "handover-blackboard" skill (skill://handover-blackboard/SKILL.md) or the get_spec tool.`;
+
+// ---------- skill files ----------
+const ROOT = path.resolve(__dirname, '..');
+const SKILL_NAME = 'handover-blackboard';
+const SKILL_FILES = [
+  { uri: `skill://${SKILL_NAME}/SKILL.md`, file: path.join(ROOT, 'skill', 'SKILL.md'), mimeType: 'text/markdown' },
+  { uri: `skill://${SKILL_NAME}/references/GUIDE.md`, file: path.join(ROOT, 'AGENT_GUIDE.md'), mimeType: 'text/markdown' },
+];
+
+function readSkillFile(f) {
+  const buf = fs.readFileSync(f.file);
+  return { buf, text: buf.toString('utf8'), digest: `sha256:${crypto.createHash('sha256').update(buf).digest('hex')}`, size: buf.length };
+}
+
+function frontmatter(text) {
+  const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  const out = {};
+  if (!m) return out;
+  for (const line of m[1].split(/\r?\n/)) {
+    const kv = line.match(/^([A-Za-z0-9_-]+):\s*(.*)$/);
+    if (kv) out[kv[1]] = kv[2].replace(/^["']|["']$/g, '');
+  }
+  return out;
+}
+
+function skillEntry() {
+  const files = SKILL_FILES.map((f) => ({ ...f, ...readSkillFile(f) }));
+  return {
+    uri: SKILL_FILES[0].uri,
+    frontmatter: frontmatter(files[0].text),
+    resources: files.map((f) => ({ uri: f.uri, digest: f.digest, size: f.size })),
+  };
+}
+
+// ---------- tools ----------
+const sid = { type: 'string', description: 'Your session id, the same one you passed to register.' };
+const blockItems = { type: 'object', description: 'A block: {id, type, title?, tone?, bare?, ...type fields}. See the skill or get_spec.', additionalProperties: true };
+const layoutSchema = {
+  type: 'object',
+  description: 'Grid layout: {areas: ["a a b", "c d b"], cols?: ["2fr","1fr","1fr"], rows?: ["auto","1fr"], gap?: "tight|normal|loose"}',
+  properties: {
+    areas: { type: 'array', items: { type: 'string' } },
+    cols: { type: 'array', items: { type: 'string' } },
+    rows: { type: 'array', items: { type: 'string' } },
+    gap: { type: 'string', enum: ['tight', 'normal', 'loose'] },
+  },
+};
+const statusSchema = { type: 'string', enum: ['working', 'waiting', 'blocked', 'done', 'idle'] };
+
+const TOOLS = [
+  {
+    name: 'register',
+    title: 'Register blackboard',
+    description: 'Register (or re-attach to) the blackboard of your session. Call once before the other tools. Re-registering keeps the existing content.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        session_id: { type: 'string', description: 'Your own agent session id (unique and stable for this session).' },
+        name: { type: 'string', description: 'Short display name for you, e.g. "Claude - api refactor".' },
+      },
+      required: ['session_id', 'name'],
+    },
+  },
+  {
+    name: 'get_spec',
+    title: 'Board reference',
+    description: 'Full reference: block types and their fields, layout grammar, board markdown, and layout tips.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'set_board',
+    title: 'Replace board',
+    description: 'Replace your whole board with a new document. Validated first; on errors nothing changes.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        session_id: sid, title: { type: 'string' }, subtitle: { type: 'string' }, status: statusSchema,
+        layout: layoutSchema, blocks: { type: 'array', items: blockItems },
+      },
+      required: ['title', 'blocks'],
+    },
+  },
+  {
+    name: 'patch_board',
+    title: 'Update part of board',
+    description: 'Change part of your board: upsert blocks by id (full block replacement), remove blocks, set layout/title/subtitle/status. Cells of removed blocks become empty unless you send a new layout.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        session_id: sid, title: { type: 'string' }, subtitle: { type: 'string' }, status: statusSchema, layout: layoutSchema,
+        upsert: { type: 'array', items: blockItems },
+        remove: { type: 'array', items: { type: 'string' } },
+        reset_responses: { type: 'array', items: { type: 'string' }, description: 'Block ids whose stored user answer should be cleared.' },
+      },
+    },
+  },
+  {
+    name: 'get_board',
+    title: 'Read board',
+    description: 'Read your current board, stored user answers, recent messages, and the last render report (overflowing / shrunk blocks at the user\'s screen size).',
+    inputSchema: { type: 'object', properties: { session_id: sid } },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'read_inbox',
+    title: 'Read user input',
+    description: 'Get new user input (choice/form answers and messages) and mark it read. With wait_seconds > 0, waits until input arrives or the time runs out.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        session_id: sid,
+        wait_seconds: { type: 'number', description: '0-600, default 0 (return immediately).' },
+        include_read: { type: 'boolean', description: 'Also return the last 50 events already read.' },
+      },
+    },
+  },
+  {
+    name: 'reply',
+    title: 'Message the user',
+    description: 'Post a message to the user in your board\'s message thread.',
+    inputSchema: { type: 'object', properties: { session_id: sid, text: { type: 'string' } }, required: ['text'] },
+  },
+  {
+    name: 'attach_file',
+    title: 'Upload image',
+    description: 'Upload an image (local path, or base64 + filename) and get a URL to use as an image block src or in markdown ![](url).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        session_id: sid,
+        path: { type: 'string', description: 'Absolute path of a local image file.' },
+        data_base64: { type: 'string' },
+        filename: { type: 'string', description: 'Required with data_base64, e.g. "chart.png".' },
+      },
+    },
+  },
+  {
+    name: 'clear_response',
+    title: 'Clear an answer',
+    description: 'Clear the stored user answer of one choice/form block so the user can answer it fresh.',
+    inputSchema: { type: 'object', properties: { session_id: sid, block_id: { type: 'string' } }, required: ['block_id'] },
+  },
+];
+
+const CACHE = { ttlMs: 300000, cacheScope: 'public' };
+
+class RpcError extends Error {
+  constructor(code, message, data, http = 200) { super(message); this.code = code; this.data = data; this.http = http; }
+}
+
+function makeMcp({ store, ops, spec, baseUrl }) {
+  const sessions = new Map(); // legacy mcp session id -> { sid, seen }
+  const recent = new Map(); // board sid -> last tool call time (both eras), for "connected" status
+
+  setInterval(() => {
+    const now = Date.now();
+    for (const [k, s] of sessions) if (now - s.seen > SESSION_TTL) sessions.delete(k);
+  }, 3600 * 1000).unref();
+
+  const text = (obj) => ({ content: [{ type: 'text', text: typeof obj === 'string' ? obj : JSON.stringify(obj, null, 1) }] });
+  const fail = (msg, details) => ({ ...text(details ? { error: msg, ...details } : { error: msg }), isError: true });
+
+  function capabilities() {
+    return { tools: { listChanged: false }, resources: {}, extensions: { [SKILLS_EXT]: {} } };
+  }
+
+  // Resolve the board a tool call acts on. Legacy sessions stay bound to the board they registered.
+  function boardFor(sess, args) {
+    const want = typeof args.session_id === 'string' && args.session_id.trim() ? args.session_id.trim() : null;
+    if (sess && sess.sid && want && want !== sess.sid) {
+      throw new OpError(403, `This MCP connection is bound to session "${sess.sid}"; it cannot write to another board.`);
+    }
+    const key = want || (sess && sess.sid);
+    if (!key) throw new OpError(400, 'session_id is required. Call register(session_id, name) first, then pass the same session_id to every tool.');
+    const b = store.get(key);
+    if (!b) throw new OpError(404, `No board for session "${key}". Call register(session_id, name) first.`);
+    return b;
+  }
+
+  async function callTool(sess, name, args) {
+    args = args || {};
+    if (name === 'get_spec') return text(spec());
+    if (name === 'register') {
+      const { board, result } = ops.register(args.session_id, args.name);
+      if (sess) sess.sid = board.session_id;
+      recent.set(board.session_id, Date.now());
+      delete result.token; // MCP callers identify by session_id / connection
+      result.url = baseUrl() + result.url;
+      result.next = 'Pass this session_id to every other blackboard tool.';
+      return text(result);
+    }
+    const tool = TOOLS.find((t) => t.name === name);
+    if (!tool) throw new RpcError(-32602, `Unknown tool: ${name}`);
+    const board = boardFor(sess, args);
+    recent.set(board.session_id, Date.now());
+    const { session_id: _, ...rest } = args;
+    switch (name) {
+      case 'set_board': return text(ops.setBoard(board, rest));
+      case 'patch_board': return text(ops.patchBoard(board, rest));
+      case 'get_board': return text(ops.getBoard(board));
+      case 'read_inbox': return text(await ops.readInbox(board, rest));
+      case 'reply': return text(ops.reply(board, rest.text));
+      case 'attach_file': return text(ops.attachFile(board, rest));
+      case 'clear_response': return text(ops.clearResponse(board, rest.block_id));
+      default: throw new RpcError(-32602, `Unknown tool: ${name}`);
+    }
+  }
+
+  function readResource(uri) {
+    const f = SKILL_FILES.find((x) => x.uri === uri);
+    if (!f) throw new RpcError(-32602, `Resource not found: ${uri}`, { uri });
+    const r = readSkillFile(f);
+    return { contents: [{ uri, mimeType: f.mimeType, text: r.text }], ...CACHE };
+  }
+
+  // Returns the JSON-RPC result object, or throws RpcError.
+  async function dispatch(method, params, sess, era, onInitialize) {
+    switch (method) {
+      case 'initialize': {
+        const want = params && params.protocolVersion;
+        onInitialize();
+        return {
+          protocolVersion: LEGACY.includes(want) ? want : LEGACY[0],
+          capabilities: capabilities(),
+          serverInfo: SERVER_INFO,
+          instructions: INSTRUCTIONS,
+        };
+      }
+      case 'server/discover':
+        return {
+          supportedVersions: ALL_VERSIONS,
+          capabilities: capabilities(),
+          serverInfo: SERVER_INFO, // legacy-friendly copy; modern clients read _meta
+          instructions: INSTRUCTIONS,
+          _meta: { [`${META}serverInfo`]: SERVER_INFO },
+          ...CACHE,
+        };
+      case 'ping': return {};
+      case 'tools/list': return { tools: TOOLS, ...CACHE };
+      case 'tools/call': {
+        try {
+          return await callTool(sess, params && params.name, params && params.arguments);
+        } catch (e) {
+          if (e instanceof OpError) return fail(e.message, e.details);
+          throw e;
+        }
+      }
+      case 'resources/list': {
+        const entry = skillEntry();
+        return {
+          resources: SKILL_FILES.map((f, i) => ({
+            uri: f.uri,
+            name: i === 0 ? entry.frontmatter.name : 'references/GUIDE.md',
+            description: i === 0 ? entry.frontmatter.description : 'Full block, layout and markdown reference for the blackboard.',
+            mimeType: f.mimeType,
+            size: entry.resources[i].size,
+          })),
+          ...CACHE,
+        };
+      }
+      case 'resources/templates/list': return { resourceTemplates: [], ...CACHE };
+      case 'resources/read': return readResource(params && params.uri);
+      case 'skills/list': return { skills: [skillEntry()], ...CACHE };
+      case 'skills/get': {
+        const uri = params && params.uri;
+        if (uri !== SKILL_FILES[0].uri) throw new RpcError(-32602, `No skill is served at ${uri}`, { uri });
+        return { skill: skillEntry(), ...CACHE };
+      }
+      case 'prompts/list': return { prompts: [], ...CACHE };
+      default:
+        throw new RpcError(-32601, `Method not found: ${method}`, undefined, era === 'modern' ? 404 : 200);
+    }
+  }
+
+  async function handleOne(msg, req, ctx) {
+    const { id, method, params } = msg || {};
+    const isNote = id === undefined || id === null;
+    const reply = (body, http = 200) => ({ body, http });
+    if (!msg || msg.jsonrpc !== '2.0' || typeof method !== 'string') {
+      return isNote ? null : reply({ jsonrpc: '2.0', id: id ?? null, error: { code: -32600, message: 'Invalid request' } }, 400);
+    }
+    const meta = (params && params._meta) || {};
+    const version = meta[`${META}protocolVersion`];
+    const era = version ? 'modern' : 'legacy';
+    try {
+      if (era === 'modern') {
+        if (!MODERN.includes(version) && !LEGACY.includes(version)) {
+          throw new RpcError(-32022, 'Unsupported protocol version', { supported: ALL_VERSIONS, requested: version }, 400);
+        }
+        const hv = req.headers['mcp-protocol-version'];
+        if (hv && hv !== version) throw new RpcError(-32020, 'MCP-Protocol-Version header does not match _meta protocolVersion', undefined, 400);
+        const hm = req.headers['mcp-method'];
+        if (hm && hm !== method) throw new RpcError(-32020, 'Mcp-Method header does not match the request method', undefined, 400);
+      }
+      if (isNote) return null; // e.g. notifications/initialized (legacy)
+      const result = await dispatch(method, params, era === 'legacy' ? ctx.sess : null, era, ctx.onInitialize);
+      return reply({ jsonrpc: '2.0', id, result: { resultType: 'complete', ...result } });
+    } catch (e) {
+      if (e instanceof RpcError) {
+        if (isNote) return null;
+        return reply({ jsonrpc: '2.0', id, error: { code: e.code, message: e.message, ...(e.data ? { data: e.data } : {}) } }, e.http);
+      }
+      console.error('[mcp]', e);
+      return isNote ? null : reply({ jsonrpc: '2.0', id, error: { code: -32603, message: e.message } }, 500);
+    }
+  }
+
+  // Connection info for the admin panel: active = a tool call in the last 10 minutes.
+  function stats() {
+    const now = Date.now();
+    const active = new Map();
+    for (const [board, t] of recent) if (now - t < 10 * 60 * 1000) active.set(board, t);
+    let bound = 0;
+    for (const s of sessions.values()) if (s.sid) bound++;
+    return { sessions: sessions.size, bound, active };
+  }
+
+  async function handle(req, res, body) {
+    if (req.method === 'DELETE') { // legacy session termination
+      const k = req.headers['mcp-session-id'];
+      if (k && sessions.delete(k)) { res.writeHead(204).end(); return; }
+      res.writeHead(405, { Allow: 'POST' }).end();
+      return;
+    }
+    if (req.method !== 'POST') {
+      res.writeHead(405, { Allow: 'POST' }).end();
+      return;
+    }
+    let payload;
+    try { payload = JSON.parse(body || 'null'); } catch {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }));
+      return;
+    }
+    // Legacy sessions are lenient: an unknown id (e.g. after a restart) gets a fresh, unbound session.
+    const headers = { 'Content-Type': 'application/json' };
+    let sessId = req.headers['mcp-session-id'];
+    let sess = sessId && sessions.get(sessId);
+    if (!sess) {
+      sess = { sid: null, seen: Date.now() };
+      if (sessId) sessions.set(sessId, sess);
+    }
+    sess.seen = Date.now();
+    const ctx = {
+      sess,
+      onInitialize() {
+        sessId = crypto.randomUUID();
+        ctx.sess = { sid: null, seen: Date.now() };
+        sessions.set(sessId, ctx.sess);
+        headers['Mcp-Session-Id'] = sessId;
+      },
+    };
+
+    const batch = Array.isArray(payload);
+    const out = [];
+    let status = 200;
+    for (const m of batch ? payload : [payload]) {
+      const r = await handleOne(m, req, ctx);
+      if (r) { out.push(r.body); if (r.http !== 200) status = r.http; }
+    }
+    if (!out.length) { res.writeHead(202, headers).end(); return; }
+    res.writeHead(batch ? 200 : status, headers);
+    res.end(JSON.stringify(batch ? out : out[0]));
+  }
+
+  handle.stats = stats;
+  return handle;
+}
+
+module.exports = { makeMcp };

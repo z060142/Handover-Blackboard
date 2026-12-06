@@ -1,0 +1,63 @@
+{
+  "name": "handover-blackboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Resident local service where agents keep a one-screen blackboard for handing work over to people.",
+  "main": "desktop/main.js",
+  "scripts": {
+    "start": "node server/server.js",
+    "app": "electron .",
+    "app:debug": "node scripts/run-debug.mjs",
+    "demo": "node scripts/demo.mjs",
+    "icons": "electron desktop/make-icons.js",
+    "dist": "electron-builder --win nsis"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "author": "z060142",
+  "build": {
+    "appId": "io.github.z060142.handover-blackboard",
+    "productName": "Handover Blackboard",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "desktop/**",
+      "server/**",
+      "public/**",
+      "skill/**",
+      "AGENT_GUIDE.md",
+      "package.json",
+      "!desktop/make-icons.js",
+      "!desktop/_shot.js"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "desktop/icons/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Handover Blackboard",
+      "runAfterFinish": true,
+      "license": "LICENSE"
+    }
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/z060142/Handover-Blackboard.git"
+  },
+  "homepage": "https://github.com/z060142/Handover-Blackboard",
+  "bugs": {
+    "url": "https://github.com/z060142/Handover-Blackboard/issues"
+  }
+}
