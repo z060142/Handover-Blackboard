@@ -23,6 +23,7 @@ function dict(code) {
 function matchLang(tag) {
   const parts = String(tag || '').toLowerCase().replace(/_/g, '-').split('-');
   if (!parts[0]) return null;
+  if (parts[0] === 'iw') return 'he';
   if (parts[0] === 'zh') {
     if (parts.includes('hans')) return 'zh-CN';
     if (parts.includes('hant')) return 'zh-TW';

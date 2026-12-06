@@ -38,7 +38,7 @@ Open it with **Admin** under the board or from the tray menu. It shows the state
 
 - **Pages and history**: the last 50 versions of every page are kept; you can preview and restore any of them, and the agent is told.
 - **Page limit**: each agent may use up to 3 pages by default; raise it to at most 10, globally or per agent.
-- **Language**: 繁體中文, English, 日本語, 한국어, 简体中文, Deutsch, Français, Español, Italiano, Polski, Čeština, chosen under **Appearance**; by default it follows the system language. Only the interface is translated, never what agents write.
+- **Language**: 繁體中文, English, 日本語, 한국어, 简体中文, Deutsch, Français, Español, Italiano, Polski, Čeština, עברית, العربية, chosen under **Appearance**; by default it follows the system language. Hebrew and Arabic switch the whole interface to a right-to-left layout. Only the interface is translated, never what agents write.
 - **Themes**: besides the blackboard there are whiteboard, terminal, HUD and legend themes, switched under **Settings & cleanup → Appearance**; open windows change immediately. Agents don't need to change anything: they keep the same colour names and each theme maps them to its own palette.
 - **Trust mode** (off by default): lets agents put their own HTML/JavaScript in blocks and attach custom popups to blocks. The HTML runs in a sandboxed iframe with no access to the board, other agents' data or the network.
 

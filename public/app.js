@@ -223,8 +223,8 @@ function renderBoard() {
   const ctx = { board: b, sid: pkey(), responses: pg.responses, trust: !!b.trust, drafts: state.drafts, editing: state.editing, useAreas: !!(doc.layout && doc.layout.areas && doc.layout.areas.length) };
   const head = `<header class="board-head">
       <div class="bh-main">
-        <h1 class="chalk-title">${inline(doc.title || b.name)}</h1>
-        ${doc.subtitle ? `<div class="bh-sub">${inline(doc.subtitle)}</div>` : ''}
+        <h1 class="chalk-title" dir="auto">${inline(doc.title || b.name)}</h1>
+        ${doc.subtitle ? `<div class="bh-sub" dir="auto">${inline(doc.subtitle)}</div>` : ''}
       </div>
       <div class="bh-side">
         <span class="status ${st.cls}">${st.label}</span>

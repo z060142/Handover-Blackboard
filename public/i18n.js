@@ -20,7 +20,12 @@ export const LANGS = [
   { code: 'it', name: 'Italiano' },
   { code: 'pl', name: 'Polski' },
   { code: 'cs', name: 'Čeština' },
+  { code: 'he', name: 'עברית' },
+  { code: 'ar', name: 'العربية' },
 ];
+// Languages written right to left: the pages switch to dir="rtl" and the layout mirrors.
+export const RTL = new Set(['he', 'ar']);
+export const isRtl = () => RTL.has(cur);
 
 const REF = 'zh-TW';
 const CHAIN = ['en', REF]; // fallback order after the current language
@@ -50,6 +55,7 @@ let seq = 0;
 export function matchLang(tag) {
   const parts = String(tag || '').toLowerCase().replace(/_/g, '-').split('-');
   if (!parts[0]) return null;
+  if (parts[0] === 'iw') return 'he'; // the old code for Hebrew, still sent by some systems
   if (parts[0] === 'zh') {
     if (parts.includes('hans')) return 'zh-CN';
     if (parts.includes('hant')) return 'zh-TW';
@@ -96,6 +102,7 @@ export async function setLang(setting = 'auto') {
   fmts.clear();
   if (inBrowser) {
     document.documentElement.lang = HTML_LANG[cur] || cur;
+    document.documentElement.dir = RTL.has(cur) ? 'rtl' : 'ltr';
     try { localStorage.setItem('hb.lang', cur); } catch {}
     punctuation();
     applyDom();

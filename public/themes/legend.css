@@ -89,7 +89,7 @@
   /* ---------- name tabs: slanted glass plates on the transom ---------- */
   #plates { gap: 4px; min-height: 40px; padding: 0 14px; font-family: var(--ui); align-items: flex-end; }
   #plates::after {
-    content: 'LEGEND ////'; margin-left: auto; padding: 0 4px 7px 16px; flex: none; align-self: center;
+    content: 'LEGEND ////'; margin-inline-start: auto; padding: 0 4px 7px 16px; flex: none; align-self: center;
     font: 600 22px/1 var(--head); letter-spacing: .14em; color: rgba(232, 244, 250, .92);
   }
   .plate {
@@ -127,7 +127,7 @@
   /* ---------- the plan, in glass marker ---------- */
   .board-head { position: relative; padding-bottom: .6em; border-bottom: 0; background: none; }
   .board-head::after {
-    content: ''; position: absolute; left: 0; right: 28%; bottom: -2px; height: 8px; background: rgba(238, 247, 251, .55);
+    content: ''; position: absolute; inset-inline: 0 28%; bottom: -2px; height: 8px; background: rgba(238, 247, 251, .55);
     -webkit-mask: var(--stroke) left center / 64px 8px repeat-x; mask: var(--stroke) left center / 64px 8px repeat-x;
   }
   .chalk-title { font-weight: 700; letter-spacing: .01em; }
@@ -217,7 +217,7 @@
 
   /* ---------- drawer, dialogs: deeper glass with the same hairline ---------- */
   #drawer {
-    top: 58px; right: 30px; bottom: 78px; padding: 16px 18px; border: 1px solid var(--lg-line); border-radius: 0; color: var(--chalk); font-family: var(--ui);
+    top: 58px; inset-inline-end: 30px; bottom: 78px; padding: 16px 18px; border: 1px solid var(--lg-line); border-radius: 0; color: var(--chalk); font-family: var(--ui);
     background: var(--lg-glass-deep); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
     box-shadow: 0 0 24px rgba(140, 196, 214, .15), 0 24px 60px rgba(0, 0, 0, .55);
   }
