@@ -32,7 +32,7 @@ const INFO = {
   whiteboard: { scheme: 'light', webfont: 'Huninn', fonts: [['Shantell Sans', 'shantell-sans.woff2', '300 800', '94%']], flow: { rough: 0.55, twice: false, w: 1.15 }, titlebar: ['#dbe0e5', '#2a313b'] },
   terminal: { scheme: 'dark', fonts: [['JetBrains Mono', 'jetbrains-mono.woff2', '100 800']], flow: { rough: 0, twice: false, w: 0.75 }, titlebar: ['#010409', '#8b949e'] },
   hud: { scheme: 'dark', fonts: [['Rajdhani', 'rajdhani-500.woff2', '400 500', '108%'], ['Rajdhani', 'rajdhani-700.woff2', '600 700', '108%'], ['JetBrains Mono', 'jetbrains-mono.woff2', '100 800']], flow: { rough: 0, twice: false, w: 0.7, chamfer: 7 }, titlebar: ['#030b11', '#7fdcf5'] },
-  legend: { scheme: 'light', webfont: 'Iansui', fonts: [['Kalam', 'kalam-400.woff2', '400', '106%'], ['Kalam', 'kalam-700.woff2', '700', '106%']], flow: { rough: 1.1, twice: true, w: 1.25 }, titlebar: ['#dbd4e3', '#1b1640'] },
+  legend: { scheme: 'dark', webfont: 'Iansui', fonts: [['Kalam', 'kalam-400.woff2', '400', '106%'], ['Kalam', 'kalam-700.woff2', '700', '106%']], flow: { rough: 1, twice: true, w: 1.1 }, titlebar: ['#05090d', '#bfeeff'] },
 };
 const GOOGLE_FONTS = 'https://fonts.googleapis.com/css2?display=swap&family=';
 

@@ -321,7 +321,7 @@
   "theme.hud.blank": "（エージェントは接続済み、まだデータはありません）",
   "theme.hud.back": "コンソールに戻る",
   "theme.legend.name": "レジェンド",
-  "theme.legend.desc": "最上階の大きな窓、外にはサイバーパンクの街、ガラスにクレヨンの文字",
+  "theme.legend.desc": "最上階の窓の外にサイバーパンクの街、ガラスにはマーカーで書いた計画",
   "theme.legend.surface": "窓",
   "theme.legend.ledge": "窓台",
   "theme.legend.empty": "ガラスにはまだ何も書かれていません",

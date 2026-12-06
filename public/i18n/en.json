@@ -363,7 +363,7 @@
   "theme.hud.blank": "(The agent is connected; no data yet)",
   "theme.hud.back": "Back to the console",
   "theme.legend.name": "Legend",
-  "theme.legend.desc": "A penthouse window over a cyberpunk city by day, written on in wax crayon",
+  "theme.legend.desc": "A penthouse window over a cyberpunk city, the plan written on the glass in marker",
   "theme.legend.surface": "Windows",
   "theme.legend.ledge": "Window sill",
   "theme.legend.empty": "Nothing is written on the glass yet",
