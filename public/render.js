@@ -248,7 +248,7 @@ addEventListener('load',()=>{size();new ResizeObserver(size).observe(document.bo
 
 export function threadHtml(msgs) {
   if (!msgs.length) return `<div class="thread-empty">${esc(t('thread.empty'))}</div>`;
-  return msgs.map((m) => `<div class="msg from-${m.from}"><div class="msg-meta">${esc(m.from === 'user' ? t('thread.you') : t('thread.agent'))} · ${fmtTime(m.at)}${m.from === 'user' ? ` · ${esc(m.read_at ? t('thread.read') : t('thread.unread'))}` : ''}</div><div class="msg-text">${inline(m.text).replace(/\n/g, '<br>')}</div></div>`).join('');
+  return msgs.map((m) => `<div class="msg from-${m.from}"><div class="msg-meta">${esc(m.from === 'user' ? t('thread.you') : t('thread.agent'))} · ${fmtTime(m.at)}${m.from === 'user' ? ` · ${esc(m.read_at ? t('thread.read') : t('thread.unread'))}` : ''}</div><div class="msg-text" dir="auto">${inline(m.text).replace(/\n/g, '<br>')}</div></div>`).join('');
 }
 
 // CSS grid for a document: named areas, or an automatic grid.
@@ -272,7 +272,9 @@ export function blockHtml(b, ctx) {
   // Named areas only exist when the agent sent layout.areas; otherwise blocks flow into the auto grid.
   const area = ctx.useAreas ? ` style="grid-area:${esc(b.id)}"` : '';
   const pop = b.popup && ctx.trust ? `<button type="button" class="popup-btn" data-act="popup">${esc(b.popup.label || t('block.popup.details'))}</button>` : '';
-  return `<article class="${cls}${pop && !b.title ? ' has-pop' : ''}" data-id="${esc(b.id)}"${area}>
+  // dir=auto: agent content keeps its own direction (English stays LTR in an RTL interface and
+  // the other way round); only the board's grid follows the interface direction.
+  return `<article class="${cls}${pop && !b.title ? ' has-pop' : ''}" dir="auto" data-id="${esc(b.id)}"${area}>
     ${b.title ? `<h3 class="blk-title">${inline(b.title)}${pop}</h3>` : pop}
     <div class="blk-body">${fn(b, ctx)}</div>
     <button type="button" class="cut-badge" data-act="expand" title="${esc(t('block.cut.title'))}">${esc(t('block.cut.expand'))}</button>

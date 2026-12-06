@@ -13,7 +13,7 @@ const PAGE_RE = /^[A-Za-z][A-Za-z0-9_-]{0,23}$/;
 const STATUS_RANK = ['waiting', 'blocked', 'working', 'done', 'idle'];
 const INTERACTIVE_STORED = ['choice', 'form']; // html / popup sends are events only
 // UI languages (public/i18n/<code>.json). The setting is 'auto' (the browser picks) or one of these.
-const LANGUAGES = ['zh-TW', 'en', 'ja', 'ko', 'zh-CN', 'de', 'fr', 'es', 'it', 'pl', 'cs'];
+const LANGUAGES = ['zh-TW', 'en', 'ja', 'ko', 'zh-CN', 'de', 'fr', 'es', 'it', 'pl', 'cs', 'he', 'ar'];
 const validLanguage = (v) => v === 'auto' || LANGUAGES.includes(v);
 const THEMES = ['blackboard', 'whiteboard', 'terminal', 'hud', 'legend']; // looks of the viewer (public/themes.js)
 const DEFAULT_SETTINGS = { max_pages: 3, trust_mode: false, language: 'auto', theme: 'blackboard' };

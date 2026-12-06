@@ -15,7 +15,7 @@
   #frame { position: absolute; inset: 0; padding: 10px; border-radius: 0; }
   #board form, #board button, #board input, #board select, #board textarea { pointer-events: none; }
 </style>
-<script>try{if((localStorage.getItem('hb.lang')||'zh-TW')!=='zh-TW'){var h=document.documentElement;h.classList.add('i18n-wait');setTimeout(function(){h.classList.remove('i18n-wait')},1500)}}catch(e){}</script>
+<script>try{var l=localStorage.getItem('hb.lang')||'zh-TW';if(l==='he'||l==='ar')document.documentElement.dir='rtl';if(l!=='zh-TW'){var h=document.documentElement;h.classList.add('i18n-wait');setTimeout(function(){h.classList.remove('i18n-wait')},1500)}}catch(e){}</script>
 <style>html.i18n-wait body{visibility:hidden}</style>
 </head>
 <body>

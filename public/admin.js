@@ -1,5 +1,5 @@
 import { openViewer, openSvgElement } from './zoom.js';
-import { t, LANGS, lang, setLang, onLangChange, apiError, relTime, fmtDateTime, fmtDuration, fmtBytes } from './i18n.js';
+import { t, LANGS, lang, isRtl, setLang, onLangChange, apiError, relTime, fmtDateTime, fmtDuration, fmtBytes } from './i18n.js';
 import { THEMES, applyTheme, currentTheme, themeWord } from './themes.js';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -246,7 +246,7 @@ function renderThemes() {
   }
   for (const b of list.children) { b.classList.toggle('on', b.dataset.pick === cur); b.setAttribute('aria-checked', b.dataset.pick === cur); }
   // Themed wording (theme.* keys in the i18n dictionaries): the way back, and the tab that lists the boards.
-  $('.back').textContent = `← ${themeWord('back')}`;
+  $('.back').textContent = `${isRtl() ? '→' : '←'} ${themeWord('back')}`;
   $('#tabs [data-tab="boards"]').textContent = themeWord('surface');
 }
 $('#theme-list').addEventListener('click', async (e) => {

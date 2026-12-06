@@ -35,7 +35,7 @@ code, pre { font-family: var(--mono); }
 #bar h1 { margin: 0; font-size: 18px; white-space: nowrap; }
 .back { color: #fbeedb; text-decoration: none; opacity: .8; white-space: nowrap; }
 .back:hover { opacity: 1; }
-#tabs { display: flex; gap: 2px; margin-left: 12px; flex: 1; min-width: 0; overflow: hidden; }
+#tabs { display: flex; gap: 2px; margin-inline-start: 12px; flex: 1; min-width: 0; overflow: hidden; }
 #tabs button { background: none; border: 0; padding: 6px 14px; border-radius: 6px; cursor: pointer; color: #f1dfc5; white-space: nowrap; }
 #tabs button:hover { background: rgba(0, 0, 0, .15); }
 #tabs button.on { background: rgba(31, 51, 40, .85); color: var(--yellow); }
@@ -80,12 +80,12 @@ main { flex: 1; min-height: 0; overflow: auto; padding: 22px clamp(16px, 3vw, 40
 #search:focus { border-color: var(--accent); }
 .table-wrap { border: 1px solid var(--line); border-radius: 10px; overflow: auto; background: var(--slate); }
 .grid-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-.grid-table th { text-align: left; font-weight: 400; color: var(--chalk-dim); padding: 9px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; background: var(--slate-deep); position: sticky; top: 0; }
+.grid-table th { text-align: start; font-weight: 400; color: var(--chalk-dim); padding: 9px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; background: var(--slate-deep); position: sticky; top: 0; }
 .grid-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 .grid-table tr:last-child td { border-bottom: 0; }
 .grid-table tr:hover td { background: color-mix(in srgb, var(--chalk) 3%, transparent); }
 .grid-table tr.archived td { opacity: .6; }
-.num { text-align: right; font-variant-numeric: tabular-nums; }
+.num { text-align: end; font-variant-numeric: tabular-nums; }
 .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--chalk-dim); }
 .dot.working { background: var(--blue); } .dot.waiting { background: var(--pink); } .dot.blocked { background: var(--red); } .dot.done { background: var(--green); }
 .who b { display: block; }
@@ -96,7 +96,7 @@ main { flex: 1; min-height: 0; overflow: auto; padding: 22px clamp(16px, 3vw, 40
 .badge.warn { color: var(--yellow); border: 1px solid color-mix(in srgb, var(--yellow) 40%, transparent); }
 .badge.off { color: var(--chalk-dim); border: 1px solid var(--line); }
 .badge.hot { color: var(--pink); border: 1px solid color-mix(in srgb, var(--pink) 45%, transparent); }
-.actions { white-space: nowrap; text-align: right; }
+.actions { white-space: nowrap; text-align: end; }
 .actions button { background: none; border: 0; color: var(--blue); cursor: pointer; padding: 2px 6px; font-size: 13.5px; }
 .actions button:hover { text-decoration: underline; }
 .actions button.danger { color: var(--red); }
@@ -141,7 +141,7 @@ main { flex: 1; min-height: 0; overflow: auto; padding: 22px clamp(16px, 3vw, 40
 
 /* ---------- sheet / dialogs ---------- */
 #sheet {
-  position: fixed; top: 60px; right: 20px; bottom: 20px; width: min(720px, 92vw); z-index: 20;
+  position: fixed; top: 60px; inset-inline-end: 20px; bottom: 20px; width: min(720px, 92vw); z-index: 20;
   display: flex; flex-direction: column; background: var(--slate-deep); border: 6px solid var(--wood); border-radius: 10px;
   box-shadow: 0 20px 50px rgba(0, 0, 0, .6);
 }
@@ -159,14 +159,14 @@ main { flex: 1; min-height: 0; overflow: auto; padding: 22px clamp(16px, 3vw, 40
 .hist-tools { display: flex; align-items: center; gap: 14px; font-size: 13.5px; color: var(--chalk-2); }
 .sel { background: var(--slate); color: var(--chalk); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; font: inherit; }
 .hist-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 250px minmax(0, 1fr); }
-.hist-list { margin: 0; padding: 6px; list-style: none; overflow: auto; border-right: 1px solid var(--line); }
+.hist-list { margin: 0; padding: 6px; list-style: none; overflow: auto; border-inline-end: 1px solid var(--line); }
 .hist-list li { padding: 7px 10px; border-radius: 6px; cursor: pointer; font-size: 13px; line-height: 1.45; }
 .hist-list li:hover { background: rgba(255, 255, 255, .05); }
 .hist-list li.on { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .hist-list li b { color: var(--chalk); font-weight: 400; }
 .hist-list li span { display: block; color: var(--chalk-dim); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hist-list .cur { color: var(--green); font-size: 11.5px; margin-left: 6px; }
-.hist-list .src { color: var(--orange); font-size: 11.5px; margin-left: 6px; }
+.hist-list .cur { color: var(--green); font-size: 11.5px; margin-inline-start: 6px; }
+.hist-list .src { color: var(--orange); font-size: 11.5px; margin-inline-start: 6px; }
 .hist-view { display: flex; flex-direction: column; min-width: 0; }
 .hist-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
 #hist-frame { flex: 1; border: 0; background: #17120e; }
@@ -206,12 +206,12 @@ main { flex: 1; min-height: 0; overflow: auto; padding: 22px clamp(16px, 3vw, 40
 .agent.not-installed { opacity: .6; }
 .agent-head { display: flex; align-items: center; gap: 10px; }
 .agent-head b { font-size: 15.5px; }
-.agent-head .badge { margin-left: auto; }
+.agent-head .badge { margin-inline-start: auto; }
 .agent .path { font-family: var(--mono); font-size: 12px; color: var(--chalk-dim); overflow-wrap: anywhere; }
 .agent .note { font-size: 13px; color: var(--chalk-2); }
 .agent .reason { font-size: 13px; color: var(--yellow); }
 .agent-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
-.agent-actions .link { margin-left: auto; }
+.agent-actions .link { margin-inline-start: auto; }
 .agent pre { margin: 4px 0 0; padding: 8px 10px; border-radius: 6px; background: rgba(0, 0, 0, .3); font-size: 12.5px; white-space: pre-wrap; word-break: break-all; }
 .unverified { font-size: 11.5px; color: var(--chalk-dim); border: 1px dashed var(--line); border-radius: 8px; padding: 0 6px; }
 .link { background: none; border: 0; padding: 0; color: var(--blue); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; font-size: 13.5px; }
@@ -233,7 +233,7 @@ html:not(:lang(zh)) .grid-table :is(th, td) { padding-left: 7px; padding-right: 
 /* ---------- appearance: theme picker ---------- */
 .theme-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 12px; margin-top: 12px; }
 .theme-opt {
-  display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 8px 8px 10px; cursor: pointer;
+  display: flex; flex-direction: column; gap: 3px; text-align: start; padding: 8px 8px 10px; cursor: pointer;
   background: none; border: 1.5px solid var(--line); border-radius: 12px; color: var(--chalk);
 }
 .theme-opt:hover { border-color: var(--chalk-dim); }
@@ -293,3 +293,18 @@ html:not(:lang(zh)) .grid-table :is(th, td) { padding-left: 7px; padding-right: 
 .swatch[data-swatch="legend"] .sw-board { border-width: 1px; border-radius: 0; clip-path: polygon(0 8px, 8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%); }
 .swatch[data-swatch="legend"] .sw-title { box-shadow: 0 0 6px #8cc4d6; }
 .swatch[data-swatch="legend"] .sw-ledge { margin: 2px -8px 0; border-radius: 0; }
+
+/* ---------- right-to-left languages ---------- */
+[dir="rtl"] .switch span::after { left: auto; right: 3px; }
+[dir="rtl"] .switch input:checked + span::after { transform: translateX(-17px); }
+/* ids, paths, URLs and code stay left to right inside RTL text */
+[dir="rtl"] :is(.sid, code, pre, .copyline, .logview, .mono) { direction: ltr; unicode-bidi: isolate; }
+/* Arabic letters join: any letter spacing a theme adds would break the words apart */
+:root:lang(ar) :is(*, *::before, *::after) { letter-spacing: 0 !important; }
+/* Hebrew and Arabic: the theme fonts have no glyphs for them (and a monospace fallback draws
+   Arabic far apart), so those letters come from the system UI font in every theme font. */
+@font-face { font-family: 'LXGW WenKai TC'; font-weight: 1 1000; src: local('Segoe UI'), local('Tahoma'), local('Arial'); unicode-range: U+0590-05FF, U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB1D-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'JetBrains Mono'; font-weight: 1 1000; src: local('Segoe UI'), local('Tahoma'), local('Arial'); unicode-range: U+0590-05FF, U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB1D-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Rajdhani'; font-weight: 1 1000; src: local('Segoe UI'), local('Tahoma'), local('Arial'); unicode-range: U+0590-05FF, U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB1D-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Kalam'; font-weight: 1 1000; src: local('Segoe UI'), local('Tahoma'), local('Arial'); unicode-range: U+0590-05FF, U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB1D-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Shantell Sans'; font-weight: 1 1000; src: local('Segoe UI'), local('Tahoma'), local('Arial'); unicode-range: U+0590-05FF, U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB1D-FDFF, U+FE70-FEFF; }
