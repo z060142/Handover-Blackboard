@@ -274,10 +274,13 @@ pre code { background: none; padding: 0; font-size: 1em; }
 .kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 
 /* ---------- image ---------- */
-.blk-image .blk-body { display: flex; }
+.blk-image .blk-body, .blk-svg .blk-body { display: flex; }
+.blk-flow .blk-body { display: flex; }
+svg.flow { flex: 1; width: 100%; min-height: 0; overflow: visible; font-size: 14px; }
+.flow-label-bg { fill: var(--slate-deep, #1f3328); opacity: .9; }
+.flow-edge-label { font-size: 12px; }
 .img-fig { margin: 0; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .4em; }
 .img-fig img { flex: 1; min-height: 0; width: 100%; object-fit: contain; border-radius: 4px; cursor: zoom-in; filter: drop-shadow(0 3px 10px rgba(0, 0, 0, .4)); }
-.img-fig.fit-cover img { object-fit: cover; }
 .img-fig figcaption { flex: none; color: var(--chalk-2); font-size: .88em; text-align: center; }
 .img-missing { flex: 1; display: grid; place-items: center; color: var(--chalk-dim); border: 2px dashed var(--chalk-line); border-radius: 6px; }
 
@@ -358,7 +361,11 @@ input.other { margin-top: .4em; }
 /* ---------- thread ---------- */
 .inline-thread { display: flex; flex-direction: column; height: 100%; gap: .5em; }
 .thread-list { display: flex; flex-direction: column; gap: .5em; }
-.thread-list.compact { flex: 1; min-height: 0; overflow: hidden; justify-content: flex-end; }
+.thread-list.compact { flex: 1; min-height: 0; overflow: hidden; } /* never scrolls: app.js fitThread() decides what shows */
+.thread-more { flex: none; align-self: center; margin-top: auto; font-size: .8em; }
+.msg.clamped { cursor: pointer; }
+.msg.clamped .msg-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines, 2); overflow: hidden; }
+.msg.clamped::after { content: '⋯ 看全文'; display: block; font-size: .75em; color: var(--blue); text-align: right; }
 .thread-empty { color: var(--chalk-dim); text-align: center; padding: 1em 0; }
 .msg { max-width: 88%; padding: .35em .7em; border-radius: 10px 14px 12px 8px; border: 1.5px solid var(--chalk-line); }
 .msg.from-user { align-self: flex-end; border-color: rgba(244, 163, 184, .45); }
@@ -420,7 +427,6 @@ input.other { margin-top: .4em; }
 .modal-inner .blk { background: radial-gradient(ellipse at 50% 40%, var(--slate), var(--slate-deep)); border-radius: 8px; padding: 1.2em 1.4em; border: 8px solid var(--wood); }
 .modal-inner .blk-body { overflow: visible; }
 .modal-hint { color: #d9c8ad; font-size: 13px; margin: 0 0 8px; text-shadow: none; }
-.lightbox { max-width: 92vw; max-height: 88vh; border: 8px solid var(--wood); border-radius: 4px; cursor: zoom-out; }
 
 /* ---------- misc ---------- */
 .empty { align-self: center; justify-self: center; text-align: center; max-width: 640px; grid-row: 1 / -1; }
@@ -429,6 +435,8 @@ input.other { margin-top: .4em; }
 .empty pre { text-align: left; display: inline-block; }
 .toast { position: absolute; z-index: 5; left: 50%; bottom: .8em; transform: translateX(-50%); background: #5c2420; color: #ffe; border: 1px solid var(--red); padding: .3em .9em; border-radius: 6px; font-size: 13px; white-space: nowrap; text-shadow: none; }
 :focus-visible { outline: 2px dashed var(--yellow); outline-offset: 2px; }
+/* Block bodies clip their overflow (fit-to-cell), so draw the focus ring inside the element there. */
+.blk-body :focus-visible { outline-offset: -2px; }
 
 /* ---------- desktop window (Electron, custom title bar) ---------- */
 html.desktop #room { padding-top: 0; }

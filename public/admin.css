@@ -177,8 +177,6 @@ main { flex: 1; min-height: 0; overflow: auto; padding: 22px clamp(16px, 3vw, 40
 .about-grid .panel { margin-bottom: 0; }
 .about-grid p { line-height: 1.7; }
 @media (max-width: 820px) { .about-grid { grid-template-columns: 1fr; } }
-#lightbox { position: fixed; inset: 0; z-index: 45; background: rgba(8, 6, 4, .88); display: grid; place-items: center; cursor: zoom-out; }
-#lightbox img { max-width: 96vw; max-height: 94vh; border: 8px solid var(--wood); border-radius: 6px; }
 
 /* ---------- agent integrations ---------- */
 .agent-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 12px; }

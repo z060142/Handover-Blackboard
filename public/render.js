@@ -2,6 +2,8 @@
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+import { flowSvg } from './flow.js';
+
 const COLORS = ['yellow', 'pink', 'red', 'blue', 'green', 'orange', 'muted'];
 
 export function safeHref(u, image = false) {
@@ -138,6 +140,12 @@ const R = {
       ${b.caption ? `<figcaption>${inline(b.caption)}</figcaption>` : ''}</figure>`;
   },
 
+  // Inline SVG is shown as an <img>, so its scripts, event handlers and external loads never run.
+  // var(--pink) etc. become the board's chalk colours; the default colour is chalk white.
+  svg: (b) => R.image({ src: svgDataUri(b.svg), alt: b.alt, caption: b.caption, fit: b.fit }),
+
+  flow: (b) => flowSvg(b),
+
   links: (b) => `<ul class="links">${b.items.map((it) => {
     const h = safeHref(it.url);
     return `<li><a href="${esc(h || '#')}" target="_blank" rel="noopener noreferrer">${inline(it.label)}</a>${it.desc ? `<span class="link-desc">${inline(it.desc)}</span>` : ''}</li>`;
@@ -206,6 +214,17 @@ const R = {
       <form class="composer" data-kind="message"><input class="chalk-input" name="text" data-draft="__msg" data-block="${esc(b.id)}" placeholder="${esc(b.placeholder || '留言給 agent…')}" value="${esc(ctx.drafts.get(`${ctx.sid}|${b.id}|__msg`) || '')}"><button type="submit" class="chalk-btn small">送出</button></form>
     </div>`,
 };
+
+const CHALK = { chalk: '#efece2', 'chalk-2': 'rgba(239,236,226,.78)', 'chalk-dim': 'rgba(239,236,226,.52)', 'chalk-line': 'rgba(239,236,226,.24)',
+  yellow: '#f4dc7a', pink: '#f4a3b8', red: '#ef8075', blue: '#95cbef', green: '#addf9f', orange: '#f4b676' };
+function svgDataUri(svg) {
+  let s = String(svg).replace(/var\(--([a-z0-9-]+)\)/gi, (m, k) => CHALK[k] || m);
+  if (!/<svg[^>]*\scolor=/i.test(s)) s = s.replace(/<svg(?=[\s>])/i, `<svg color="${CHALK.chalk}"`);
+  const bytes = new TextEncoder().encode(s);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return `data:image/svg+xml;base64,${btoa(bin)}`;
+}
 
 export function threadHtml(msgs) {
   if (!msgs.length) return '<div class="thread-empty">還沒有留言</div>';

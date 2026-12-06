@@ -7,7 +7,7 @@ const STATUSES = ['working', 'waiting', 'blocked', 'done', 'idle'];
 const TASK_STATES = ['todo', 'doing', 'done', 'blocked', 'skipped'];
 const FIELD_TYPES = ['text', 'textarea', 'number', 'select', 'radio', 'checkbox', 'date'];
 const BLOCK_TYPES = ['text', 'callout', 'stats', 'tasks', 'timeline', 'table', 'kv', 'image',
-  'links', 'code', 'progress', 'choice', 'form', 'thread'];
+  'links', 'code', 'progress', 'choice', 'form', 'thread', 'svg', 'flow'];
 const INTERACTIVE = ['choice', 'form'];
 const GAPS = ['tight', 'normal', 'loose'];
 const ID_RE = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/;
@@ -30,6 +30,13 @@ function str(v, p, max, ctx, opt = {}) {
   if (typeof v !== 'string') { ctx.err(p, 'must be a string'); return opt.def; }
   if (v.length > max) { ctx.warn(p, `truncated to ${max} chars`); v = v.slice(0, max); }
   return v;
+}
+
+// Images on the board are always shown whole; `fit` is kept only so older documents still validate.
+function wholeImage(v, p, ctx) {
+  if (v === 'cover') ctx.warn(p, '"cover" is ignored: images are always shown whole (scaled to fit the cell)');
+  else enm(v, p, ['contain', 'cover'], ctx);
+  return 'contain';
 }
 
 function enm(v, p, list, ctx, def) {
@@ -162,7 +169,20 @@ const NORMALIZERS = {
       src: src || '',
       alt: str(b.alt, `${p}.alt`, 200, c, { def: '' }),
       caption: str(b.caption, `${p}.caption`, 200, c),
-      fit: enm(b.fit, `${p}.fit`, ['contain', 'cover'], c, 'contain'),
+      fit: wholeImage(b.fit, `${p}.fit`, c),
+    };
+  },
+  svg(b, p, c) {
+    if (typeof b.svg === 'string' && b.svg.length > 200000) { c.err(`${p}.svg`, 'is larger than 200 KB; simplify it or attach it as a file'); return { svg: '', alt: '', fit: 'contain' }; }
+    const svg = str(b.svg, `${p}.svg`, 200000, c, { required: true });
+    if (svg && !/^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(svg)) c.err(`${p}.svg`, 'must be SVG markup starting with <svg');
+    else if (svg && !/<\/svg>\s*$/i.test(svg)) c.err(`${p}.svg`, 'must end with </svg>');
+    else if (svg && !/<svg[^>]*\sviewBox=/i.test(svg)) c.warn(`${p}.svg`, 'has no viewBox; it will not scale to the cell');
+    return {
+      svg: svg || '',
+      alt: str(b.alt, `${p}.alt`, 200, c, { def: '' }),
+      caption: str(b.caption, `${p}.caption`, 200, c),
+      fit: wholeImage(b.fit, `${p}.fit`, c),
     };
   },
   links(b, p, c) {
@@ -185,6 +205,40 @@ const NORMALIZERS = {
       code: str(b.code ?? b.content, `${p}.code`, 8000, c, { required: true, def: '' }),
       lang: str(b.lang, `${p}.lang`, 20, c),
     };
+  },
+  flow(b, p, c) {
+    const seen = new Set();
+    const nodes = list(b.nodes, `${p}.nodes`, 40, c, { required: true }).map((n, i) => {
+      const q = `${p}.nodes[${i}]`;
+      if (typeof n === 'string') n = { id: n, label: n };
+      if (!obj(n, q, c)) return null;
+      const id = String(n.id ?? '');
+      if (!id || id.length > 40) { c.err(`${q}.id`, 'is required (<= 40 chars)'); return null; }
+      if (seen.has(id)) { c.err(`${q}.id`, `duplicate node id "${id}"`); return null; }
+      seen.add(id);
+      return {
+        id,
+        label: str(n.label, `${q}.label`, 80, c, { def: id }),
+        shape: enm(n.shape, `${q}.shape`, ['box', 'round', 'pill', 'diamond', 'circle', 'cylinder', 'note'], c, 'box'),
+        tone: enm(n.tone, `${q}.tone`, TONES, c),
+        style: enm(n.style, `${q}.style`, ['solid', 'dashed'], c, 'solid'),
+      };
+    }).filter(Boolean);
+    const edges = list(b.edges, `${p}.edges`, 80, c, { def: [] }).map((e, i) => {
+      const q = `${p}.edges[${i}]`;
+      if (!obj(e, q, c)) return null;
+      const from = String(e.from ?? ''), to = String(e.to ?? '');
+      if (!seen.has(from)) { c.err(`${q}.from`, `unknown node "${from}"`); return null; }
+      if (!seen.has(to)) { c.err(`${q}.to`, `unknown node "${to}"`); return null; }
+      return {
+        from, to,
+        label: str(e.label, `${q}.label`, 40, c),
+        style: enm(e.style, `${q}.style`, ['solid', 'dashed', 'dotted', 'thick'], c, 'solid'),
+        arrow: enm(e.arrow, `${q}.arrow`, ['end', 'start', 'both', 'none'], c, 'end'),
+        tone: enm(e.tone, `${q}.tone`, TONES, c),
+      };
+    }).filter(Boolean);
+    return { direction: enm(b.direction, `${p}.direction`, ['LR', 'TB'], c, 'LR'), nodes, edges };
   },
   progress(b, p, c) {
     return {

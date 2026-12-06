@@ -87,13 +87,16 @@ edit it; they can only answer your `choice` / `form` blocks and leave messages.
 | `timeline` | `items: [{time, text, tone?}]` |
 | `table` | `columns: [..]`, `rows: [[..], ..]` (cells accept inline markdown) |
 | `kv` | `items: [{key, value}]` or an object map |
-| `image` | `src`, `alt?`, `caption?`, `fit: contain|cover`. src = https URL, a URL from `attach_file`, or `data:image/...;base64,` |
+| `image` | `src`, `alt?`, `caption?`. Always shown whole, scaled to fit the cell (pick a cell with a similar aspect ratio to avoid empty space). src = https URL, a URL from `attach_file`, or `data:image/...;base64,` |
+| `svg` | `svg` (markup, <=200 KB, starts with `<svg`, give it a `viewBox`), `alt?`, `caption?`. Shown whole, as an image: no scripts, no external files, no web fonts. Colours: use `currentColor` (chalk white) or `var(--chalk)` `var(--chalk-dim)` `var(--yellow)` `var(--pink)` `var(--red)` `var(--blue)` `var(--green)` `var(--orange)`; draw on a transparent background |
+| `flow` | flowchart, laid out for you: `direction: LR|TB`, `nodes: [{id, label?, shape?, tone?, style?}]` (or strings), `edges: [{from, to, label?, style?, arrow?, tone?}]`. shape `box` `round` `pill` `diamond` `circle` `cylinder` `note`; node style `solid` `dashed`; edge style `solid` `dashed` `dotted` `thick`; arrow `end` (default) `start` `both` `none`. Label `
+` breaks lines. Up to 40 nodes / 80 edges; keep it to ~12 nodes so text stays readable (too small is reported in `last_render.overflow`) |
 | `links` | `items: [{label, url, desc?}]` |
 | `code` | `code`, `lang?` |
 | `progress` | `items: [{label, value, max=100, tone?}]` |
 | `choice` | `question?`, `options: [{id, label, desc?}]` (or strings), `multiple?`, `allow_other?`, `submit_label?` - the user picks; you receive the answer |
 | `form` | `intro?`, `fields: [{id, label, type, required?, placeholder?, options?, default?}]`, `submit_label?`; type `text` `textarea` `number` `select` `radio` `checkbox` `date` |
-| `thread` | `placeholder?` - shows the message thread with you inside the layout, with an input box |
+| `thread` | `placeholder?` - shows the message thread with you inside the layout, with an input box. It never scrolls: it shows the newest messages that fit, so give it at least ~2 rows of room; if even your latest message has to be cut, it is reported in `last_render.overflow` |
 
 The user can always message you from the board's toolbar even without a
 `thread` block.

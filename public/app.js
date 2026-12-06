@@ -1,4 +1,5 @@
 import { blockHtml, threadHtml, inline, esc } from './render.js';
+import { openViewer } from './zoom.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const STATUS = {
@@ -253,7 +254,19 @@ function fitAll() {
   const overflow = [];
   const shrunk = [];
   for (const blk of document.querySelectorAll('#board .blk')) {
-    if (blk.classList.contains('blk-image')) continue;
+    if (blk.classList.contains('blk-image') || blk.classList.contains('blk-svg')) continue;
+    if (blk.classList.contains('blk-flow')) {
+      // Vector: always fits; report when the scale-down makes its text hard to read.
+      const svg = blk.querySelector('svg.flow');
+      const vb = svg && svg.viewBox.baseVal;
+      if (vb && vb.width) {
+        const r = svg.getBoundingClientRect();
+        const k = Math.round(Math.min(r.width / vb.width, r.height / vb.height) * 100) / 100;
+        if (k < 0.6) overflow.push(blk.dataset.id);
+        else if (k < 1) shrunk.push({ id: blk.dataset.id, scale: k });
+      }
+      continue;
+    }
     const body = blk.querySelector('.blk-body');
     let k = 1;
     let over = false;
@@ -263,13 +276,61 @@ function fitAll() {
       over = body.scrollHeight > body.clientHeight + 2 || body.scrollWidth > body.clientWidth + 2;
       if (!over) break;
     }
-    blk.classList.toggle('cut', over);
+    if (!over && blk.classList.contains('blk-thread') && !fitThread(blk)) over = true;
+    blk.classList.toggle('cut', over && !blk.classList.contains('blk-thread'));
     if (over) overflow.push(blk.dataset.id);
     else if (k < 1) shrunk.push({ id: blk.dataset.id, scale: k });
   }
   const grid = $('#board .grid');
   if (grid && grid.scrollHeight > grid.clientHeight + 2) overflow.push('(layout: grid taller than screen - check "auto" rows)');
   report(b, overflow, shrunk);
+}
+
+// Inline thread: no scrolling. Show the newest messages that fit; older ones collapse into
+// a "N earlier" line, and a newest message too long for the cell is cut at a line with
+// a "read all" hint. Both open the message drawer. Returns false if even the newest
+// message had to be cut (reported to the agent as overflow).
+function fitThread(blk) {
+  const list = blk.querySelector('.thread-list.compact');
+  if (!list) return true;
+  list.querySelector('.thread-more')?.remove();
+  const msgs = [...list.querySelectorAll('.msg')];
+  for (const m of msgs) { m.hidden = false; m.classList.remove('clamped'); m.style.marginTop = ''; m.querySelector('.msg-text').style.removeProperty('--lines'); }
+  if (!msgs.length) return true;
+  const fits = () => list.scrollHeight <= list.clientHeight + 1;
+  let hidden = 0;
+  const more = document.createElement('button');
+  more.type = 'button';
+  more.className = 'thread-more link';
+  more.dataset.act = 'open-thread';
+  while (!fits() && hidden < msgs.length - 1) {
+    msgs[hidden++].hidden = true;
+    if (hidden === 1) list.prepend(more);
+    more.textContent = `還有 ${hidden} 則較早的留言`;
+  }
+  const first = msgs[hidden];
+  if (!hidden) first.style.marginTop = 'auto'; // keep short threads bottom-aligned
+  if (fits()) return true;
+  // The newest message alone is too tall: clamp its text to the lines that fit.
+  const text = first.querySelector('.msg-text');
+  const lh = parseFloat(getComputedStyle(text).lineHeight) || 20;
+  first.dataset.act = 'open-thread';
+  const clamp = () => {
+    first.classList.remove('clamped'); // measure the full text first
+    let lines = Math.max(1, Math.floor((text.clientHeight - (list.scrollHeight - list.clientHeight)) / lh));
+    first.classList.add('clamped');
+    text.style.setProperty('--lines', lines);
+    while (!fits() && lines > 1) text.style.setProperty('--lines', --lines);
+    return fits();
+  };
+  if (clamp()) return false;
+  // Still too tight: the clamped newest message is the better entry point, drop the "earlier" line.
+  if (hidden) { more.remove(); first.style.marginTop = 'auto'; if (clamp()) return false; }
+  // Not even one line fits: collapse to a single entry.
+  first.hidden = true;
+  more.textContent = `${msgs.length} 則留言，點此查看`;
+  list.prepend(more);
+  return false;
 }
 
 function report(b, overflow, shrunk) {
@@ -360,6 +421,7 @@ board.addEventListener('click', (e) => {
     if (act.dataset.act === 'edit-response') { state.editing.add(key); renderBoard(); }
     if (act.dataset.act === 'cancel-edit') { state.editing.delete(key); clearDrafts(blk.dataset.id); renderBoard(); }
     if (act.dataset.act === 'expand') openModal(blk);
+    if (act.dataset.act === 'open-thread') openDrawer();
     return;
   }
   const img = e.target.closest('img[data-zoom]');
@@ -380,12 +442,12 @@ function openModal(blk) {
   inner.appendChild(clone);
   m.hidden = false;
 }
-function openImage(src, alt) {
-  const m = $('#modal');
-  $('.modal-inner', m).innerHTML = `<img class="lightbox" src="${esc(src)}" alt="${esc(alt || '')}">`;
-  m.hidden = false;
-}
-$('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal' || e.target.classList.contains('lightbox')) e.currentTarget.hidden = true; });
+const openImage = openViewer;
+$('#modal').addEventListener('click', (e) => {
+  const img = e.target.closest('img[data-zoom]');
+  if (img) { openViewer(img.src, img.alt); return; }
+  if (e.target.id === 'modal') e.currentTarget.hidden = true;
+});
 
 // ---------- drawer (messages) ----------
 function openDrawer() {

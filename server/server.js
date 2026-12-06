@@ -70,7 +70,12 @@ function readBody(req) {
       if (size > MAX_BODY) { reject(new OpError(413, 'body too large')); req.destroy(); return; }
       chunks.push(c);
     });
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    // Strict UTF-8: a body in another encoding (e.g. a Windows shell's code page) is
+    // rejected so the agent learns about it, instead of showing mojibake to the user.
+    req.on('end', () => {
+      try { resolve(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks))); }
+      catch { reject(new OpError(400, 'request body is not valid UTF-8; send UTF-8 encoded JSON (e.g. curl --data-binary @file.json)')); }
+    });
     req.on('error', reject);
   });
 }

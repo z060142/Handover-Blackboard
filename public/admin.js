@@ -1,3 +1,4 @@
+import { openViewer } from './zoom.js';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const STATUS = { working: '進行中', waiting: '等你回覆', blocked: '卡住', done: '完成', idle: '閒置' };
@@ -247,14 +248,12 @@ function renderAbout() {
     ['版本', esc(s.version)],
     ['執行環境', `Node ${esc(s.node)}${s.electron ? ` · Electron ${esc(s.electron)}` : ''}`],
     ['模式', s.electron ? '桌面程式' : '獨立服務'],
-    ['黑板類型', '14 種區塊 · 宣告式排版'],
+    ['黑板類型', '16 種區塊 · 宣告式排版'],
   ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
 }
 document.addEventListener('click', (e) => {
   const img = e.target.closest('img[data-zoom]');
-  const lb = $('#lightbox');
-  if (img) { $('img', lb).src = img.src; lb.hidden = false; return; }
-  if (e.target.closest('#lightbox')) lb.hidden = true;
+  if (img) openViewer(img.src, img.alt);
 });
 
 // ---------- agent integrations ----------
@@ -403,7 +402,7 @@ if (window.desktop) {
 }
 
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { $('#sheet').hidden = true; $('#lightbox').hidden = true; }
+  if (e.key === 'Escape') { $('#sheet').hidden = true; }
 });
 setInterval(() => { if (state.tab === 'overview' || state.tab === 'boards') refresh(); }, 30000);
 
