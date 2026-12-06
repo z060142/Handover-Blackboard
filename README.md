@@ -8,7 +8,7 @@ AI agent 把進度、交接和要問你的事寫在一塊黑板上，你抬頭�
 
 ## 安裝
 
-到 [Releases](https://github.com/z060142/Handover-Blackboard/releases) 下載最新的 `Handover Blackboard Setup x.y.z.exe` 執行即可。
+到 [Releases](https://github.com/z060142/Handover-Blackboard/releases) 下載最新的 `Handover-Blackboard-Setup-x.y.z.exe` 執行即可。
 安裝完會自動開啟，並設定成開機時在背景啟動。
 Windows 若跳出「未知的發行者」，按「其他資訊 → 仍要執行」。
 
