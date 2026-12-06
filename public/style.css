@@ -368,7 +368,7 @@ input.other { margin-top: .4em; }
 .thread-more { flex: none; align-self: center; margin-top: auto; font-size: .8em; }
 .msg.clamped { cursor: pointer; }
 .msg.clamped .msg-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines, 2); overflow: hidden; }
-.msg.clamped::after { content: '⋯ 看全文'; display: block; font-size: .75em; color: var(--blue); text-align: right; }
+.msg.clamped::after { content: attr(data-more); display: block; font-size: .75em; color: var(--blue); text-align: right; }
 .thread-empty { color: var(--chalk-dim); text-align: center; padding: 1em 0; }
 .msg { max-width: 88%; padding: .35em .7em; border-radius: 10px 14px 12px 8px; border: 1.5px solid var(--chalk-line); }
 .msg.from-user { align-self: flex-end; border-color: rgba(244, 163, 184, .45); }
@@ -529,3 +529,20 @@ html.desktop .plate { -webkit-app-region: no-drag; app-region: no-drag; }
 }
 /* md task list: the box is the ::before, so anchor the tick to the same spot */
 .md li.task.done::after { left: -1.25em; top: .1em; width: 1em; height: 1em; }
+
+/* ---------- i18n: room for longer labels ---------- */
+/* The room is never wider than the window, however long the labels on the ledge are. */
+#room { grid-template-columns: minmax(0, 1fr); }
+/* Ledge: the two side groups stay equal (page tabs dead centre) while there is room. When a
+   language's buttons need more, the info line truncates first, then the page tabs give way. */
+#ledge { display: grid; grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr); }
+#pages { grid-column: 2; }
+.ledge-side.right { grid-column: 3; }
+.ledge-info { width: 0; }
+/* Narrow windows: drop the chalk decoration and tighten the buttons so the page tabs keep some room. */
+@media (max-width: 860px) {
+  .chalks { display: none; }
+  #ledge { gap: 8px; padding: 0 12px; font-size: 12.5px; }
+  .ledge-side { gap: 8px; }
+  .ledge-btn { padding: 5px 8px; }
+}

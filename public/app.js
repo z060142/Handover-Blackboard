@@ -1,14 +1,11 @@
 import { blockHtml, threadHtml, inline, esc, md, htmlDoc, gridStyle } from './render.js';
 import { openViewer, openSvgElement } from './zoom.js';
+import { t, relTime, apiError, onLangChange, syncLang } from './i18n.js';
 
 const $ = (s, el = document) => el.querySelector(s);
-const STATUS = {
-  working: { label: '進行中', cls: 'st-working' },
-  waiting: { label: '等你回覆', cls: 'st-waiting' },
-  blocked: { label: '卡住了', cls: 'st-blocked' },
-  done: { label: '完成', cls: 'st-done' },
-  idle: { label: '閒置', cls: 'st-idle' },
-};
+// label is looked up when read, so it follows the current language (already HTML-escaped).
+const STATUS = Object.fromEntries(['working', 'waiting', 'blocked', 'done', 'idle']
+  .map((s) => [s, { get label() { return esc(t(`status.${s}`)); }, cls: `st-${s}` }]));
 const SCALES = [1.25, 1.15, 1.07, 1, 0.92, 0.84, 0.76, 0.7, 0.65];
 
 const state = {
@@ -30,9 +27,9 @@ async function api(path, opt = {}) {
     ...opt,
     headers: { 'Content-Type': 'application/json', ...(opt.headers || {}) },
     body: opt.body ? JSON.stringify(opt.body) : undefined,
-  });
+  }).catch(() => { throw new Error(t('error.network')); });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
+  if (!r.ok) throw new Error(apiError(data, r.status));
   return data;
 }
 
@@ -87,15 +84,23 @@ function select(sid) {
 }
 
 // ---------- live ----------
+// Connection light: 'on' / 'off' once the stream has reported, 'status' (neutral) before that.
+let connState = 'status';
+function setConn(s = connState) {
+  connState = s;
+  const conn = $('#conn');
+  conn.className = s === 'status' ? 'conn' : `conn ${s}`;
+  conn.title = t(`common.conn.${s}`);
+}
+
 function connect() {
   const es = new EventSource('/api/stream');
-  const conn = $('#conn');
-  es.onopen = () => { conn.className = 'conn on'; conn.title = '已連線'; loadList(); };
-  es.onerror = () => { conn.className = 'conn off'; conn.title = '連線中斷，重新連線中…'; };
+  es.onopen = () => { setConn('on'); syncLang(); loadList(); };
+  es.onerror = () => setConn('off');
   es.onmessage = (e) => {
     const ev = JSON.parse(e.data);
     if (ev.type !== 'board') return;
-    if (ev.kind === 'settings') { if (state.current) loadBoard(state.current); return; }
+    if (ev.kind === 'settings') { syncLang(); if (state.current) loadBoard(state.current); return; }
     if (ev.kind === 'removed') { state.boards.delete(ev.sid); if (state.current === ev.sid) state.current = null; loadList(); return; }
     refreshList();
     if (ev.sid === state.current) loadBoard(ev.sid);
@@ -112,9 +117,9 @@ function refreshList() {
     for (const b of state.list) {
       const old = prev.get(b.session_id);
       if (!old || b.archived) continue;
-      if (b.status === 'waiting' && old.status !== 'waiting') notify(`${b.name} 等你回覆`, b.title || '', b.session_id);
+      if (b.status === 'waiting' && old.status !== 'waiting') notify(t('viewer.notify.waiting', { name: b.name }), b.title || '', b.session_id);
       const m = b.last_agent_msg;
-      if (m && (!old.last_agent_msg || m.id > old.last_agent_msg.id)) notify(`${b.name} 回覆了`, m.text, b.session_id);
+      if (m && (!old.last_agent_msg || m.id > old.last_agent_msg.id)) notify(t('viewer.notify.replied', { name: b.name }), m.text, b.session_id);
     }
     renderPlates();
   }, 80);
@@ -145,16 +150,17 @@ function renderPlates() {
   const waiting = state.list.filter((b) => !b.archived && b.status === 'waiting').length;
   document.title = waiting ? `(${waiting}) Handover Blackboard` : 'Handover Blackboard';
   if (!vis.length) {
-    el.innerHTML = `<span class="plates-empty">${state.showArchived ? '沒有封存的黑板' : ''}</span>`;
+    el.innerHTML = `<span class="plates-empty">${state.showArchived ? esc(t('viewer.empty.noArchived')) : ''}</span>`;
   } else {
     el.innerHTML = vis.map((b) => {
       const st = STATUS[b.status] || STATUS.idle;
       const unseen = b.session_id !== state.current && (state.seen[b.session_id] ?? -1) < b.rev;
       return `<button type="button" class="plate ${st.cls}${b.session_id === state.current ? ' active' : ''}" data-sid="${esc(b.session_id)}" title="${esc(b.title || b.name)} · ${st.label}">
-        <span class="dot"></span><span class="plate-name">${esc(b.name)}</span>${unseen ? '<span class="new">新</span>' : ''}</button>`;
+        <span class="dot"></span><span class="plate-name">${esc(b.name)}</span>${unseen ? `<span class="new">${esc(t('viewer.badge.new'))}</span>` : ''}</button>`;
     }).join('');
   }
-  $('#btn-archived').textContent = state.showArchived ? '回到黑板' : `已封存${state.list.some((b) => b.archived) ? ` (${state.list.filter((b) => b.archived).length})` : ''}`;
+  const archived = state.list.filter((b) => b.archived).length;
+  $('#btn-archived').textContent = state.showArchived ? t('viewer.ledge.backToBoards') : archived ? t('viewer.ledge.archivedCount', { n: archived }) : t('viewer.ledge.archived');
 }
 
 $('#plates').addEventListener('click', (e) => {
@@ -163,23 +169,13 @@ $('#plates').addEventListener('click', (e) => {
 });
 
 // ---------- board ----------
-function relTime(iso) {
-  if (!iso) return '—';
-  const s = Math.round((Date.now() - new Date(iso)) / 1000);
-  if (s < 45) return '剛剛';
-  if (s < 3600) return `${Math.round(s / 60)} 分鐘前`;
-  if (s < 86400) return `${Math.round(s / 3600)} 小時前`;
-  return `${Math.round(s / 86400)} 天前`;
-}
-
-
 function emptyHtml() {
   const origin = location.origin;
   return `<div class="empty">
-    <h1 class="chalk-title">${state.showArchived ? '沒有封存的黑板' : '黑板還是空的'}</h1>
-    ${state.showArchived ? '' : `<p>等 agent 來註冊它的黑板。讓 agent 連上 MCP：</p>
+    <h1 class="chalk-title">${esc(state.showArchived ? t('viewer.empty.noArchived') : t('viewer.empty.title'))}</h1>
+    ${state.showArchived ? '' : `<p>${esc(t('viewer.empty.hint'))}</p>
     <pre class="code"><code>claude mcp add --transport http blackboard ${esc(origin)}/mcp</code></pre>
-    <p>或直接用 HTTP API，說明在 <a href="/api/spec" target="_blank">${esc(origin)}/api/spec</a></p>`}
+    <p>${esc(t('viewer.empty.api')).replace('{link}', () => `<a href="/api/spec" target="_blank">${esc(origin)}/api/spec</a>`)}</p>`}
   </div>`;
 }
 
@@ -219,7 +215,7 @@ function renderBoard() {
       </div>
       <div class="bh-side">
         <span class="status ${st.cls}">${st.label}</span>
-        <span class="bh-meta"><b>${esc(b.name)}</b> · <span class="sid" title="${esc(b.session_id)}">${esc(b.session_id.slice(0, 8))}</span> · <span data-rel="${esc(b.updated_at)}">${relTime(b.updated_at)}</span></span>
+        <span class="bh-meta"><b>${esc(b.name)}</b> · <span class="sid" title="${esc(b.session_id)}">${esc(b.session_id.slice(0, 8))}</span> · <span data-rel="${esc(b.updated_at)}">${esc(relTime(b.updated_at))}</span></span>
       </div>
     </header>`;
   const blocks = doc.blocks.map((x) => [x.id, blockHtml(x, ctx)]);
@@ -242,7 +238,7 @@ function renderBoard() {
     });
   } else {
     root.innerHTML = `${head}<div class="grid" style="${gridStyle(doc)}">
-      ${blocks.length ? blocks.map(([, html]) => html).join('') : '<div class="board-blank">（agent 已註冊，黑板還沒寫東西）</div>'}
+      ${blocks.length ? blocks.map(([, html]) => html).join('') : `<div class="board-blank">${esc(t('viewer.board.blank'))}</div>`}
     </div>`;
     root.dataset.page = ctx.sid;
     const g = $('.grid', root);
@@ -250,7 +246,7 @@ function renderBoard() {
     if (blocks.length) [...g.children].forEach((el, i) => { el._html = blocks[i][1]; });
   }
   root.classList.toggle('archived', !!b.archived);
-  $('#btn-archive').textContent = b.archived ? '取消封存' : '封存';
+  $('#btn-archive').textContent = b.archived ? t('common.unarchive') : t('common.archive');
   restoreFocus(focus);
   renderPages(b);
   renderLedge(b);
@@ -268,7 +264,7 @@ function renderPages(b) {
     const st = STATUS[pg.doc.status] || STATUS.idle;
     const unseen = pg !== cur && (state.seenPage[`${b.session_id}#${pg.id}`] ?? -1) < pg.rev;
     return `<button type="button" class="page-tab ${st.cls}${pg === cur ? ' active' : ''}" data-page="${esc(pg.id)}" title="${esc(pg.doc.title || pg.id)} · ${st.label}">
-      <span class="dot"></span><span class="plate-name">${esc(pg.title || pg.doc.title || pg.id)}</span>${unseen ? '<span class="new">新</span>' : ''}</button>`;
+      <span class="dot"></span><span class="plate-name">${esc(pg.title || pg.doc.title || pg.id)}</span>${unseen ? `<span class="new">${esc(t('viewer.badge.new'))}</span>` : ''}</button>`;
   }).join('');
 }
 function selectPage(id) {
@@ -290,9 +286,11 @@ function renderLedge(b) {
   const cnt = $('#btn-thread .count');
   cnt.hidden = !newReplies || !$('#drawer').hidden;
   cnt.textContent = newReplies;
-  const parts = [`agent 最後動作 <span data-rel="${esc(b.last_seen_at || b.updated_at)}">${relTime(b.last_seen_at || b.updated_at)}</span>`];
-  if (b.unread_by_agent) parts.push(`<span class="c-pink">${b.unread_by_agent} 則回應 agent 還沒讀</span>`);
+  const when = `<span data-rel="${esc(b.last_seen_at || b.updated_at)}">${esc(relTime(b.last_seen_at || b.updated_at))}</span>`;
+  const parts = [esc(t('viewer.ledge.lastSeen')).replace('{when}', () => when)];
+  if (b.unread_by_agent) parts.push(`<span class="c-pink">${esc(t('viewer.ledge.unread', { n: b.unread_by_agent }))}</span>`);
   $('#ledge-info').innerHTML = parts.join(' · ');
+  $('#ledge-info').title = $('#ledge-info').textContent; // the line truncates when the ledge is crowded
 }
 
 // ---------- fit to cell ----------
@@ -364,7 +362,7 @@ function fitThread(blk) {
   while (!fits() && hidden < msgs.length - 1) {
     msgs[hidden++].hidden = true;
     if (hidden === 1) list.prepend(more);
-    more.textContent = `還有 ${hidden} 則較早的留言`;
+    more.textContent = t('viewer.thread.earlier', { n: hidden });
   }
   const first = msgs[hidden];
   if (!hidden) first.style.marginTop = 'auto'; // keep short threads bottom-aligned
@@ -373,6 +371,7 @@ function fitThread(blk) {
   const text = first.querySelector('.msg-text');
   const lh = parseFloat(getComputedStyle(text).lineHeight) || 20;
   first.dataset.act = 'open-thread';
+  first.dataset.more = t('viewer.thread.readAll'); // text of the ::after hint on a clamped message
   const clamp = () => {
     first.classList.remove('clamped'); // measure the full text first
     let lines = Math.max(1, Math.floor((text.clientHeight - (list.scrollHeight - list.clientHeight)) / lh));
@@ -386,7 +385,7 @@ function fitThread(blk) {
   if (hidden) { more.remove(); first.style.marginTop = 'auto'; if (clamp()) return false; }
   // Not even one line fits: collapse to a single entry.
   first.hidden = true;
-  more.textContent = `${msgs.length} 則留言，點此查看`;
+  more.textContent = t('viewer.thread.all', { n: msgs.length });
   list.prepend(more);
   return false;
 }
@@ -503,7 +502,7 @@ function openModal(blk) {
   clone.style.gridArea = '';
   clone.querySelector('.blk-body').style.setProperty('--k', 1);
   clone.querySelectorAll('form').forEach((f) => { f.querySelectorAll('input,textarea,select,button').forEach((x) => { x.disabled = true; }); });
-  inner.innerHTML = '<p class="modal-hint">完整內容（唯讀，按 Esc 或點背景關閉）</p>';
+  inner.innerHTML = `<p class="modal-hint">${esc(t('viewer.modal.fullHint'))}</p>`;
   inner.appendChild(clone);
   m.hidden = false;
 }
@@ -516,7 +515,7 @@ function openPopup(blockId) {
   if (!blk || !blk.popup) return;
   const p = blk.popup;
   const inner = $('#modal .modal-inner');
-  inner.innerHTML = `<p class="modal-hint">按 Esc 或點背景關閉</p><div class="popup${p.html ? ' popup-html' : ''}">
+  inner.innerHTML = `<p class="modal-hint">${esc(t('viewer.modal.closeHint'))}</p><div class="popup${p.html ? ' popup-html' : ''}">
     ${p.title || blk.title ? `<h2 class="popup-title">${inline(p.title || blk.title)}</h2>` : ''}
     ${p.html ? `<iframe class="html-frame popup-frame" sandbox="allow-scripts" srcdoc="${esc(htmlDoc(p.html, { scroll: true }))}" data-block="${esc(blockId)}"></iframe>` : `<div class="md">${md(p.md)}</div>`}
   </div>`;
@@ -537,7 +536,7 @@ addEventListener('message', (e) => {
     const blockId = frame.dataset.block || frame.closest('[data-id]')?.dataset.id;
     if (!blockId || !state.current) return;
     api(`/api/boards/${encodeURIComponent(state.current)}/respond`, { method: 'POST', body: { page: curPageId(), block_id: blockId, value: d.value, source: frame.classList.contains('popup-frame') ? 'popup' : undefined } })
-      .then(() => toast('已送給 agent', frame.closest('.blk, .popup')))
+      .then(() => toast(t('viewer.toast.sent'), frame.closest('.blk, .popup')))
       .catch((err) => toast(err.message, frame.closest('.blk, .popup')));
   }
 });
@@ -560,7 +559,7 @@ function renderDrawer() {
   const d = $('#drawer');
   const b = state.boards.get(state.current);
   if (d.hidden || !b) return;
-  $('h2', d).textContent = `留言 · ${b.name}`;
+  $('h2', d).textContent = t('viewer.drawer.titleFor', { name: b.name });
   const list = $('#drawer-list');
   list.innerHTML = threadHtml(b.thread);
   list.scrollTop = list.scrollHeight;
@@ -612,7 +611,11 @@ addEventListener('hashchange', () => { const s = sidFromHash(); if (s && s !== s
 
 setInterval(() => {
   document.querySelectorAll('[data-rel]').forEach((el) => { el.textContent = relTime(el.dataset.rel); });
+  $('#ledge-info').title = $('#ledge-info').textContent;
 }, 30000);
 
 if (document.fonts) document.fonts.ready.then(scheduleFit);
+// The language was changed in the admin panel: redraw everything that carries text.
+onLangChange(() => { setConn(); renderPlates(); renderBoard(); });
+setConn();
 connect();

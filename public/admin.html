@@ -3,27 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>管理面板 · Handover Blackboard</title>
+<title data-i18n="admin.docTitle">管理面板 · Handover Blackboard</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap">
 <link rel="stylesheet" href="admin.css">
+<script>try{if((localStorage.getItem('hb.lang')||'zh-TW')!=='zh-TW'){var h=document.documentElement;h.classList.add('i18n-wait');setTimeout(function(){h.classList.remove('i18n-wait')},1500)}}catch(e){}</script>
+<style>html.i18n-wait body{visibility:hidden}</style>
 </head>
 <body>
 <header id="bar">
-  <a class="back" href="/">← 回到黑板</a>
-  <h1>管理面板</h1>
+  <a class="back" href="/" data-i18n="admin.back">← 回到黑板</a>
+  <h1 data-i18n="common.adminPanel">管理面板</h1>
   <nav id="tabs">
-    <button type="button" data-tab="overview" class="on">總覽</button>
-    <button type="button" data-tab="boards">黑板</button>
-    <button type="button" data-tab="agents">Agent 整合</button>
-    <button type="button" data-tab="connect">連線設定</button>
-    <button type="button" data-tab="settings">設定與清理</button>
-    <button type="button" data-tab="log">日誌</button>
-    <button type="button" data-tab="about">關於</button>
+    <button type="button" data-tab="overview" class="on" data-i18n="admin.tab.overview">總覽</button>
+    <button type="button" data-tab="boards" data-i18n="admin.tab.boards">黑板</button>
+    <button type="button" data-tab="agents" data-i18n="admin.tab.agents">Agent 整合</button>
+    <button type="button" data-tab="connect" data-i18n="admin.tab.connect">連線設定</button>
+    <button type="button" data-tab="settings" data-i18n="admin.tab.settings">設定與清理</button>
+    <button type="button" data-tab="log" data-i18n="admin.tab.log">日誌</button>
+    <button type="button" data-tab="about" data-i18n="admin.tab.about">關於</button>
   </nav>
-  <span id="conn" class="conn" title="連線狀態"></span>
+  <span id="conn" class="conn" title="連線狀態" data-i18n-title="common.conn.status"></span>
 </header>
 
 <main>
@@ -31,11 +33,11 @@
   <section id="overview" class="tab on">
     <div class="cards" id="cards"></div>
     <div class="panel">
-      <h2>服務資訊</h2>
+      <h2 data-i18n="admin.overview.service">服務資訊</h2>
       <dl class="kv" id="info"></dl>
     </div>
     <div class="panel">
-      <h2>需要注意</h2>
+      <h2 data-i18n="admin.overview.attention">需要注意</h2>
       <ul class="attention" id="attention"></ul>
     </div>
   </section>
@@ -44,18 +46,18 @@
   <section id="boards" class="tab">
     <div class="toolbar">
       <div class="seg" id="filter">
-        <button type="button" data-f="active" class="on">使用中</button>
-        <button type="button" data-f="archived">已封存</button>
-        <button type="button" data-f="all">全部</button>
+        <button type="button" data-f="active" class="on" data-i18n="admin.boards.filter.active">使用中</button>
+        <button type="button" data-f="archived" data-i18n="admin.boards.filter.archived">已封存</button>
+        <button type="button" data-f="all" data-i18n="admin.boards.filter.all">全部</button>
       </div>
-      <input id="search" type="search" placeholder="搜尋名稱、標題、session id">
+      <input id="search" type="search" placeholder="搜尋名稱、標題、session id" data-i18n-placeholder="admin.boards.search">
       <span class="muted" id="count"></span>
     </div>
     <div class="table-wrap">
       <table class="grid-table">
         <thead><tr>
-          <th></th><th>Agent / 標題</th><th>Session</th><th class="num">頁面</th><th class="num">區塊</th><th class="num">agent 未讀</th>
-          <th class="num">留言</th><th>最後活動</th><th>連線</th><th>畫面</th><th class="num">大小</th><th></th>
+          <th></th><th data-i18n="admin.boards.col.agent">Agent / 標題</th><th data-i18n="admin.boards.col.session">Session</th><th class="num" data-i18n="admin.boards.col.pages">頁面</th><th class="num" data-i18n="admin.boards.col.blocks">區塊</th><th class="num" data-i18n="admin.boards.col.unread">agent 未讀</th>
+          <th class="num" data-i18n="admin.boards.col.thread">留言</th><th data-i18n="admin.boards.col.lastActive">最後活動</th><th data-i18n="admin.boards.col.conn">連線</th><th data-i18n="admin.boards.col.render">畫面</th><th class="num" data-i18n="admin.boards.col.size">大小</th><th></th>
         </tr></thead>
         <tbody id="rows"></tbody>
       </table>
@@ -65,9 +67,9 @@
   <!-- agents -->
   <section id="agents" class="tab">
     <div class="panel intro">
-      <h2>把黑板加到各個 agent</h2>
-      <p class="muted">直接寫入各 agent 的使用者層級 MCP 設定（MCP 位址 <code id="ag-url"></code>）。第一次修改某個檔案前會先備份成 <code>*.blackboard-backup</code>；無法解析或含註解的檔案不會被改寫，請用「手動設定」複製貼上。修改後需要重新啟動該 agent。</p>
-      <div class="row"><button type="button" class="btn" id="btn-add-all">加入所有已安裝的 agent</button><span class="muted" id="ag-summary"></span></div>
+      <h2 data-i18n="admin.agents.title">把黑板加到各個 agent</h2>
+      <p class="muted" id="ag-intro">直接寫入各 agent 的使用者層級 MCP 設定（MCP 位址 <code></code>）。第一次修改某個檔案前會先備份成 <code>*.blackboard-backup</code>；無法解析或含註解的檔案不會被改寫，請用「手動設定」複製貼上。修改後需要重新啟動該 agent。</p>
+      <div class="row"><button type="button" class="btn" id="btn-add-all" data-i18n="admin.agents.addAll">加入所有已安裝的 agent</button><span class="muted" id="ag-summary"></span></div>
     </div>
     <div class="agent-list" id="agent-list"></div>
   </section>
@@ -75,55 +77,63 @@
   <!-- connect -->
   <section id="connect" class="tab">
     <div class="panel">
-      <h2>MCP（建議）</h2>
-      <p class="muted">服務本身就是 Streamable HTTP MCP server。在 Claude Code 執行：</p>
-      <div class="copyline"><code id="cmd-mcp"></code><button type="button" data-copy="cmd-mcp">複製</button></div>
-      <p class="muted">MCP 位址：</p>
-      <div class="copyline"><code id="mcp-url"></code><button type="button" data-copy="mcp-url">複製</button></div>
+      <h2 data-i18n="admin.connect.mcpTitle">MCP（建議）</h2>
+      <p class="muted" data-i18n="admin.connect.mcpDesc">服務本身就是 Streamable HTTP MCP server。在 Claude Code 執行：</p>
+      <div class="copyline"><code id="cmd-mcp"></code><button type="button" data-copy="cmd-mcp" data-i18n="common.copy">複製</button></div>
+      <p class="muted" data-i18n="admin.connect.mcpUrl">MCP 位址：</p>
+      <div class="copyline"><code id="mcp-url"></code><button type="button" data-copy="mcp-url" data-i18n="common.copy">複製</button></div>
     </div>
     <div class="panel">
-      <h2>給 agent 的指示</h2>
-      <p class="muted">貼到專案或全域的 <code>CLAUDE.md</code>：</p>
-      <div class="copyline block"><pre id="snippet">開始工作時，使用 handover-blackboard skill（或 blackboard MCP 的 get_spec）了解格式，再以你的 session id 和簡短名稱呼叫 register 註冊黑板，之後每個 blackboard 工具都帶同一個 session_id。
+      <h2 data-i18n="admin.connect.instrTitle">給 agent 的指示</h2>
+      <p class="muted" data-i18n-html="admin.connect.instrDescHtml">貼到專案或全域的 <code>CLAUDE.md</code>：</p>
+      <div class="copyline block"><pre id="snippet" data-i18n="admin.connect.snippet">開始工作時，使用 handover-blackboard skill（或 blackboard MCP 的 get_spec）了解格式，再以你的 session id 和簡短名稱呼叫 register 註冊黑板，之後每個 blackboard 工具都帶同一個 session_id。
 工作期間持續把進度、交接重點、需要我決定的事情更新在黑板上，保持在一個畫面內、刪掉過時內容。
-需要我回答時加上 choice 或 form 區塊、把 status 設成 waiting，再用 read_inbox 等我回覆。</pre><button type="button" data-copy="snippet">複製</button></div>
+需要我回答時加上 choice 或 form 區塊、把 status 設成 waiting，再用 read_inbox 等我回覆。</pre><button type="button" data-copy="snippet" data-i18n="common.copy">複製</button></div>
     </div>
     <div class="panel">
       <h2>HTTP API</h2>
-      <p class="muted">不支援 MCP 的 agent 可以直接用 REST：</p>
-      <div class="copyline block"><pre id="curl"></pre><button type="button" data-copy="curl">複製</button></div>
-      <p><a id="spec-link" href="/api/spec" target="_blank">完整規格（AGENT_GUIDE）↗</a></p>
+      <p class="muted" data-i18n="admin.connect.httpDesc">不支援 MCP 的 agent 可以直接用 REST：</p>
+      <div class="copyline block"><pre id="curl"></pre><button type="button" data-copy="curl" data-i18n="common.copy">複製</button></div>
+      <p><a id="spec-link" href="/api/spec" target="_blank" data-i18n="admin.connect.specLink">完整規格（AGENT_GUIDE）↗</a></p>
     </div>
   </section>
 
   <!-- settings -->
   <section id="settings" class="tab">
     <div class="panel" id="desktop-panel">
-      <h2>桌面程式</h2>
+      <h2 data-i18n="admin.desktop.title">桌面程式</h2>
       <div id="desktop-body"></div>
     </div>
+    <!-- appearance -->
+    <div class="panel" id="appearance-panel">
+      <h2 data-i18n="admin.appearance.title">外觀</h2>
+      <div class="row"><span data-i18n="admin.appearance.language">語言</span><select id="opt-lang" class="sel"></select>
+        <span class="muted" data-i18n="admin.appearance.languageHint">只影響介面文字；agent 寫在黑板上的內容不會被翻譯。</span></div>
+    </div>
+    <!-- /appearance -->
     <div class="panel">
-      <h2>agent 權限</h2>
-      <p class="muted">這些設定會改變每個 agent 拿到的 skill 與規格說明（get_spec），agent 下次讀取時生效。</p>
-      <div class="row"><span>每個 agent 最多可用</span><input type="number" class="num-input" id="opt-pages" min="1" max="10"><span>個頁面</span>
-        <button type="button" class="btn" id="btn-pages">儲存</button><span class="muted">1 到 10，預設 3。個別 agent 可以在「黑板」分頁另外調整。</span></div>
-      <div class="row"><label class="switch"><input type="checkbox" id="opt-trust"><span></span>放權模式：允許 agent 在區塊裡放自己的 HTML，以及替區塊加上自訂 popup</label></div>
-      <p class="muted">agent 的 HTML 會在隔離的 iframe 裡執行：可以跑 JavaScript，但碰不到黑板、其他 agent 的資料，也不能連網路傳資料出去。關閉後這些區塊會改成提示文字，內容保留。</p>
+      <h2 data-i18n="admin.perms.title">agent 權限</h2>
+      <p class="muted" data-i18n="admin.perms.desc">這些設定會改變每個 agent 拿到的 skill 與規格說明（get_spec），agent 下次讀取時生效。</p>
+      <div class="row"><span data-i18n="admin.perms.pagesBefore">每個 agent 最多可用</span><input type="number" class="num-input" id="opt-pages" min="1" max="10"><span data-i18n="admin.perms.pagesAfter">個頁面</span>
+        <button type="button" class="btn" id="btn-pages" data-i18n="common.save">儲存</button><span class="muted" data-i18n="admin.perms.pagesHint">1 到 10，預設 3。個別 agent 可以在「黑板」分頁另外調整。</span></div>
+      <!-- switch label text sits in <bdi>: ".switch span" in admin.css is the knob -->
+      <div class="row"><label class="switch"><input type="checkbox" id="opt-trust"><span></span><bdi data-i18n="admin.perms.trust">放權模式：允許 agent 在區塊裡放自己的 HTML，以及替區塊加上自訂 popup</bdi></label></div>
+      <p class="muted" data-i18n="admin.perms.trustDesc">agent 的 HTML 會在隔離的 iframe 裡執行：可以跑 JavaScript，但碰不到黑板、其他 agent 的資料，也不能連網路傳資料出去。關閉後這些區塊會改成提示文字，內容保留。</p>
     </div>
     <div class="panel">
-      <h2>通知</h2>
-      <label class="switch"><input type="checkbox" id="opt-notify"><span></span>agent 等你回覆或回覆你時跳出通知</label>
+      <h2 data-i18n="admin.notify.title">通知</h2>
+      <label class="switch"><input type="checkbox" id="opt-notify"><span></span><bdi data-i18n="admin.notify.label">agent 等你回覆或回覆你時跳出通知</bdi></label>
       <p class="muted" id="notify-state"></p>
     </div>
     <div class="panel">
-      <h2>清理</h2>
+      <h2 data-i18n="admin.cleanup.title">清理</h2>
       <div class="row">
-        <span>封存超過</span><input type="number" id="idle-days" value="7" min="1" max="365" class="num-input"><span>天沒有更新的黑板</span>
-        <button type="button" class="btn" id="btn-archive-idle">封存</button>
+        <span data-i18n="admin.cleanup.idleBefore">封存超過</span><input type="number" id="idle-days" value="7" min="1" max="365" class="num-input"><span data-i18n="admin.cleanup.idleAfter">天沒有更新的黑板</span>
+        <button type="button" class="btn" id="btn-archive-idle" data-i18n="common.archive">封存</button>
       </div>
       <div class="row">
-        <span>刪除所有已封存的黑板（含圖片，無法復原）</span>
-        <button type="button" class="btn danger" id="btn-delete-archived">刪除</button>
+        <span data-i18n="admin.cleanup.deleteArchived">刪除所有已封存的黑板（含圖片，無法復原）</span>
+        <button type="button" class="btn danger" id="btn-delete-archived" data-i18n="common.delete">刪除</button>
       </div>
     </div>
   </section>
@@ -131,9 +141,9 @@
   <!-- log -->
   <section id="log" class="tab">
     <div class="toolbar">
-      <button type="button" class="btn" id="btn-log-refresh">重新整理</button>
-      <label class="switch small"><input type="checkbox" id="opt-log-auto"><span></span>每 3 秒自動更新</label>
-      <button type="button" class="btn ghost" id="btn-log-open" hidden>開啟日誌檔</button>
+      <button type="button" class="btn" id="btn-log-refresh" data-i18n="admin.log.refresh">重新整理</button>
+      <label class="switch small"><input type="checkbox" id="opt-log-auto"><span></span><bdi data-i18n="admin.log.auto">每 3 秒自動更新</bdi></label>
+      <button type="button" class="btn ghost" id="btn-log-open" data-i18n="admin.log.open" hidden>開啟日誌檔</button>
       <span class="muted" id="log-path"></span>
     </div>
     <pre id="logview" class="logview"></pre>
@@ -142,22 +152,22 @@
   <!-- about -->
   <section id="about" class="tab">
     <figure class="hero">
-      <img src="about.jpg" alt="研究室裡，一位穿白袍的女孩在木框黑板上用粉筆寫下待辦清單與晚餐投票，背景有人正在做爆炸的實驗" data-zoom>
+      <img src="about.jpg" alt="研究室裡，一位穿白袍的女孩在木框黑板上用粉筆寫下待辦清單與晚餐投票，背景有人正在做爆炸的實驗" data-i18n-alt="admin.about.heroAlt" data-zoom>
       <figcaption>
         <h2>Handover Blackboard</h2>
-        <p>讓 agent 把進度、交接與問題寫在黑板上，你只要抬頭看一眼。</p>
+        <p data-i18n="admin.about.tagline">讓 agent 把進度、交接與問題寫在黑板上，你只要抬頭看一眼。</p>
       </figcaption>
     </figure>
     <div class="about-grid">
       <div class="panel">
-        <h2>這是什麼</h2>
-        <p>每個 agent session 擁有一塊唯一且常在的黑板。agent 自己決定留什麼、改什麼、擦掉什麼，把現況整理成一個畫面給你看；你可以回答它的選單與表單、留言給它，但不會動到它寫的內容。</p>
-        <p class="muted">黑板永遠只有一個畫面、沒有捲軸——放不下的東西，agent 會收到回報，自己重新排版。</p>
+        <h2 data-i18n="admin.about.whatTitle">這是什麼</h2>
+        <p data-i18n="admin.about.what1">每個 agent session 擁有一塊唯一且常在的黑板。agent 自己決定留什麼、改什麼、擦掉什麼，把現況整理成一個畫面給你看；你可以回答它的選單與表單、留言給它，但不會動到它寫的內容。</p>
+        <p class="muted" data-i18n="admin.about.what2">黑板永遠只有一個畫面、沒有捲軸——放不下的東西，agent 會收到回報，自己重新排版。</p>
       </div>
       <div class="panel">
-        <h2>版本資訊</h2>
+        <h2 data-i18n="admin.about.versionTitle">版本資訊</h2>
         <dl class="kv" id="about-info"></dl>
-        <p><a href="/api/spec" target="_blank">Agent 規格（AGENT_GUIDE）↗</a></p>
+        <p><a href="/api/spec" target="_blank" data-i18n="admin.about.specLink">Agent 規格（AGENT_GUIDE）↗</a></p>
       </div>
     </div>
   </section>
@@ -167,29 +177,29 @@
   <header>
     <h2 id="hist-title"></h2>
     <div class="hist-tools">
-      <label>頁面 <select id="hist-page" class="sel"></select></label>
-      <label>頁數上限 <select id="hist-limit" class="sel"></select></label>
-      <button type="button" class="btn ghost" data-close>關閉</button>
+      <label><span data-i18n="admin.hist.page">頁面</span> <select id="hist-page" class="sel"></select></label>
+      <label><span data-i18n="admin.hist.limit">頁數上限</span> <select id="hist-limit" class="sel"></select></label>
+      <button type="button" class="btn ghost" data-close data-i18n="common.close">關閉</button>
     </div>
   </header>
   <div class="hist-body">
     <ol class="hist-list" id="hist-list"></ol>
     <div class="hist-view">
-      <div class="hist-bar"><span id="hist-info" class="muted"></span><button type="button" class="btn" id="hist-restore" disabled>還原成這個版本</button></div>
-      <iframe id="hist-frame" title="版本預覽"></iframe>
+      <div class="hist-bar"><span id="hist-info" class="muted"></span><button type="button" class="btn" id="hist-restore" data-i18n="admin.hist.restore" disabled>還原成這個版本</button></div>
+      <iframe id="hist-frame" title="版本預覽" data-i18n-title="preview.title"></iframe>
     </div>
   </div>
 </aside>
 
 <aside id="sheet" hidden>
-  <header><h2 id="sheet-title"></h2><div><button type="button" class="btn ghost" id="sheet-export">匯出 JSON</button><button type="button" class="btn ghost" data-close>關閉</button></div></header>
+  <header><h2 id="sheet-title"></h2><div><button type="button" class="btn ghost" id="sheet-export" data-i18n="admin.sheet.export">匯出 JSON</button><button type="button" class="btn ghost" data-close data-i18n="common.close">關閉</button></div></header>
   <pre id="sheet-body"></pre>
 </aside>
 
 <div id="confirm" hidden>
   <div class="dialog">
     <p id="confirm-text"></p>
-    <div class="dialog-actions"><button type="button" class="btn ghost" data-no>取消</button><button type="button" class="btn danger" data-yes>確定</button></div>
+    <div class="dialog-actions"><button type="button" class="btn ghost" data-no data-i18n="common.cancel">取消</button><button type="button" class="btn danger" data-yes data-i18n="common.ok">確定</button></div>
   </div>
 </div>
 <div id="toast" hidden></div>

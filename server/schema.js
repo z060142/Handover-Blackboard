@@ -341,7 +341,7 @@ function normalizePopup(v, p, c) {
   if (!md && !html) { c.err(p, 'needs md or html'); return undefined; }
   if (md && html) c.warn(p, 'has both md and html; html is shown');
   return {
-    label: str(v.label, `${p}.label`, 20, c, { def: '詳情' }),
+    label: str(v.label, `${p}.label`, 20, c), // none: the UI shows "Details" in the user's language
     title: str(v.title, `${p}.title`, 80, c),
     ...(html ? { html } : { md }),
   };
@@ -455,10 +455,10 @@ function validateResponse(block, value) {
     if (!value || typeof value !== 'object') return { error: 'value must be an object' };
     const sel = Array.isArray(value.selected) ? value.selected.map(String) : [];
     const valid = new Set(block.options.map((o) => o.id));
-    for (const s of sel) if (!valid.has(s)) return { error: `unknown option "${s}"` };
-    if (!block.multiple && sel.length > 1) return { error: 'only one option may be selected' };
+    for (const s of sel) if (!valid.has(s)) return { error: `unknown option "${s}"`, code: 'unknown_option' };
+    if (!block.multiple && sel.length > 1) return { error: 'only one option may be selected', code: 'one_option_only' };
     const other = block.allow_other && typeof value.other === 'string' ? value.other.slice(0, 2000).trim() : '';
-    if (sel.length === 0 && !other) return { error: 'select an option' };
+    if (sel.length === 0 && !other) return { error: 'select an option', code: 'select_option' };
     const labels = sel.map((s) => block.options.find((o) => o.id === s).label);
     return { value: { selected: sel, labels, ...(other ? { other } : {}) } };
   }
@@ -467,11 +467,12 @@ function validateResponse(block, value) {
     const out = {};
     for (const f of block.fields) {
       let v = value[f.id];
-      if (f.type === 'checkbox') { out[f.id] = !!v; if (f.required && !v) return { error: `${f.label} is required` }; continue; }
+      const params = { label: f.label };
+      if (f.type === 'checkbox') { out[f.id] = !!v; if (f.required && !v) return { error: `${f.label} is required`, code: 'field_required', params }; continue; }
       v = v === undefined || v === null ? '' : String(v).slice(0, 4000).trim();
-      if (f.required && v === '') return { error: `${f.label} is required` };
-      if (v !== '' && f.type === 'number' && !Number.isFinite(Number(v))) return { error: `${f.label} must be a number` };
-      if (v !== '' && (f.type === 'select' || f.type === 'radio') && !f.options.some((o) => o.value === v)) return { error: `${f.label}: invalid option` };
+      if (f.required && v === '') return { error: `${f.label} is required`, code: 'field_required', params };
+      if (v !== '' && f.type === 'number' && !Number.isFinite(Number(v))) return { error: `${f.label} must be a number`, code: 'field_number', params };
+      if (v !== '' && (f.type === 'select' || f.type === 'radio') && !f.options.some((o) => o.value === v)) return { error: `${f.label}: invalid option`, code: 'field_invalid_option', params };
       out[f.id] = f.type === 'number' && v !== '' ? Number(v) : v;
     }
     return { value: out };
@@ -480,7 +481,7 @@ function validateResponse(block, value) {
     // Whatever the agent's page sends with blackboard.send(value): any JSON up to 8 KB.
     let json;
     try { json = JSON.stringify(value === undefined ? null : value); } catch { return { error: 'value must be JSON' }; }
-    if (json.length > 8192) return { error: 'value is larger than 8 KB' };
+    if (json.length > 8192) return { error: 'value is larger than 8 KB', code: 'value_too_large' };
     return { value: JSON.parse(json) };
   }
   return { error: 'block does not accept responses' };

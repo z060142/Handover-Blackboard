@@ -2,6 +2,8 @@
 // Add / remove the blackboard MCP server in other coding agents' user-level config.
 // Rules: back up a file before the first change, never rewrite a file that cannot be parsed
 // (or that has comments we would lose) - in that case show a snippet to paste by hand instead.
+// Text for the user is sent as ids the admin panel translates: note -> admin.agents.note.<id>,
+// reason -> admin.agents.reason.<id> (with reason_detail), error code -> error.<code>.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -32,8 +34,8 @@ function readJson(file) {
   const raw = fs.readFileSync(file, 'utf8').replace(/^﻿/, '');
   if (!raw.trim()) return { exists: true, data: {}, writable: true };
   try { return { exists: true, data: JSON.parse(raw), writable: true }; } catch {}
-  try { return { exists: true, data: JSON.parse(stripJsonc(raw)), writable: false, reason: '檔案含有註解，自動寫入會弄丟註解' }; } catch (e) {
-    return { exists: true, data: null, writable: false, reason: `無法解析：${e.message}` };
+  try { return { exists: true, data: JSON.parse(stripJsonc(raw)), writable: false, reason: 'comments' }; } catch (e) {
+    return { exists: true, data: null, writable: false, reason: 'unparsable', detail: e.message };
   }
 }
 
@@ -75,7 +77,7 @@ function jsonAgent({ id, name, file, detect, keyPath, entry, matches, note, veri
     status(url) {
       const f = file();
       const r = readJson(f);
-      if (r.data === null) return { state: 'error', reason: r.reason };
+      if (r.data === null) return { state: 'error', reason: r.reason, detail: r.detail };
       const map = getMap(r.data, false);
       const cur = map && map[NAME];
       if (!cur) return { state: 'absent', writable: r.writable, reason: r.reason };
@@ -84,7 +86,11 @@ function jsonAgent({ id, name, file, detect, keyPath, entry, matches, note, veri
     apply(url, add) {
       const f = file();
       const r = readJson(f);
-      if (!r.writable) throw new Error(`${r.reason}。請手動貼上設定。`);
+      if (!r.writable) {
+        throw r.reason === 'comments'
+          ? Object.assign(new Error('the file has comments that an automatic rewrite would lose; paste the snippet by hand'), { code: 'integration_comments' })
+          : Object.assign(new Error(`the file cannot be parsed: ${r.detail}; paste the snippet by hand`), { code: 'integration_unparsable', params: { detail: r.detail } });
+      }
       const map = getMap(r.data, add);
       if (add) map[NAME] = entry(url);
       else if (map) delete map[NAME];
@@ -159,7 +165,7 @@ function runClaude(args) {
 
 const claudeCode = {
   ...claudeJson,
-  note: '透過 claude CLI 寫入使用者範圍（--scope user）；找不到 CLI 時直接編輯 ~/.claude.json',
+  note: 'claudeCode',
   apply(url, add) {
     runClaude(['mcp', 'remove', '--scope', 'user', NAME]); // ignore "not found"
     if (!add) {
@@ -185,7 +191,7 @@ const AGENTS = [
   }),
   jsonAgent({
     id: 'gemini-cli', name: 'Gemini CLI',
-    note: 'Gemini CLI 已由 Antigravity CLI 取代，只在還有用舊版時需要',
+    note: 'geminiCli',
     file: () => path.join(HOME(), '.gemini', 'settings.json'),
     detect: () => exists(path.join(HOME(), '.gemini', 'settings.json')),
     keyPath: ['mcpServers'], entry: (url) => ({ httpUrl: url }), matches: urlIs('httpUrl'),
@@ -197,7 +203,7 @@ const AGENTS = [
     keyPath: ['mcpServers'], entry: (url) => ({ type: 'http', url, tools: ['*'] }), matches: urlIs('url'),
   }),
   jsonAgent({
-    id: 'vscode', name: 'VS Code（Copilot Chat）',
+    id: 'vscode', name: 'VS Code (Copilot Chat)',
     file: () => path.join(APPDATA(), 'Code', 'User', 'mcp.json'),
     detect: () => exists(path.join(APPDATA(), 'Code', 'User')),
     keyPath: ['servers'], entry: (url) => ({ type: 'http', url }), matches: urlIs('url'), verified: false,
@@ -225,7 +231,7 @@ const AGENTS = [
   }),
   jsonAgent({
     id: 'claude-desktop', name: 'Claude Desktop',
-    note: '設定檔只支援本機指令，透過 mcp-remote 橋接（需要 Node.js，第一次會用 npx 下載 mcp-remote）',
+    note: 'claudeDesktop',
     file: () => path.join(APPDATA(), 'Claude', 'claude_desktop_config.json'),
     detect: () => exists(path.join(APPDATA(), 'Claude')),
     keyPath: ['mcpServers'],
@@ -238,11 +244,11 @@ const AGENTS = [
 function list(url) {
   return AGENTS.map((a) => {
     let st;
-    try { st = a.status(url); } catch (e) { st = { state: 'error', reason: e.message }; }
+    try { st = a.status(url); } catch (e) { st = { state: 'error', reason: 'unparsable', detail: e.message }; }
     return {
       id: a.id, name: a.name, note: a.note || null, verified: a.verified !== false, restart: a.restart !== false,
       installed: !!a.detect(), file: a.file(), snippet: a.snippet(url),
-      state: st.state, writable: st.writable !== false && st.state !== 'error', reason: st.reason || null,
+      state: st.state, writable: st.writable !== false && st.state !== 'error', reason: st.reason || null, reason_detail: st.detail || null,
       current: st.current || null,
     };
   });

@@ -2,7 +2,7 @@
 <html lang="zh-Hant-TW">
 <head>
 <meta charset="utf-8">
-<title>版本預覽</title>
+<title data-i18n="preview.title">版本預覽</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@300;400;700&display=swap">
 <link rel="stylesheet" href="style.css">
 <style>
@@ -11,6 +11,8 @@
   #frame { position: absolute; inset: 0; padding: 10px; border-radius: 0; }
   #board form, #board button, #board input, #board select, #board textarea { pointer-events: none; }
 </style>
+<script>try{if((localStorage.getItem('hb.lang')||'zh-TW')!=='zh-TW'){var h=document.documentElement;h.classList.add('i18n-wait');setTimeout(function(){h.classList.remove('i18n-wait')},1500)}}catch(e){}</script>
+<style>html.i18n-wait body{visibility:hidden}</style>
 </head>
 <body>
 <main id="frame"><section id="board"></section></main>

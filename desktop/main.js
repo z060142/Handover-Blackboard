@@ -4,6 +4,9 @@
 const { app, BrowserWindow, Tray, Menu, shell, dialog, ipcMain, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const i18n = require('./i18n');
+
+const { t } = i18n;
 
 const APP_ID = 'io.github.z060142.handover-blackboard';
 const startHidden = process.argv.includes('--hidden');
@@ -96,22 +99,22 @@ function showWindow() {
 function buildTrayMenu() {
   const login = app.getLoginItemSettings({ args: ['--hidden'] });
   return Menu.buildFromTemplate([
-    { label: '開啟黑板', click: showWindow },
-    { label: '管理面板', click: () => { showWindow(); win.loadURL(`${serviceUrl}/admin.html`); } },
-    { label: '在瀏覽器開啟', click: () => shell.openExternal(serviceUrl) },
-    { label: '複製 MCP 位址', click: () => require('electron').clipboard.writeText(`${serviceUrl}/mcp`) },
+    { label: t('desktop.tray.open'), click: showWindow },
+    { label: t('desktop.tray.admin'), click: () => { showWindow(); win.loadURL(`${serviceUrl}/admin.html`); } },
+    { label: t('desktop.tray.browser'), click: () => shell.openExternal(serviceUrl) },
+    { label: t('desktop.tray.copyMcp'), click: () => require('electron').clipboard.writeText(`${serviceUrl}/mcp`) },
     { type: 'separator' },
     {
-      label: '登入時自動啟動',
+      label: t('desktop.tray.autostart'),
       type: 'checkbox',
       checked: login.openAtLogin,
       enabled: app.isPackaged,
       click: (item) => setAutostart(item.checked),
     },
-    { label: '開啟資料夾', click: () => shell.openPath(dataDir) },
+    { label: t('desktop.tray.openData'), click: () => shell.openPath(dataDir) },
     { type: 'separator' },
-    { label: '關於', click: () => { showWindow(); win.loadURL(`${serviceUrl}/admin.html#about`); } },
-    { label: '結束（停止服務）', click: () => { quitting = true; app.quit(); } },
+    { label: t('desktop.tray.about'), click: () => { showWindow(); win.loadURL(`${serviceUrl}/admin.html#about`); } },
+    { label: t('desktop.tray.quit'), click: () => { quitting = true; app.quit(); } },
   ]);
 }
 
@@ -138,12 +141,12 @@ ipcMain.handle('desktop-info', () => ({
   exe: process.execPath,
 }));
 ipcMain.handle('set-autostart', (e, on) => {
-  if (!app.isPackaged) return { ok: false, error: '開發模式無法設定開機啟動，請使用安裝版' };
+  if (!app.isPackaged) return { ok: false, error: t('desktop.error.devAutostart') };
   setAutostart(on);
   return { ok: true };
 });
 ipcMain.handle('set-port', (e, port) => {
-  if (!Number.isInteger(port) || port < 1024 || port > 65535) return { ok: false, error: '連接埠需介於 1024–65535' };
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) return { ok: false, error: t('desktop.error.portRange') };
   saveSettings({ port });
   return { ok: true };
 });
@@ -151,6 +154,16 @@ ipcMain.on('relaunch', () => { quitting = true; app.relaunch(); app.quit(); });
 ipcMain.on('open-data', () => shell.openPath(dataDir));
 ipcMain.on('open-log', () => shell.openPath(path.join(dataDir, 'server.log')));
 ipcMain.on('flash', () => { if (win && !win.isFocused()) win.flashFrame(true); });
+// The page reports the language it shows (the admin setting, 'auto' resolved by the browser).
+ipcMain.on('set-lang', (e, code) => { if (i18n.setLang(String(code)) && tray) tray.setContextMenu(buildTrayMenu()); });
+
+// Language before any page has loaded: the saved setting, 'auto' = the system's languages.
+function initLanguage() {
+  let setting = 'auto';
+  try { setting = JSON.parse(fs.readFileSync(path.join(dataDir, 'settings.json'), 'utf8')).language; } catch {}
+  const system = app.getPreferredSystemLanguages ? app.getPreferredSystemLanguages() : [];
+  i18n.setLang(i18n.resolveLang(setting, [...system, app.getLocale()]));
+}
 
 app.on('second-instance', showWindow);
 app.on('before-quit', () => { quitting = true; try { require('../server/server.js').stop(); } catch {} });
@@ -161,12 +174,14 @@ app.whenReady().then(async () => {
   dataDir = app.isPackaged
     ? path.join(app.getPath('userData'), 'data')
     : (process.env.BLACKBOARD_DATA || path.join(__dirname, '..', 'data'));
+  initLanguage();
   try {
     const r = await require('../server/server.js').start({ port: PORT, dataDir });
     serviceUrl = r.url;
     if (r.attached) console.log(`[desktop] using the service already running at ${r.url}`);
   } catch (e) {
-    dialog.showErrorBox('Handover Blackboard', `無法啟動服務：${e.message}\n\n可用環境變數 BLACKBOARD_PORT 換一個連接埠。`);
+    const why = e.code === 'EADDRINUSE' ? t('desktop.error.portInUse', { port: PORT }) : e.message;
+    dialog.showErrorBox('Handover Blackboard', t('desktop.error.start', { error: why }));
     app.exit(1);
     return;
   }

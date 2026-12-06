@@ -7,7 +7,7 @@ const { Store } = require('./store');
 const { makeOps, OpError } = require('./ops');
 const { makeMcp } = require('./mcp');
 const { validateResponse, validateDoc, INTERACTIVE } = require('./schema');
-const { PAGE_CAP } = require('./store');
+const { PAGE_CAP, LANGUAGES, validLanguage } = require('./store');
 const integrations = require('./integrations');
 const { renderGuide } = require('./guide');
 
@@ -123,7 +123,7 @@ function agentBoard(req) {
 
 function userBoard(sid) {
   const b = store.get(sid);
-  if (!b) throw new OpError(404, 'board not found');
+  if (!b) throw new OpError(404, 'board not found', { code: 'board_not_found' });
   return b;
 }
 
@@ -208,22 +208,22 @@ async function route(req, res) {
     if (action === 'respond' && m === 'POST') {
       const { block_id: blockId, value, page, source } = await jsonBody(req);
       const pg = page ? store.page(board, String(page)) : board.pages[0];
-      if (!pg) throw new OpError(404, 'no such page');
+      if (!pg) throw new OpError(404, 'no such page', { code: 'no_such_page' });
       const block = pg.doc.blocks.find((x) => x.id === blockId);
       const trust = store.settings.trust_mode;
       // From agent HTML: an html block, or the HTML popup of any block (trust mode only).
       const target = !block ? null
         : source === 'popup' ? (trust && block.popup && block.popup.html ? { ...block, type: 'popup' } : null)
         : INTERACTIVE.includes(block.type) || (trust && block.type === 'html') ? block : null;
-      if (!target) throw new OpError(404, 'no such choice/form block');
+      if (!target) throw new OpError(404, 'no such choice/form block', { code: 'no_such_block' });
       const r = validateResponse(target.type === 'popup' ? { type: 'html' } : target, value);
-      if (r.error) throw new OpError(422, r.error);
+      if (r.error) throw new OpError(422, r.error, r.code ? { code: r.code, params: r.params } : undefined);
       store.respond(board, pg, target, r.value);
       return send(res, 200, { ok: true });
     }
     if (action === 'messages' && m === 'POST') {
       const { text } = await jsonBody(req);
-      if (typeof text !== 'string' || !text.trim()) throw new OpError(400, 'text is required');
+      if (typeof text !== 'string' || !text.trim()) throw new OpError(400, 'text is required', { code: 'text_required' });
       store.userMessage(board, text.trim().slice(0, 4000));
       return send(res, 200, { ok: true });
     }
@@ -268,7 +268,7 @@ const server = http.createServer(async (req, res) => {
     await route(req, res);
   } catch (e) {
     if (e instanceof OpError) send(res, e.status, { error: e.message, ...(e.details || {}) });
-    else { console.error(e); if (!res.headersSent) send(res, 500, { error: 'internal error' }); else res.end(); }
+    else { console.error(e); if (!res.headersSent) send(res, 500, { error: 'internal error', code: 'internal' }); else res.end(); }
   }
 });
 server.requestTimeout = 0; // allow long-poll inbox waits
@@ -356,12 +356,18 @@ async function admin(req, res, u, action, m) {
       const r = integrations.apply(im[1], `${baseUrl()}/mcp`, what);
       return send(res, 200, { ok: true, ...r });
     } catch (e) {
-      throw new OpError(422, e.message);
+      throw new OpError(422, e.message, e.code ? { code: e.code, params: e.params } : undefined);
     }
   }
   if (action === 'settings') {
     if (m === 'GET') return send(res, 200, { settings: store.settings, page_cap: PAGE_CAP });
-    if (m === 'POST') return send(res, 200, { settings: store.setSettings(await jsonBody(req)), page_cap: PAGE_CAP });
+    if (m === 'POST') {
+      const patch = await jsonBody(req);
+      if (patch.language !== undefined && !validLanguage(patch.language)) {
+        throw new OpError(400, `language must be "auto" or one of: ${LANGUAGES.join(', ')}`, { code: 'bad_language' });
+      }
+      return send(res, 200, { settings: store.setSettings(patch), page_cap: PAGE_CAP });
+    }
   }
   if (action === 'log' && m === 'GET') {
     const n = Math.max(10, Math.min(2000, Number(u.searchParams.get('lines')) || 300));
@@ -377,12 +383,12 @@ async function admin(req, res, u, action, m) {
     }
     if (rm[2] === 'history' && m === 'GET') {
       const pg = store.page(b, u.searchParams.get('page') || b.pages[0].id);
-      if (!pg) throw new OpError(404, 'no such page');
+      if (!pg) throw new OpError(404, 'no such page', { code: 'no_such_page' });
       const list = store.readHistory(b, pg.id);
       const rev = u.searchParams.get('rev');
       if (rev) {
         const v = list.find((x) => String(x.rev) === rev);
-        if (!v) throw new OpError(404, 'that version is no longer kept');
+        if (!v) throw new OpError(404, 'that version is no longer kept', { code: 'version_gone' });
         return send(res, 200, { page: pg.id, ...v, current: pg.rev === v.rev });
       }
       return send(res, 200, {
@@ -393,11 +399,11 @@ async function admin(req, res, u, action, m) {
     if (rm[2] === 'restore' && m === 'POST') {
       const { page, rev } = await jsonBody(req);
       const pg = store.page(b, String(page || ''));
-      if (!pg) throw new OpError(404, 'no such page');
+      if (!pg) throw new OpError(404, 'no such page', { code: 'no_such_page' });
       const v = store.readHistory(b, pg.id).find((x) => x.rev === Number(rev));
-      if (!v) throw new OpError(404, 'that version is no longer kept');
+      if (!v) throw new OpError(404, 'that version is no longer kept', { code: 'version_gone' });
       const { doc, errors } = validateDoc(v.doc, { trust: store.settings.trust_mode });
-      if (errors.length) throw new OpError(422, `this version cannot be restored under the current settings: ${errors[0]}`, { errors });
+      if (errors.length) throw new OpError(422, `this version cannot be restored under the current settings: ${errors[0]}`, { errors, code: 'restore_rejected', params: { detail: errors[0] } });
       store.setDoc(b, pg, doc, 'restore');
       store.pushEvent(b, { kind: 'restore', page: pg.id, value: { restored_rev: v.rev, note: `The user restored page "${pg.id}" to an earlier version (rev ${v.rev}) from the admin panel. Read it with get_board before changing that page.` } });
       store.wake(b.session_id);
@@ -449,7 +455,7 @@ function start(opts = {}) {
   return new Promise((resolve, reject) => {
     server.once('error', async (e) => {
       if (e.code === 'EADDRINUSE' && await checkExisting(PORT)) { resolve({ url: baseUrl(), attached: true }); return; }
-      reject(e.code === 'EADDRINUSE' ? new Error(`port ${PORT} is used by another program`) : e);
+      reject(e.code === 'EADDRINUSE' ? Object.assign(new Error(`port ${PORT} is used by another program`), { code: 'EADDRINUSE', port: PORT }) : e);
     });
     server.listen(PORT, HOST, () => {
       init();

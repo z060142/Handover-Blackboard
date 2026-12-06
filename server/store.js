@@ -12,7 +12,10 @@ const HISTORY_KEEP = 50;    // versions kept per page
 const PAGE_RE = /^[A-Za-z][A-Za-z0-9_-]{0,23}$/;
 const STATUS_RANK = ['waiting', 'blocked', 'working', 'done', 'idle'];
 const INTERACTIVE_STORED = ['choice', 'form']; // html / popup sends are events only
-const DEFAULT_SETTINGS = { max_pages: 3, trust_mode: false };
+// UI languages (public/i18n/<code>.json). The setting is 'auto' (the browser picks) or one of these.
+const LANGUAGES = ['zh-TW', 'en', 'ja', 'ko', 'zh-CN', 'de', 'fr', 'es', 'it', 'pl', 'cs'];
+const validLanguage = (v) => v === 'auto' || LANGUAGES.includes(v);
+const DEFAULT_SETTINGS = { max_pages: 3, trust_mode: false, language: 'auto' };
 
 function fileKey(sid) {
   const safe = sid.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 40);
@@ -44,6 +47,7 @@ class Store extends EventEmitter {
     try { Object.assign(this.settings, JSON.parse(fs.readFileSync(this.settingsFile, 'utf8'))); } catch {}
     this.settings.max_pages = clampPages(this.settings.max_pages);
     this.settings.trust_mode = !!this.settings.trust_mode;
+    if (!validLanguage(this.settings.language)) this.settings.language = 'auto';
     this.history = new Map(); // "<file_key>/<page>" -> versions (loaded on demand)
     this.boards = new Map(); // sid -> board
     this.byToken = new Map(); // token -> sid
@@ -124,6 +128,7 @@ class Store extends EventEmitter {
   setSettings(patch) {
     if (patch.max_pages !== undefined) this.settings.max_pages = clampPages(patch.max_pages);
     if (patch.trust_mode !== undefined) this.settings.trust_mode = !!patch.trust_mode;
+    if (validLanguage(patch.language)) this.settings.language = patch.language;
     fs.writeFileSync(this.settingsFile, JSON.stringify(this.settings, null, 1));
     this.emit('change', { sid: null, rev: 0, kind: 'settings' });
     return this.settings;
@@ -303,4 +308,4 @@ class Store extends EventEmitter {
   }
 }
 
-module.exports = { Store, fileKey, PAGE_CAP, PAGE_RE };
+module.exports = { Store, fileKey, PAGE_CAP, PAGE_RE, LANGUAGES, validLanguage };

@@ -9,37 +9,39 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@300;400;700&display=swap">
 <link rel="stylesheet" href="style.css">
+<script>try{if((localStorage.getItem('hb.lang')||'zh-TW')!=='zh-TW'){var h=document.documentElement;h.classList.add('i18n-wait');setTimeout(function(){h.classList.remove('i18n-wait')},1500)}}catch(e){}</script>
+<style>html.i18n-wait body{visibility:hidden}</style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <filter id="chalk-rough"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.2"/></filter>
 </svg>
 <div id="room">
-  <nav id="plates" aria-label="黑板列表"></nav>
+  <nav id="plates" aria-label="黑板列表" data-i18n-aria-label="viewer.plates.aria"></nav>
   <main id="frame">
     <section id="board" aria-live="polite"></section>
   </main>
   <footer id="ledge">
     <div class="ledge-side">
       <div class="chalks" aria-hidden="true"><i class="c1"></i><i class="c2"></i><i class="c3"></i></div>
-      <button id="btn-thread" class="ledge-btn" type="button" disabled>留言給 agent <span class="count" hidden></span></button>
+      <button id="btn-thread" class="ledge-btn" type="button" disabled><span data-i18n="viewer.ledge.message">留言給 agent</span> <span class="count" hidden></span></button>
       <div class="ledge-info" id="ledge-info"></div>
     </div>
-    <nav id="pages" aria-label="這個 agent 的頁面" hidden></nav>
+    <nav id="pages" aria-label="這個 agent 的頁面" data-i18n-aria-label="viewer.pages.aria" hidden></nav>
     <div class="ledge-side right">
-      <button id="btn-archived" class="ledge-btn ghost" type="button">已封存</button>
-      <a id="btn-admin" class="ledge-btn ghost" href="/admin.html" title="管理面板">管理</a>
-      <button id="btn-archive" class="ledge-btn eraser" type="button" disabled title="封存這塊黑板">封存</button>
+      <button id="btn-archived" class="ledge-btn ghost" type="button" data-i18n="viewer.ledge.archived">已封存</button>
+      <a id="btn-admin" class="ledge-btn ghost" href="/admin.html" title="管理面板" data-i18n="viewer.ledge.admin" data-i18n-title="common.adminPanel">管理</a>
+      <button id="btn-archive" class="ledge-btn eraser" type="button" disabled title="封存這塊黑板" data-i18n="common.archive" data-i18n-title="viewer.ledge.archiveTitle">封存</button>
       <span id="conn" class="conn" title="連線狀態"></span>
     </div>
   </footer>
 </div>
 <aside id="drawer" hidden>
-  <header><h2>留言板</h2><button type="button" class="x" data-close>關閉</button></header>
+  <header><h2 data-i18n="viewer.drawer.title">留言板</h2><button type="button" class="x" data-close data-i18n="common.close">關閉</button></header>
   <div class="thread-list" id="drawer-list"></div>
   <form class="composer" id="drawer-form">
-    <textarea name="text" rows="2" placeholder="寫給 agent 的話（Enter 送出，Shift+Enter 換行）"></textarea>
-    <button type="submit">送出</button>
+    <textarea name="text" rows="2" placeholder="寫給 agent 的話（Enter 送出，Shift+Enter 換行）" data-i18n-placeholder="viewer.drawer.placeholder"></textarea>
+    <button type="submit" data-i18n="common.send">送出</button>
   </form>
 </aside>
 <div id="modal" hidden><div class="modal-inner"></div></div>

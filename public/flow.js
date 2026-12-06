@@ -2,6 +2,7 @@
 // orders each rank by barycenter sweeps, and draws chalk-style SVG inline so it can use the
 // board's font and colours. All text is escaped; nothing from the agent is inserted as markup.
 import { esc } from './render.js';
+import { t } from './i18n.js';
 
 const FS = 14;            // label font size
 const LH = 18;            // label line height
@@ -382,7 +383,7 @@ export function flowSvg(b) {
     const w = textW(e.label) * 0.86 + 10;
     return `<g transform="rotate(${r1(J(rand, 2.5))} ${r1(mid.x)} ${r1(mid.y)})"><rect x="${r1(mid.x - w / 2)}" y="${r1(mid.y - 10)}" width="${r1(w)}" height="20" rx="5" class="flow-label-bg"/><text x="${r1(mid.x)}" y="${r1(mid.y)}" text-anchor="middle" dominant-baseline="central" class="flow-edge-label" style="fill:${e.tone ? color(e.tone) : 'var(--chalk-2)'}">${esc(e.label)}</text></g>`;
   }).join('');
-  return `<svg class="flow" viewBox="${r1(box.x)} ${r1(box.y)} ${r1(box.w)} ${r1(box.h)}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(b.title || '流程圖')}">
+  return `<svg class="flow" viewBox="${r1(box.x)} ${r1(box.y)} ${r1(box.w)} ${r1(box.h)}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(b.title || t('block.flow.aria'))}">
     <g>${nodes.map((n) => shapeSvg(n, seed)).join('')}</g>
     <g>${paths.map((p, i) => edgeSvg(p, i, seed)).join('')}</g>
     ${edgeLabels}

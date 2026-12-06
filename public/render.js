@@ -3,6 +3,7 @@
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 import { flowSvg } from './flow.js';
+import { t, fmtClock } from './i18n.js';
 
 const COLORS = ['yellow', 'pink', 'red', 'blue', 'green', 'orange', 'muted'];
 
@@ -95,18 +96,13 @@ export function md(src) {
 }
 
 // ---------- helpers ----------
-const STATE_LABEL = { todo: '待辦', doing: '進行中', done: '完成', blocked: '卡住', skipped: '略過' };
 const tone = (t) => (t && t !== 'default' ? ` tone-${t}` : '');
-const fmtTime = (iso) => {
-  if (!iso) return '';
-  const d = new Date(iso);
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-};
+const fmtTime = (iso) => esc(fmtClock(iso));
 
 function responseNote(resp) {
   if (!resp) return '';
-  const read = resp.read_at ? `<span class="read">agent 已讀 ${fmtTime(resp.read_at)}</span>` : '<span class="unread">agent 尚未讀取</span>';
-  return `<div class="resp-note">已送出 ${fmtTime(resp.at)} · ${read} <button type="button" class="link" data-act="edit-response">修改回應</button></div>`;
+  const read = resp.read_at ? `<span class="read">${esc(t('block.resp.read', { time: fmtClock(resp.read_at) }))}</span>` : `<span class="unread">${esc(t('block.resp.unread'))}</span>`;
+  return `<div class="resp-note">${esc(t('block.resp.sent', { time: fmtClock(resp.at) }))} · ${read} <button type="button" class="link" data-act="edit-response">${esc(t('block.resp.edit'))}</button></div>`;
 }
 
 // ---------- block renderers: (block, ctx) -> html ----------
@@ -123,7 +119,7 @@ const R = {
     </div>`).join('')}</div>`,
 
   tasks: (b) => `<ul class="tasks">${b.items.map((it) => `
-    <li class="task-${it.state}"><span class="box" title="${STATE_LABEL[it.state]}"></span>
+    <li class="task-${it.state}"><span class="box" title="${esc(t(`task.${it.state}`))}"></span>
       <span class="task-text">${inline(it.text)}${it.note ? ` <span class="task-note">${inline(it.note)}</span>` : ''}</span></li>`).join('')}</ul>`,
 
   timeline: (b) => `<ol class="timeline">${b.items.map((it) => `
@@ -136,7 +132,7 @@ const R = {
 
   image: (b) => {
     const src = safeHref(b.src, true);
-    return `<figure class="img-fig fit-${b.fit}">${src ? `<img src="${esc(src)}" alt="${esc(b.alt)}" data-zoom>` : '<div class="img-missing">圖片無法顯示</div>'}
+    return `<figure class="img-fig fit-${b.fit}">${src ? `<img src="${esc(src)}" alt="${esc(b.alt)}" data-zoom>` : `<div class="img-missing">${esc(t('block.image.missing'))}</div>`}
       ${b.caption ? `<figcaption>${inline(b.caption)}</figcaption>` : ''}</figure>`;
   },
 
@@ -173,8 +169,8 @@ const R = {
           <span class="opt-mark"></span><span class="opt-label">${inline(o.label)}</span>
           ${o.desc ? `<span class="opt-desc">${inline(o.desc)}</span>` : ''}</label></li>`).join('')}
       </ul>
-      ${b.allow_other ? `<input class="chalk-input other" name="__other" data-draft="__other" placeholder="其他（自行填寫）" value="${esc(other)}" ${locked ? 'disabled' : ''}>` : ''}
-      ${locked ? responseNote(resp) : `<div class="actions"><button type="submit" class="chalk-btn">${esc(b.submit_label || '送出')}</button>${editing ? '<button type="button" class="link" data-act="cancel-edit">取消</button>' : ''}</div>`}
+      ${b.allow_other ? `<input class="chalk-input other" name="__other" data-draft="__other" placeholder="${esc(t('block.choice.other'))}" value="${esc(other)}" ${locked ? 'disabled' : ''}>` : ''}
+      ${locked ? responseNote(resp) : `<div class="actions"><button type="submit" class="chalk-btn">${esc(b.submit_label || t('common.send'))}</button>${editing ? `<button type="button" class="link" data-act="cancel-edit">${esc(t('common.cancel'))}</button>` : ''}</div>`}
     </form>`;
   },
 
@@ -205,18 +201,18 @@ const R = {
     return `<form class="bform${locked ? ' locked' : ''}" data-block="${esc(b.id)}" data-kind="form">
       ${b.intro ? `<div class="md">${md(b.intro)}</div>` : ''}
       <div class="fields">${b.fields.map(field).join('')}</div>
-      ${locked ? responseNote(resp) : `<div class="actions"><button type="submit" class="chalk-btn">${esc(b.submit_label || '送出')}</button>${editing ? '<button type="button" class="link" data-act="cancel-edit">取消</button>' : ''}</div>`}
+      ${locked ? responseNote(resp) : `<div class="actions"><button type="submit" class="chalk-btn">${esc(b.submit_label || t('common.send'))}</button>${editing ? `<button type="button" class="link" data-act="cancel-edit">${esc(t('common.cancel'))}</button>` : ''}</div>`}
     </form>`;
   },
 
   // Trust mode: the agent's own HTML/JS in a sandboxed iframe (opaque origin, no network).
   html: (b, ctx) => (ctx.trust
-    ? `<iframe class="html-frame" sandbox="allow-scripts" srcdoc="${esc(htmlDoc(b.html))}" title="${esc(b.title || 'agent HTML')}"></iframe>`
+    ? `<iframe class="html-frame" sandbox="allow-scripts" srcdoc="${esc(htmlDoc(b.html))}" title="${esc(b.title || t('block.html.frameTitle'))}"></iframe>`
     : trustOff()),
 
   thread: (b, ctx) => `<div class="inline-thread">
       <div class="thread-list compact">${threadHtml(ctx.board.thread.slice(-30))}</div>
-      <form class="composer" data-kind="message"><input class="chalk-input" name="text" data-draft="__msg" data-block="${esc(b.id)}" placeholder="${esc(b.placeholder || '留言給 agent…')}" value="${esc(ctx.drafts.get(`${ctx.sid}|${b.id}|__msg`) || '')}"><button type="submit" class="chalk-btn small">送出</button></form>
+      <form class="composer" data-kind="message"><input class="chalk-input" name="text" data-draft="__msg" data-block="${esc(b.id)}" placeholder="${esc(b.placeholder || t('block.thread.placeholder'))}" value="${esc(ctx.drafts.get(`${ctx.sid}|${b.id}|__msg`) || '')}"><button type="submit" class="chalk-btn small">${esc(t('common.send'))}</button></form>
     </div>`,
 };
 
@@ -231,7 +227,7 @@ function svgDataUri(svg) {
   return `data:image/svg+xml;base64,${btoa(bin)}`;
 }
 
-const trustOff = () => '<div class="trust-off">放權模式已關閉，這個區塊不顯示</div>';
+const trustOff = () => `<div class="trust-off">${esc(t('block.html.trustOff'))}</div>`;
 
 // The page an agent's HTML runs in. The CSP comes first, so markup after it cannot loosen it:
 // no fetch/XHR/WebSocket, no form posts, no frames; images, styles and fonts may load.
@@ -250,8 +246,8 @@ addEventListener('load',()=>{size();new ResizeObserver(size).observe(document.bo
 }
 
 export function threadHtml(msgs) {
-  if (!msgs.length) return '<div class="thread-empty">還沒有留言</div>';
-  return msgs.map((m) => `<div class="msg from-${m.from}"><div class="msg-meta">${m.from === 'user' ? '你' : 'agent'} · ${fmtTime(m.at)}${m.from === 'user' ? (m.read_at ? ' · 已讀' : ' · 未讀') : ''}</div><div class="msg-text">${inline(m.text).replace(/\n/g, '<br>')}</div></div>`).join('');
+  if (!msgs.length) return `<div class="thread-empty">${esc(t('thread.empty'))}</div>`;
+  return msgs.map((m) => `<div class="msg from-${m.from}"><div class="msg-meta">${esc(m.from === 'user' ? t('thread.you') : t('thread.agent'))} · ${fmtTime(m.at)}${m.from === 'user' ? ` · ${esc(m.read_at ? t('thread.read') : t('thread.unread'))}` : ''}</div><div class="msg-text">${inline(m.text).replace(/\n/g, '<br>')}</div></div>`).join('');
 }
 
 // CSS grid for a document: named areas, or an automatic grid.
@@ -274,10 +270,10 @@ export function blockHtml(b, ctx) {
   const cls = ['blk', `blk-${b.type}`, b.bare ? 'bare' : '', b.tone && b.tone !== 'default' ? `tone-${b.tone}` : ''].filter(Boolean).join(' ');
   // Named areas only exist when the agent sent layout.areas; otherwise blocks flow into the auto grid.
   const area = ctx.useAreas ? ` style="grid-area:${esc(b.id)}"` : '';
-  const pop = b.popup && ctx.trust ? `<button type="button" class="popup-btn" data-act="popup">${esc(b.popup.label || '詳情')}</button>` : '';
+  const pop = b.popup && ctx.trust ? `<button type="button" class="popup-btn" data-act="popup">${esc(b.popup.label || t('block.popup.details'))}</button>` : '';
   return `<article class="${cls}${pop && !b.title ? ' has-pop' : ''}" data-id="${esc(b.id)}"${area}>
     ${b.title ? `<h3 class="blk-title">${inline(b.title)}${pop}</h3>` : pop}
     <div class="blk-body">${fn(b, ctx)}</div>
-    <button type="button" class="cut-badge" data-act="expand" title="內容超出，點此展開">⋯ 展開</button>
+    <button type="button" class="cut-badge" data-act="expand" title="${esc(t('block.cut.title'))}">${esc(t('block.cut.expand'))}</button>
   </article>`;
 }

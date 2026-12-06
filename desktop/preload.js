@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('desktop', {
   relaunch: () => ipcRenderer.send('relaunch'),
   openData: () => ipcRenderer.send('open-data'),
   openLog: () => ipcRenderer.send('open-log'),
+  setLang: (code) => ipcRenderer.send('set-lang', String(code)),
 });
 
 window.addEventListener('DOMContentLoaded', () => {

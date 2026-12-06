@@ -1,6 +1,7 @@
 // Image viewer shared by the board and the admin panel.
 // Opens showing the whole image; a click zooms in at that point (drag to pan, no scrollbars);
 // another click zooms back out. Esc or a click outside the frame closes it.
+import { t } from './i18n.js';
 
 const CSS = `
 .viewer { position: fixed; inset: 0; z-index: 60; background: rgba(8, 6, 4, .86); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
@@ -99,14 +100,14 @@ function toggleZoom(px, py) {
   ty = py - py * s;
   apply();
   frame.classList.add('zoomed');
-  hint.textContent = '拖曳移動 · 再點一下縮回 · Esc 或點外面關閉';
+  hint.textContent = t('zoom.hintZoomed');
 }
 
 function reset() {
   s = 1; tx = 0; ty = 0;
   apply();
   frame.classList.remove('zoomed');
-  hint.textContent = '點圖片放大 · Esc 或點外面關閉';
+  hint.textContent = t('zoom.hint');
 }
 
 function apply() {
