@@ -1,6 +1,7 @@
 import { blockHtml, threadHtml, inline, esc, md, htmlDoc, gridStyle } from './render.js';
 import { openViewer, openSvgElement } from './zoom.js';
 import { t, relTime, apiError, onLangChange, syncLang } from './i18n.js';
+import { applyTheme, themeWord } from './themes.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 // label is looked up when read, so it follows the current language (already HTML-escaped).
@@ -34,7 +35,9 @@ async function api(path, opt = {}) {
 }
 
 async function loadList() {
-  state.list = (await api('/api/boards')).boards;
+  const r = await api('/api/boards');
+  state.list = r.boards;
+  setTheme(r.theme);
   const visible = visibleList();
   if (!state.current || !state.list.some((b) => b.session_id === state.current)) {
     const fromHash = sidFromHash();
@@ -73,6 +76,16 @@ function markSeen(sid) {
   localStorage.setItem('hb.seenp', JSON.stringify(state.seenPage));
 }
 
+// ---------- theme ----------
+// Switch the look live (no reload), then redraw everything: SVG images, flowcharts and agent
+// HTML were drawn with the old theme's colours and strokes.
+function setTheme(name) {
+  if (!applyTheme(name)) return;
+  $('#board').dataset.page = ''; // skip the block-level diff
+  renderPlates();
+  renderBoard();
+}
+
 function select(sid) {
   if (sid === state.current) return;
   state.current = sid;
@@ -100,7 +113,7 @@ function connect() {
   es.onmessage = (e) => {
     const ev = JSON.parse(e.data);
     if (ev.type !== 'board') return;
-    if (ev.kind === 'settings') { syncLang(); if (state.current) loadBoard(state.current); return; }
+    if (ev.kind === 'settings') { syncLang(); if (ev.theme) setTheme(ev.theme); if (state.current) loadBoard(state.current); return; }
     if (ev.kind === 'removed') { state.boards.delete(ev.sid); if (state.current === ev.sid) state.current = null; loadList(); return; }
     refreshList();
     if (ev.sid === state.current) loadBoard(ev.sid);
@@ -150,7 +163,7 @@ function renderPlates() {
   const waiting = state.list.filter((b) => !b.archived && b.status === 'waiting').length;
   document.title = waiting ? `(${waiting}) Handover Blackboard` : 'Handover Blackboard';
   if (!vis.length) {
-    el.innerHTML = `<span class="plates-empty">${state.showArchived ? esc(t('viewer.empty.noArchived')) : ''}</span>`;
+    el.innerHTML = `<span class="plates-empty">${state.showArchived ? esc(themeWord('emptyArchived')) : ''}</span>`;
   } else {
     el.innerHTML = vis.map((b) => {
       const st = STATUS[b.status] || STATUS.idle;
@@ -160,7 +173,7 @@ function renderPlates() {
     }).join('');
   }
   const archived = state.list.filter((b) => b.archived).length;
-  $('#btn-archived').textContent = state.showArchived ? t('viewer.ledge.backToBoards') : archived ? t('viewer.ledge.archivedCount', { n: archived }) : t('viewer.ledge.archived');
+  $('#btn-archived').textContent = state.showArchived ? themeWord('back') : archived ? t('viewer.ledge.archivedCount', { n: archived }) : t('viewer.ledge.archived');
 }
 
 $('#plates').addEventListener('click', (e) => {
@@ -172,7 +185,7 @@ $('#plates').addEventListener('click', (e) => {
 function emptyHtml() {
   const origin = location.origin;
   return `<div class="empty">
-    <h1 class="chalk-title">${esc(state.showArchived ? t('viewer.empty.noArchived') : t('viewer.empty.title'))}</h1>
+    <h1 class="chalk-title">${esc(themeWord(state.showArchived ? 'emptyArchived' : 'empty'))}</h1>
     ${state.showArchived ? '' : `<p>${esc(t('viewer.empty.hint'))}</p>
     <pre class="code"><code>claude mcp add --transport http blackboard ${esc(origin)}/mcp</code></pre>
     <p>${esc(t('viewer.empty.api')).replace('{link}', () => `<a href="/api/spec" target="_blank">${esc(origin)}/api/spec</a>`)}</p>`}
@@ -238,7 +251,7 @@ function renderBoard() {
     });
   } else {
     root.innerHTML = `${head}<div class="grid" style="${gridStyle(doc)}">
-      ${blocks.length ? blocks.map(([, html]) => html).join('') : `<div class="board-blank">${esc(t('viewer.board.blank'))}</div>`}
+      ${blocks.length ? blocks.map(([, html]) => html).join('') : `<div class="board-blank">${esc(themeWord('blank'))}</div>`}
     </div>`;
     root.dataset.page = ctx.sid;
     const g = $('.grid', root);
@@ -618,4 +631,7 @@ if (document.fonts) document.fonts.ready.then(scheduleFit);
 // The language was changed in the admin panel: redraw everything that carries text.
 onLangChange(() => { setConn(); renderPlates(); renderBoard(); });
 setConn();
+// A theme switch brings in other fonts later: fit again whenever a batch of fonts has loaded.
+if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', scheduleFit);
+applyTheme(document.documentElement.dataset.theme); // the server put the active theme on <html>
 connect();

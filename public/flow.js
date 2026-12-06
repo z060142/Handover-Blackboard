@@ -3,6 +3,7 @@
 // board's font and colours. All text is escaped; nothing from the agent is inserted as markup.
 import { esc } from './render.js';
 import { t } from './i18n.js';
+import { flowStyle } from './themes.js';
 
 const FS = 14;            // label font size
 const LH = 18;            // label line height
@@ -224,14 +225,18 @@ function rng(seedStr) {
   };
 }
 const r1 = (v) => Math.round(v * 10) / 10;
-const J = (rand, a) => (rand() * 2 - 1) * a;
+// Stroke style of the active theme (set per drawing by flowSvg): rough scales every jitter
+// (1 = chalk, 0 = ruler-straight), twice keeps the sketchy second stroke, w scales stroke widths.
+let S = { rough: 1, twice: true, w: 1 };
+const sw = (v) => r1(v * S.w);
+const J = (rand, a) => (rand() * 2 - 1) * a * S.rough;
 
 // One rough straight line: jittered ends, overshoot, bowed middle.
 function roughLine(a, b, rand, { amp = 2.2, over = 4 } = {}) {
   const dx = b.x - a.x, dy = b.y - a.y;
   const len = Math.hypot(dx, dy) || 1;
   const ux = dx / len, uy = dy / len;
-  const o1 = over * (0.3 + rand()), o2 = over * (0.3 + rand());
+  const o1 = over * S.rough * (0.3 + rand()), o2 = over * S.rough * (0.3 + rand());
   const s = { x: a.x - ux * o1 + J(rand, amp), y: a.y - uy * o1 + J(rand, amp) };
   const e = { x: b.x + ux * o2 + J(rand, amp), y: b.y + uy * o2 + J(rand, amp) };
   const bow = J(rand, Math.min(6, 1 + len / 40));
@@ -279,13 +284,30 @@ function strokeAttr(color, extra = '') {
   return `style="stroke:${color};fill:none" stroke-linecap="round" stroke-linejoin="round"${extra}`;
 }
 
+// Ruler-straight outlines, for themes that draw without hand jitter.
+const roundRect = (L, T, w, h, r) => `M${L + r},${T} H${L + w - r} a${r},${r} 0 0 1 ${r},${r} V${T + h - r} a${r},${r} 0 0 1 ${-r},${r} H${L + r} a${r},${r} 0 0 1 ${-r},${-r} V${T + r} a${r},${r} 0 0 1 ${r},${-r} Z`;
+function cleanShape({ x, y, w, h, shape }) {
+  const L = x - w / 2, T = y - h / 2;
+  const c = S.chamfer || 0;
+  switch (shape) {
+    case 'diamond': return `M${x},${T} L${L + w},${y} L${x},${T + h} L${L},${y} Z`;
+    case 'circle': return `M${L},${y} a${w / 2},${h / 2} 0 1 0 ${w},0 a${w / 2},${h / 2} 0 1 0 ${-w},0 Z`;
+    case 'pill': return roundRect(L, T, w, h, h / 2);
+    case 'round': return roundRect(L, T, w, h, 10);
+    case 'cylinder': return `M${L},${T + 7} a${w / 2},7 0 0 1 ${w},0 a${w / 2},7 0 0 1 ${-w},0 V${T + h - 7} a${w / 2},7 0 0 0 ${w},0 V${T + 7}`;
+    case 'note': return `M${L},${T} H${L + w - 12} L${L + w},${T + 12} V${T + h} H${L} Z M${L + w - 12},${T} V${T + 12} H${L + w}`;
+    default: return c ? `M${L + c},${T} H${L + w} V${T + h - c} L${L + w - c},${T + h} H${L} V${T + c} Z` : roundRect(L, T, w, h, 3);
+  }
+}
+
 function shapeSvg(n, seed) {
   const { x, y, w, h } = n;
   const L = x - w / 2, T = y - h / 2;
   const rand = rng(`${seed}|${n.id}`);
   const stroke = color(n.tone);
-  const fill = TONES.includes(n.tone) && n.tone !== 'muted' ? `color-mix(in srgb, ${stroke} 13%, transparent)` : 'rgba(0,0,0,.16)';
+  const fill = TONES.includes(n.tone) && n.tone !== 'muted' ? `color-mix(in srgb, ${stroke} 13%, transparent)` : 'var(--flow-fill)';
   const dash = n.style === 'dashed' ? ' stroke-dasharray="7 6"' : '';
+  if (!S.rough) return `<path d="${cleanShape(n)}" style="stroke:${stroke};fill:${fill}" stroke-linejoin="round"${dash} stroke-width="${sw(2)}"/>`;
   // A loose fill, slightly off the outline, like chalk rubbed in.
   const fx = J(rand, 2), fy = J(rand, 2);
   let fillEl = '';
@@ -324,8 +346,8 @@ function shapeSvg(n, seed) {
     default: poly([{ x: L, y: T }, { x: L + w, y: T }, { x: L + w, y: T + h }, { x: L, y: T + h }]);
   }
   return fillEl
-    + `<path d="${strokes[0]}" ${strokeAttr(stroke, dash)} stroke-width="2"/>`
-    + `<path d="${strokes[1]}" ${strokeAttr(stroke, dash)} stroke-width="1.2" opacity=".55"/>`;
+    + `<path d="${strokes[0]}" ${strokeAttr(stroke, dash)} stroke-width="${sw(2)}"/>`
+    + (S.twice ? `<path d="${strokes[1]}" ${strokeAttr(stroke, dash)} stroke-width="${sw(1.2)}" opacity=".55"/>` : '');
 }
 
 function bezier(p1, c1, c2, p2, t) {
@@ -351,21 +373,34 @@ function edgeSvg({ e, segs }, i, seed) {
   const stroke = color(e.tone);
   const thick = e.style === 'thick';
   const dash = e.style === 'dashed' ? ' stroke-dasharray="9 7"' : e.style === 'dotted' ? ' stroke-dasharray="0.1 7"' : '';
+  const first = segs[0], last = segs[segs.length - 1];
+  const arrow = e.arrow || 'end';
+  const size = thick ? 13 : 11;
+  if (!S.rough) {
+    // Ruler-straight: the exact curve and solid arrowheads.
+    const q = (p) => `${r1(p.x)},${r1(p.y)}`;
+    const d = segs.map(({ p1, c1, c2, p2 }, si) => `${si ? '' : `M${q(p1)} `}C${q(c1)} ${q(c2)} ${q(p2)}`).join(' ');
+    const head = (tip, from) => {
+      const a = Math.atan2(tip.y - from.y, tip.x - from.x);
+      const at = (len, off) => q({ x: tip.x - Math.cos(a) * len + Math.sin(a) * off, y: tip.y - Math.sin(a) * len - Math.cos(a) * off });
+      return `<path d="M${q(tip)} L${at(size * 0.9, size * 0.36)} L${at(size * 0.9, -size * 0.36)} Z" style="fill:${stroke};stroke:none"/>`;
+    };
+    return `<path d="${d}" ${strokeAttr(stroke, dash)} stroke-width="${sw(thick ? 3.6 : 2.2)}"/>`
+      + (arrow === 'end' || arrow === 'both' ? head(last.p2, bezier(last.p1, last.c1, last.c2, last.p2, 0.9)) : '')
+      + (arrow === 'start' || arrow === 'both' ? head(first.p1, bezier(first.p1, first.c1, first.c2, first.p2, 0.1)) : '');
+  }
   const pts = [];
   segs.forEach(({ p1, c1, c2, p2 }, si) => { for (let k = si ? 1 : 0; k <= 10; k++) pts.push(bezier(p1, c1, c2, p2, k / 10)); });
   const n = pts.length - 1;
-  const first = segs[0], last = segs[segs.length - 1];
   const wob = (k) => pts.map((p, idx) => (idx === 0 || idx === n ? p : { x: p.x + J(rand, k), y: p.y + J(rand, k) }));
   const main = roughCurve(wob(1.8), rand, { amp: 1 });
   const ghost = e.style === 'dotted' ? '' : roughCurve(wob(3), rand, { amp: 1.6 });
-  const arrow = e.arrow || 'end';
-  const size = thick ? 13 : 11;
   let heads = '';
   if (arrow === 'end' || arrow === 'both') heads += ' ' + arrowHead(last.p2, bezier(last.p1, last.c1, last.c2, last.p2, 0.9), rand, size);
   if (arrow === 'start' || arrow === 'both') heads += ' ' + arrowHead(first.p1, bezier(first.p1, first.c1, first.c2, first.p2, 0.1), rand, size);
-  return `<path d="${main}" ${strokeAttr(stroke, dash)} stroke-width="${thick ? 3.6 : 2.2}"/>`
-    + (ghost ? `<path d="${ghost}" ${strokeAttr(stroke, dash)} stroke-width="${thick ? 2 : 1.1}" opacity=".45"/>` : '')
-    + (heads ? `<path d="${heads}" ${strokeAttr(stroke)} stroke-width="${thick ? 3.2 : 2.2}"/>` : '');
+  return `<path d="${main}" ${strokeAttr(stroke, dash)} stroke-width="${sw(thick ? 3.6 : 2.2)}"/>`
+    + (ghost && S.twice ? `<path d="${ghost}" ${strokeAttr(stroke, dash)} stroke-width="${sw(thick ? 2 : 1.1)}" opacity=".45"/>` : '')
+    + (heads ? `<path d="${heads}" ${strokeAttr(stroke)} stroke-width="${sw(thick ? 3.2 : 2.2)}"/>` : '');
 }
 
 function labelSvg(n) {
@@ -376,6 +411,7 @@ function labelSvg(n) {
 
 
 export function flowSvg(b) {
+  S = flowStyle();
   const { nodes, paths, box } = layout(b);
   const seed = b.id || 'flow';
   const edgeLabels = paths.filter((p) => p.e.label).map(({ e, mid }, i) => {
@@ -384,8 +420,8 @@ export function flowSvg(b) {
     return `<g transform="rotate(${r1(J(rand, 2.5))} ${r1(mid.x)} ${r1(mid.y)})"><rect x="${r1(mid.x - w / 2)}" y="${r1(mid.y - 10)}" width="${r1(w)}" height="20" rx="5" class="flow-label-bg"/><text x="${r1(mid.x)}" y="${r1(mid.y)}" text-anchor="middle" dominant-baseline="central" class="flow-edge-label" style="fill:${e.tone ? color(e.tone) : 'var(--chalk-2)'}">${esc(e.label)}</text></g>`;
   }).join('');
   return `<svg class="flow" viewBox="${r1(box.x)} ${r1(box.y)} ${r1(box.w)} ${r1(box.h)}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(b.title || t('block.flow.aria'))}">
-    <g>${nodes.map((n) => shapeSvg(n, seed)).join('')}</g>
-    <g>${paths.map((p, i) => edgeSvg(p, i, seed)).join('')}</g>
+    <g class="flow-shapes">${nodes.map((n) => shapeSvg(n, seed)).join('')}</g>
+    <g class="flow-edges">${paths.map((p, i) => edgeSvg(p, i, seed)).join('')}</g>
     ${edgeLabels}
     <g class="flow-text">${nodes.map(labelSvg).join('')}</g>
   </svg>`;

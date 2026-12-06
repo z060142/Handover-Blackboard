@@ -11,10 +11,17 @@
 <link rel="stylesheet" href="style.css">
 <script>try{if((localStorage.getItem('hb.lang')||'zh-TW')!=='zh-TW'){var h=document.documentElement;h.classList.add('i18n-wait');setTimeout(function(){h.classList.remove('i18n-wait')},1500)}}catch(e){}</script>
 <style>html.i18n-wait body{visibility:hidden}</style>
+<link rel="stylesheet" href="themes/whiteboard.css">
+<link rel="stylesheet" href="themes/terminal.css">
+<link rel="stylesheet" href="themes/hud.css">
+<link rel="stylesheet" href="themes/legend.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <filter id="chalk-rough"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.2"/></filter>
+  <!-- themes: marker = a smooth wobble with streaks of thinner ink, crayon = rough edges with waxy gaps -->
+  <filter id="hb-marker"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="1" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" result="d"/><feTurbulence type="fractalNoise" baseFrequency="0.015 0.7" numOctaves="1" seed="9"/><feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -0.8 1.4" result="s"/><feComposite in="d" in2="s" operator="in"/></filter>
+  <filter id="hb-crayon" x="-4%" y="-4%" width="108%" height="108%"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.6" result="d"/><feTurbulence type="fractalNoise" baseFrequency="1.3" numOctaves="1" seed="11"/><feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.4 1.95" result="g"/><feComposite in="d" in2="g" operator="in"/></filter>
 </svg>
 <div id="room">
   <nav id="plates" aria-label="黑板列表" data-i18n-aria-label="viewer.plates.aria"></nav>

@@ -22,29 +22,24 @@
   "common.conn.status": "Verbindungsstatus",
   "common.conn.on": "Verbunden",
   "common.conn.off": "Verbindung unterbrochen – wird wiederhergestellt …",
-
   "time.justNow": "gerade eben",
-
   "status.working": "In Arbeit",
   "status.waiting": "Wartet auf dich",
   "status.blocked": "Hängt fest",
   "status.blockedShort": "Hängt fest",
   "status.done": "Erledigt",
   "status.idle": "Inaktiv",
-
   "task.todo": "Offen",
   "task.doing": "In Arbeit",
   "task.done": "Erledigt",
   "task.blocked": "Hängt fest",
   "task.skipped": "Übersprungen",
-
   "viewer.plates.aria": "Tafeln",
   "viewer.pages.aria": "Seiten dieses Agenten",
   "viewer.badge.new": "neu",
   "viewer.ledge.message": "Dem Agenten schreiben",
   "viewer.ledge.archived": "Archiviert",
   "viewer.ledge.archivedCount": "Archiviert ({n})",
-  "viewer.ledge.backToBoards": "Zurück zu den Tafeln",
   "viewer.ledge.admin": "Verwaltung",
   "viewer.ledge.archiveTitle": "Diese Tafel archivieren",
   "viewer.ledge.lastSeen": "Agent zuletzt aktiv: {when}",
@@ -52,11 +47,8 @@
     "one": "{n} Antwort hat der Agent noch nicht gelesen",
     "other": "{n} Antworten hat der Agent noch nicht gelesen"
   },
-  "viewer.empty.title": "Die Tafel ist noch leer",
-  "viewer.empty.noArchived": "Keine archivierten Tafeln",
   "viewer.empty.hint": "Noch hat kein Agent seine Tafel registriert. Verbinde einen Agenten über MCP:",
   "viewer.empty.api": "Oder nutze direkt die HTTP API, siehe {link}",
-  "viewer.board.blank": "(Der Agent ist registriert, hat aber noch nichts an die Tafel geschrieben)",
   "viewer.notify.waiting": "{name} wartet auf deine Antwort",
   "viewer.notify.replied": "{name} hat geantwortet",
   "viewer.thread.earlier": {
@@ -74,7 +66,6 @@
   "viewer.drawer.title": "Nachrichten",
   "viewer.drawer.titleFor": "Nachrichten · {name}",
   "viewer.drawer.placeholder": "Nachricht an den Agenten (Enter: senden, Shift+Enter: neue Zeile)",
-
   "block.resp.sent": "Gesendet um {time}",
   "block.resp.read": "vom Agenten gelesen um {time}",
   "block.resp.unread": "vom Agenten noch nicht gelesen",
@@ -88,18 +79,14 @@
   "block.cut.title": "Inhalt passt nicht ganz hinein – zum Aufklappen klicken",
   "block.cut.expand": "⋯ Aufklappen",
   "block.flow.aria": "Flussdiagramm",
-
   "thread.empty": "Noch keine Nachrichten",
   "thread.you": "Du",
   "thread.agent": "Agent",
   "thread.read": "gelesen",
   "thread.unread": "ungelesen",
-
   "zoom.hint": "Zum Vergrößern aufs Bild klicken · mit Esc oder Klick außerhalb schließen",
   "zoom.hintZoomed": "Zum Verschieben ziehen · zum Verkleinern erneut klicken · mit Esc oder Klick außerhalb schließen",
-
   "preview.title": "Versionsvorschau",
-
   "admin.docTitle": "Verwaltung · Handover Blackboard",
   "admin.back": "← Zurück zu den Tafeln",
   "admin.tab.overview": "Übersicht",
@@ -109,7 +96,6 @@
   "admin.tab.settings": "Einstellungen",
   "admin.tab.log": "Protokoll",
   "admin.tab.about": "Info",
-
   "admin.overview.service": "Dienst",
   "admin.overview.attention": "Braucht deine Aufmerksamkeit",
   "admin.overview.running": "Läuft",
@@ -126,7 +112,6 @@
   "admin.overview.startedAt": "Gestartet",
   "admin.overview.mcpConn": "MCP-Verbindungen",
   "admin.overview.mcpSessions": "Sessions: {sessions} · mit registrierter Tafel: {bound}",
-
   "admin.attention.unreadTag": "Ungelesen",
   "admin.attention.unread": {
     "one": "{name} hat {n} Antwort von dir noch nicht gelesen (zuletzt aktiv: {when})",
@@ -138,7 +123,6 @@
     "other": "Bei {name} sind {n} Blöcke auf dem Bildschirm abgeschnitten"
   },
   "admin.attention.none": "Alles in Ordnung – hier gibt es nichts zu tun.",
-
   "admin.boards.filter.active": "Aktiv",
   "admin.boards.filter.archived": "Archiviert",
   "admin.boards.filter.all": "Alle",
@@ -173,7 +157,6 @@
   "admin.boards.unarchived": "Dearchiviert",
   "admin.boards.deleted": "Gelöscht",
   "admin.boards.confirmDelete": "Tafel von „{name}“ löschen? Inhalt, Antworten, Nachrichten und Bilder werden alle mitgelöscht – das lässt sich nicht rückgängig machen. Registriert sich dieser Agent später erneut, bekommt er eine leere Tafel.",
-
   "admin.hist.title": "Seiten und Verlauf",
   "admin.hist.titleFor": "{name} · Seiten und Verlauf",
   "admin.hist.page": "Seite",
@@ -196,9 +179,7 @@
     "one": "Dieser Agent kann höchstens {n} Seite nutzen",
     "other": "Dieser Agent kann höchstens {n} Seiten nutzen"
   },
-
   "admin.sheet.export": "JSON exportieren",
-
   "admin.agents.title": "Tafel zu deinen Agenten hinzufügen",
   "admin.agents.introHtml": "Schreibt direkt in die benutzerweite MCP-Konfiguration der einzelnen Agenten (MCP-Adresse {url}). Bevor eine Datei zum ersten Mal geändert wird, wird sie als <code>*.blackboard-backup</code> gesichert. Dateien, die sich nicht parsen lassen oder Kommentare enthalten, werden nicht überschrieben – nutze dann „Manuell einrichten“ und füge den Eintrag selbst ein. Nach einer Änderung muss der jeweilige Agent neu gestartet werden.",
   "admin.agents.addAll": "Zu allen installierten Agenten hinzufügen",
@@ -225,7 +206,6 @@
   "admin.agents.addedAll": "Zu {n} Agenten hinzugefügt – bitte neu starten",
   "admin.agents.partialFail": "Teilweise fehlgeschlagen: {errors}",
   "admin.agents.failItem": "{name}: {error}",
-
   "admin.connect.mcpTitle": "MCP (empfohlen)",
   "admin.connect.mcpDesc": "Der Dienst ist selbst ein MCP-Server (Streamable HTTP). In Claude Code ausführen:",
   "admin.connect.mcpUrl": "MCP-Adresse:",
@@ -237,7 +217,6 @@
   "admin.connect.curl1": "1. Registrieren und Token holen",
   "admin.connect.curl2": "2. An die Tafel schreiben (Authorization: Bearer {token})",
   "admin.connect.curl3": "3. Auf die Antwort des Nutzers warten (höchstens 60 Sekunden)",
-
   "admin.desktop.title": "Desktop-App",
   "admin.desktop.browserNote": "Du hast die Verwaltung im Browser geöffnet. Autostart und Port stellst du in der Verwaltung der Desktop-App ein.",
   "admin.desktop.autostart": "Beim Anmelden bei Windows automatisch im Hintergrund starten",
@@ -250,13 +229,11 @@
   "admin.desktop.confirmRelaunch": "App neu starten? Der Dienst ist dann ein paar Sekunden nicht erreichbar; die Agenten verbinden sich beim nächsten Aufruf automatisch wieder über MCP.",
   "admin.desktop.autostartOn": "Autostart eingeschaltet",
   "admin.desktop.autostartOff": "Autostart ausgeschaltet",
-
   "admin.appearance.title": "Darstellung",
   "admin.appearance.language": "Sprache",
   "admin.appearance.auto": "Automatisch (Systemsprache)",
   "admin.appearance.languageHint": "Ändert nur die Texte der Oberfläche; was Agenten an die Tafel schreiben, wird nicht übersetzt.",
   "admin.appearance.languageSaved": "Sprache geändert",
-
   "admin.perms.title": "Berechtigungen der Agenten",
   "admin.perms.desc": "Diese Einstellungen ändern den Skill und die Spezifikation (get_spec), die jeder Agent erhält; sie gelten, sobald ein Agent sie das nächste Mal abruft.",
   "admin.perms.pagesBefore": "Maximale Seitenzahl pro Agent:",
@@ -272,7 +249,6 @@
   "admin.perms.confirmTrust": "Vertrauensmodus einschalten? Agenten können dann selbst geschriebenes HTML und JavaScript auf die Tafel bringen (ausgeführt in einem isolierten iframe) und Blöcke mit Popups versehen. Nur zu empfehlen, wenn du diesen Agenten vertraust.",
   "admin.perms.trustOn": "Vertrauensmodus eingeschaltet",
   "admin.perms.trustOff": "Vertrauensmodus ausgeschaltet; HTML-Blöcke der Agenten zeigen jetzt einen Hinweis",
-
   "admin.notify.title": "Benachrichtigungen",
   "admin.notify.label": "Benachrichtigung anzeigen, wenn ein Agent auf deine Antwort wartet oder dir antwortet",
   "admin.notify.granted": "Berechtigung für Systembenachrichtigungen: erteilt",
@@ -282,7 +258,6 @@
   "admin.notify.allow": "Benachrichtigungen erlauben",
   "admin.notify.on": "Benachrichtigungen eingeschaltet",
   "admin.notify.off": "Benachrichtigungen ausgeschaltet",
-
   "admin.cleanup.title": "Aufräumen",
   "admin.cleanup.idleBefore": "Tafeln archivieren, die länger als",
   "admin.cleanup.idleAfter": "Tage nicht aktualisiert wurden",
@@ -305,12 +280,10 @@
     "one": "{n} Tafel gelöscht",
     "other": "{n} Tafeln gelöscht"
   },
-
   "admin.log.refresh": "Aktualisieren",
   "admin.log.auto": "Alle 3 Sekunden automatisch aktualisieren",
   "admin.log.open": "Protokolldatei öffnen",
   "admin.log.empty": "(Das Protokoll ist leer)",
-
   "admin.about.heroAlt": "In einem Labor schreibt ein Mädchen im weißen Kittel mit Kreide eine To-do-Liste und eine Abstimmung fürs Abendessen an eine holzgerahmte Tafel, während im Hintergrund jemandem ein Experiment explodiert",
   "admin.about.tagline": "Agenten schreiben Fortschritt, Übergabe und Fragen an die Tafel – du musst nur kurz aufschauen.",
   "admin.about.whatTitle": "Was ist das?",
@@ -324,7 +297,6 @@
   "admin.about.modeService": "Eigenständiger Dienst",
   "admin.about.boardKind": "Tafelformat",
   "admin.about.boardKindValue": "17 Blocktypen · deklaratives Layout · bis zu 10 Seiten pro Agent",
-
   "error.network": "Keine Verbindung zum Tafel-Dienst – prüfe, ob die App noch läuft",
   "error.internal": "Im Dienst ist ein interner Fehler aufgetreten; Details stehen im Protokoll",
   "error.board_not_found": "Diese Tafel wurde nicht gefunden; vielleicht wurde sie gelöscht",
@@ -343,7 +315,6 @@
   "error.bad_language": "Diese Sprache wird nicht unterstützt",
   "error.integration_comments": "Die Datei enthält Kommentare, die beim automatischen Schreiben verloren gehen würden. Bitte füge die Konfiguration von Hand ein.",
   "error.integration_unparsable": "Lässt sich nicht parsen: {detail}. Bitte füge die Konfiguration von Hand ein.",
-
   "desktop.tray.open": "Tafel öffnen",
   "desktop.tray.admin": "Verwaltung",
   "desktop.tray.browser": "Im Browser öffnen",
@@ -355,5 +326,48 @@
   "desktop.error.devAutostart": "Autostart lässt sich im Entwicklungsmodus nicht einstellen – nutze die installierte Version",
   "desktop.error.portRange": "Der Port muss zwischen 1024 und 65535 liegen",
   "desktop.error.portInUse": "Port {port} wird bereits von einem anderen Programm verwendet",
-  "desktop.error.start": "Der Dienst konnte nicht gestartet werden: {error}\n\nMit der Umgebungsvariablen BLACKBOARD_PORT kannst du einen anderen Port wählen."
+  "desktop.error.start": "Der Dienst konnte nicht gestartet werden: {error}\n\nMit der Umgebungsvariablen BLACKBOARD_PORT kannst du einen anderen Port wählen.",
+  "theme.blackboard.name": "Tafel",
+  "theme.blackboard.desc": "Schiefer, Holzrahmen und Kreide",
+  "theme.blackboard.surface": "Tafeln",
+  "theme.blackboard.ledge": "Kreideablage",
+  "theme.blackboard.empty": "Die Tafel ist noch leer",
+  "theme.blackboard.emptyArchived": "Keine archivierten Tafeln",
+  "theme.blackboard.blank": "(Der Agent ist registriert, aber die Tafel ist noch leer)",
+  "theme.blackboard.back": "Zurück zu den Tafeln",
+  "theme.whiteboard.name": "Whiteboard",
+  "theme.whiteboard.desc": "Weißes Emaille, Aluminiumrahmen und Whiteboard-Marker",
+  "theme.whiteboard.surface": "Whiteboards",
+  "theme.whiteboard.ledge": "Stiftablage",
+  "theme.whiteboard.empty": "Das Whiteboard ist noch leer",
+  "theme.whiteboard.emptyArchived": "Keine archivierten Whiteboards",
+  "theme.whiteboard.blank": "(Der Agent ist registriert, aber das Whiteboard ist noch leer)",
+  "theme.whiteboard.back": "Zurück zum Whiteboard",
+  "theme.terminal.name": "Terminal",
+  "theme.terminal.desc": "Dunkles Code-Editor-Theme mit Monospace-Schrift",
+  "theme.terminal.surface": "Arbeitsbereiche",
+  "theme.terminal.ledge": "Statusleiste",
+  "theme.terminal.empty": "Noch keine Ausgabe in diesem Arbeitsbereich",
+  "theme.terminal.emptyArchived": "Keine archivierten Arbeitsbereiche",
+  "theme.terminal.blank": "(Der Agent ist registriert, aber es gibt noch keine Ausgabe)",
+  "theme.terminal.back": "Zurück zum Arbeitsbereich",
+  "theme.hud.name": "HUD",
+  "theme.hud.desc": "Sci-Fi-Oberfläche: durchscheinende Panels, feine Linien und Leuchten",
+  "theme.hud.surface": "Konsolen",
+  "theme.hud.ledge": "Befehlsleiste",
+  "theme.hud.empty": "Noch kein Signal empfangen",
+  "theme.hud.emptyArchived": "Keine archivierten Konsolen",
+  "theme.hud.blank": "(Der Agent ist verbunden, aber es gibt noch keine Daten)",
+  "theme.hud.back": "Zurück zur Konsole",
+  "theme.legend.name": "Legende",
+  "theme.legend.desc": "Penthouse-Fenster über einer Cyberpunk-Stadt bei Tag, mit Wachsmalkreide beschrieben",
+  "theme.legend.surface": "Fenster",
+  "theme.legend.ledge": "Fensterbank",
+  "theme.legend.empty": "Auf dem Glas steht noch nichts",
+  "theme.legend.emptyArchived": "Keine archivierten Fenster",
+  "theme.legend.blank": "(Der Agent ist registriert, aber auf dem Glas steht noch nichts)",
+  "theme.legend.back": "Zurück zum Fenster",
+  "admin.appearance.theme": "Theme",
+  "admin.appearance.themeHint": "Wählen Sie ein Theme; geöffnete Ansichten wechseln sofort. Agents müssen nichts davon wissen: Sie verwenden weiter dieselben Farbnamen, und jedes Theme ordnet ihnen seine eigene Palette zu.",
+  "admin.appearance.themeSaved": "Darstellung: {name}"
 }

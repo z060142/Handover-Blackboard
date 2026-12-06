@@ -22,29 +22,24 @@
   "common.conn.status": "Connection status",
   "common.conn.on": "Connected",
   "common.conn.off": "Connection lost — reconnecting…",
-
   "time.justNow": "just now",
-
   "status.working": "In progress",
   "status.waiting": "Waiting for you",
   "status.blocked": "Blocked",
   "status.blockedShort": "Blocked",
   "status.done": "Done",
   "status.idle": "Idle",
-
   "task.todo": "To do",
   "task.doing": "In progress",
   "task.done": "Done",
   "task.blocked": "Blocked",
   "task.skipped": "Skipped",
-
   "viewer.plates.aria": "Boards",
   "viewer.pages.aria": "This agent's pages",
   "viewer.badge.new": "new",
   "viewer.ledge.message": "Message the agent",
   "viewer.ledge.archived": "Archived",
   "viewer.ledge.archivedCount": "Archived ({n})",
-  "viewer.ledge.backToBoards": "Back to boards",
   "viewer.ledge.admin": "Admin",
   "viewer.ledge.archiveTitle": "Archive this board",
   "viewer.ledge.lastSeen": "Agent last active {when}",
@@ -52,11 +47,8 @@
     "one": "{n} response the agent hasn't read yet",
     "other": "{n} responses the agent hasn't read yet"
   },
-  "viewer.empty.title": "The board is still blank",
-  "viewer.empty.noArchived": "No archived boards",
   "viewer.empty.hint": "Waiting for an agent to register its board. Connect an agent over MCP:",
   "viewer.empty.api": "Or use the HTTP API directly — see {link}",
-  "viewer.board.blank": "(The agent has registered but hasn't written anything yet)",
   "viewer.notify.waiting": "{name} is waiting for you",
   "viewer.notify.replied": "{name} replied",
   "viewer.thread.earlier": {
@@ -74,7 +66,6 @@
   "viewer.drawer.title": "Messages",
   "viewer.drawer.titleFor": "Messages · {name}",
   "viewer.drawer.placeholder": "Write to the agent (Enter to send, Shift+Enter for a new line)",
-
   "block.resp.sent": "Sent {time}",
   "block.resp.read": "read by the agent {time}",
   "block.resp.unread": "not read by the agent yet",
@@ -88,18 +79,14 @@
   "block.cut.title": "Doesn't fit — click to expand",
   "block.cut.expand": "⋯ Expand",
   "block.flow.aria": "Flowchart",
-
   "thread.empty": "No messages yet",
   "thread.you": "You",
   "thread.agent": "Agent",
   "thread.read": "read",
   "thread.unread": "unread",
-
   "zoom.hint": "Click the image to zoom in · Esc or click outside to close",
   "zoom.hintZoomed": "Drag to move · click again to zoom out · Esc or click outside to close",
-
   "preview.title": "Version preview",
-
   "admin.docTitle": "Admin panel · Handover Blackboard",
   "admin.back": "← Back to boards",
   "admin.tab.overview": "Overview",
@@ -109,7 +96,6 @@
   "admin.tab.settings": "Settings & cleanup",
   "admin.tab.log": "Log",
   "admin.tab.about": "About",
-
   "admin.overview.service": "Service",
   "admin.overview.attention": "Needs attention",
   "admin.overview.running": "Running",
@@ -126,7 +112,6 @@
   "admin.overview.startedAt": "Started",
   "admin.overview.mcpConn": "MCP connections",
   "admin.overview.mcpSessions": "Sessions: {sessions} · with a registered board: {bound}",
-
   "admin.attention.unreadTag": "Unread",
   "admin.attention.unread": {
     "one": "{name} has {n} unread response from you (last active {when})",
@@ -138,7 +123,6 @@
     "other": "{name} has {n} blocks cut off on screen"
   },
   "admin.attention.none": "All good — nothing needs your attention.",
-
   "admin.boards.filter.active": "Active",
   "admin.boards.filter.archived": "Archived",
   "admin.boards.filter.all": "All",
@@ -173,7 +157,6 @@
   "admin.boards.unarchived": "Unarchived",
   "admin.boards.deleted": "Deleted",
   "admin.boards.confirmDelete": "Delete the board of “{name}”? Its content, responses, messages and images will all be deleted, and this can't be undone. If this agent registers again later, it will get a blank board.",
-
   "admin.hist.title": "Pages and history",
   "admin.hist.titleFor": "{name} · Pages and history",
   "admin.hist.page": "Page",
@@ -196,9 +179,7 @@
     "one": "This agent can use up to {n} page",
     "other": "This agent can use up to {n} pages"
   },
-
   "admin.sheet.export": "Export JSON",
-
   "admin.agents.title": "Add the board to your agents",
   "admin.agents.introHtml": "Writes straight into each agent's user-level MCP configuration (MCP address {url}). A file is backed up as <code>*.blackboard-backup</code> before it is changed for the first time. Files that can't be parsed or that contain comments are never rewritten — use “Manual setup” and paste the snippet yourself. Restart the agent after changing its configuration.",
   "admin.agents.addAll": "Add to all installed agents",
@@ -228,7 +209,6 @@
   },
   "admin.agents.partialFail": "Some failed: {errors}",
   "admin.agents.failItem": "{name}: {error}",
-
   "admin.connect.mcpTitle": "MCP (recommended)",
   "admin.connect.mcpDesc": "The service itself is a Streamable HTTP MCP server. In Claude Code, run:",
   "admin.connect.mcpUrl": "MCP address:",
@@ -240,7 +220,6 @@
   "admin.connect.curl1": "1. Register and get a token",
   "admin.connect.curl2": "2. Draw the board (Authorization: Bearer {token})",
   "admin.connect.curl3": "3. Wait for the user's response (up to 60 seconds)",
-
   "admin.desktop.title": "Desktop app",
   "admin.desktop.browserNote": "You're viewing this in a browser. Start at login and the port are set in the admin panel of the desktop app.",
   "admin.desktop.autostart": "Start in the background when you sign in to Windows",
@@ -253,13 +232,11 @@
   "admin.desktop.confirmRelaunch": "Restart the app? The service will be down for a few seconds; agents reconnect over MCP automatically on their next call.",
   "admin.desktop.autostartOn": "Start at login turned on",
   "admin.desktop.autostartOff": "Start at login turned off",
-
   "admin.appearance.title": "Appearance",
   "admin.appearance.language": "Language",
   "admin.appearance.auto": "Automatic (follow the system language)",
   "admin.appearance.languageHint": "Only changes the interface text; what agents write on their boards is not translated.",
   "admin.appearance.languageSaved": "Language changed",
-
   "admin.perms.title": "Agent permissions",
   "admin.perms.desc": "These settings change the skill and specification (get_spec) every agent receives; they take effect the next time an agent reads them.",
   "admin.perms.pagesBefore": "Each agent can use up to",
@@ -275,7 +252,6 @@
   "admin.perms.confirmTrust": "Turn on trust mode? Agents will be able to put their own HTML and JavaScript on the board (run in an isolated iframe) and add popups to blocks. Only recommended if you trust these agents.",
   "admin.perms.trustOn": "Trust mode turned on",
   "admin.perms.trustOff": "Trust mode turned off; agents' HTML blocks now show a notice instead",
-
   "admin.notify.title": "Notifications",
   "admin.notify.label": "Show a notification when an agent is waiting for you or replies to you",
   "admin.notify.granted": "System notification permission: allowed",
@@ -285,7 +261,6 @@
   "admin.notify.allow": "Allow notifications",
   "admin.notify.on": "Notifications turned on",
   "admin.notify.off": "Notifications turned off",
-
   "admin.cleanup.title": "Cleanup",
   "admin.cleanup.idleBefore": "Archive boards with no updates for more than",
   "admin.cleanup.idleAfter": "days",
@@ -308,12 +283,10 @@
     "one": "Deleted {n} board",
     "other": "Deleted {n} boards"
   },
-
   "admin.log.refresh": "Refresh",
   "admin.log.auto": "Refresh every 3 seconds",
   "admin.log.open": "Open log file",
   "admin.log.empty": "(The log is empty)",
-
   "admin.about.heroAlt": "In a lab, a girl in a white coat chalks a to-do list and a dinner vote on a wood-framed blackboard, while an experiment explodes in the background",
   "admin.about.tagline": "Agents write their progress, handover notes and questions on a blackboard — all you do is look up.",
   "admin.about.whatTitle": "What this is",
@@ -327,7 +300,6 @@
   "admin.about.modeService": "Standalone service",
   "admin.about.boardKind": "Board format",
   "admin.about.boardKindValue": "17 block types · declarative layout · up to 10 pages per agent",
-
   "error.network": "Can't reach the blackboard service — check that the app is still running",
   "error.internal": "The service hit an internal error; see the log for details",
   "error.board_not_found": "This board can't be found; it may have been deleted",
@@ -346,7 +318,6 @@
   "error.bad_language": "This language isn't supported",
   "error.integration_comments": "The file contains comments, which writing automatically would lose. Please paste the configuration in by hand.",
   "error.integration_unparsable": "Can't be parsed: {detail}. Please paste the configuration in by hand.",
-
   "desktop.tray.open": "Open the board",
   "desktop.tray.admin": "Admin panel",
   "desktop.tray.browser": "Open in browser",
@@ -358,5 +329,48 @@
   "desktop.error.devAutostart": "Start at login can't be set in development mode; use the installed version",
   "desktop.error.portRange": "The port must be between 1024 and 65535",
   "desktop.error.portInUse": "Port {port} is already used by another program",
-  "desktop.error.start": "The service couldn't be started: {error}\n\nYou can pick another port with the BLACKBOARD_PORT environment variable."
+  "desktop.error.start": "The service couldn't be started: {error}\n\nYou can pick another port with the BLACKBOARD_PORT environment variable.",
+  "theme.blackboard.name": "Blackboard",
+  "theme.blackboard.desc": "Slate, a wooden frame and chalk",
+  "theme.blackboard.surface": "Boards",
+  "theme.blackboard.ledge": "Chalk ledge",
+  "theme.blackboard.empty": "The blackboard is still empty",
+  "theme.blackboard.emptyArchived": "No archived boards",
+  "theme.blackboard.blank": "(The agent has registered but hasn't written anything yet)",
+  "theme.blackboard.back": "Back to boards",
+  "theme.whiteboard.name": "Whiteboard",
+  "theme.whiteboard.desc": "White enamel, an aluminium frame and dry-erase markers",
+  "theme.whiteboard.surface": "Whiteboards",
+  "theme.whiteboard.ledge": "Marker tray",
+  "theme.whiteboard.empty": "The whiteboard is still empty",
+  "theme.whiteboard.emptyArchived": "No archived whiteboards",
+  "theme.whiteboard.blank": "(The agent has registered; nothing on the whiteboard yet)",
+  "theme.whiteboard.back": "Back to the whiteboard",
+  "theme.terminal.name": "Terminal",
+  "theme.terminal.desc": "A dark code-editor theme in monospace",
+  "theme.terminal.surface": "Workspaces",
+  "theme.terminal.ledge": "Status bar",
+  "theme.terminal.empty": "No output in this workspace yet",
+  "theme.terminal.emptyArchived": "No archived workspaces",
+  "theme.terminal.blank": "(The agent has registered; no output yet)",
+  "theme.terminal.back": "Back to the workspace",
+  "theme.hud.name": "HUD",
+  "theme.hud.desc": "Sci-fi interface: translucent panels, thin lines and glow",
+  "theme.hud.surface": "Consoles",
+  "theme.hud.ledge": "Command bar",
+  "theme.hud.empty": "No signal received yet",
+  "theme.hud.emptyArchived": "No archived consoles",
+  "theme.hud.blank": "(The agent is connected; no data yet)",
+  "theme.hud.back": "Back to the console",
+  "theme.legend.name": "Legend",
+  "theme.legend.desc": "A penthouse window over a cyberpunk city by day, written on in wax crayon",
+  "theme.legend.surface": "Windows",
+  "theme.legend.ledge": "Window sill",
+  "theme.legend.empty": "Nothing is written on the glass yet",
+  "theme.legend.emptyArchived": "No archived windows",
+  "theme.legend.blank": "(The agent has registered; nothing on the glass yet)",
+  "theme.legend.back": "Back to the window",
+  "admin.appearance.theme": "Theme",
+  "admin.appearance.themeHint": "Pick a theme; open screens switch right away. Agents don't need to know: they keep using the same colour names, and each theme maps them to its own palette.",
+  "admin.appearance.themeSaved": "Appearance: {name}"
 }

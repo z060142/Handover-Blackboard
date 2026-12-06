@@ -22,38 +22,30 @@
   "common.conn.status": "Stan połączenia",
   "common.conn.on": "Połączono",
   "common.conn.off": "Utracono połączenie – ponowne łączenie…",
-
   "time.justNow": "przed chwilą",
-
   "status.working": "W toku",
   "status.waiting": "Czeka na ciebie",
   "status.blocked": "Utknął",
   "status.blockedShort": "Utknął",
   "status.done": "Gotowe",
   "status.idle": "Bezczynny",
-
   "task.todo": "Do zrobienia",
   "task.doing": "W toku",
   "task.done": "Gotowe",
   "task.blocked": "Zablokowane",
   "task.skipped": "Pominięte",
-
   "viewer.plates.aria": "Lista tablic",
   "viewer.pages.aria": "Strony tego agenta",
   "viewer.badge.new": "nowe",
   "viewer.ledge.message": "Napisz do agenta",
   "viewer.ledge.archived": "Archiwum",
   "viewer.ledge.archivedCount": "Archiwum ({n})",
-  "viewer.ledge.backToBoards": "Wróć do tablic",
   "viewer.ledge.admin": "Panel",
   "viewer.ledge.archiveTitle": "Archiwizuj tę tablicę",
   "viewer.ledge.lastSeen": "Agent aktywny {when}",
   "viewer.ledge.unread": "agent nie przeczytał jeszcze {n} odpowiedzi",
-  "viewer.empty.title": "Tablica jest jeszcze pusta",
-  "viewer.empty.noArchived": "Brak zarchiwizowanych tablic",
   "viewer.empty.hint": "Czekamy, aż agent zarejestruje swoją tablicę. Podłącz agenta przez MCP:",
   "viewer.empty.api": "Możesz też użyć bezpośrednio HTTP API – opis znajdziesz pod adresem {link}",
-  "viewer.board.blank": "(Agent się zarejestrował, ale nic jeszcze nie napisał na tablicy)",
   "viewer.notify.waiting": "{name} czeka na twoją odpowiedź",
   "viewer.notify.replied": "Odpowiedź od agenta {name}",
   "viewer.thread.earlier": {
@@ -75,7 +67,6 @@
   "viewer.drawer.title": "Wiadomości",
   "viewer.drawer.titleFor": "Wiadomości · {name}",
   "viewer.drawer.placeholder": "Napisz do agenta (Enter – wyślij, Shift+Enter – nowy wiersz)",
-
   "block.resp.sent": "Wysłano o {time}",
   "block.resp.read": "agent przeczytał o {time}",
   "block.resp.unread": "agent jeszcze nie przeczytał",
@@ -89,18 +80,14 @@
   "block.cut.title": "Treść się nie mieści – kliknij, aby rozwinąć",
   "block.cut.expand": "⋯ Rozwiń",
   "block.flow.aria": "Diagram przepływu",
-
   "thread.empty": "Nie ma jeszcze wiadomości",
   "thread.you": "Ty",
   "thread.agent": "Agent",
   "thread.read": "przeczytana",
   "thread.unread": "nieprzeczytana",
-
   "zoom.hint": "Kliknij obraz, aby powiększyć · Esc lub kliknięcie obok zamyka",
   "zoom.hintZoomed": "Przeciągnij, aby przesunąć · kliknij ponownie, aby pomniejszyć · Esc lub kliknięcie obok zamyka",
-
   "preview.title": "Podgląd wersji",
-
   "admin.docTitle": "Panel administracyjny · Handover Blackboard",
   "admin.back": "← Wróć do tablic",
   "admin.tab.overview": "Przegląd",
@@ -110,7 +97,6 @@
   "admin.tab.settings": "Ustawienia",
   "admin.tab.log": "Dziennik",
   "admin.tab.about": "O programie",
-
   "admin.overview.service": "Informacje o usłudze",
   "admin.overview.attention": "Wymaga uwagi",
   "admin.overview.running": "Działa",
@@ -127,7 +113,6 @@
   "admin.overview.startedAt": "Uruchomiono",
   "admin.overview.mcpConn": "Połączenia MCP",
   "admin.overview.mcpSessions": "Sesje: {sessions} · z zarejestrowaną tablicą: {bound}",
-
   "admin.attention.unreadTag": "Nieprzeczytane",
   "admin.attention.unread": {
     "one": "{name} ma {n} nieprzeczytaną odpowiedź od ciebie (ostatnia aktywność: {when})",
@@ -143,7 +128,6 @@
     "other": "{name} ma {n} bloku obciętego na ekranie"
   },
   "admin.attention.none": "Wszystko w porządku – nic nie wymaga twojej uwagi.",
-
   "admin.boards.filter.active": "Aktywne",
   "admin.boards.filter.archived": "Archiwum",
   "admin.boards.filter.all": "Wszystkie",
@@ -175,7 +159,6 @@
   "admin.boards.unarchived": "Przywrócono z archiwum",
   "admin.boards.deleted": "Usunięto",
   "admin.boards.confirmDelete": "Usunąć tablicę agenta „{name}”? Jej treść, odpowiedzi, wiadomości i obrazy też zostaną usunięte – tego nie da się cofnąć. Jeśli ten agent później zarejestruje się ponownie, dostanie pustą tablicę.",
-
   "admin.hist.title": "Strony i historia",
   "admin.hist.titleFor": "{name} · Strony i historia",
   "admin.hist.page": "Strona",
@@ -202,9 +185,7 @@
     "many": "Ten agent może mieć najwyżej {n} stron",
     "other": "Ten agent może mieć najwyżej {n} strony"
   },
-
   "admin.sheet.export": "Eksportuj JSON",
-
   "admin.agents.title": "Dodaj tablicę do swoich agentów",
   "admin.agents.introHtml": "Zapis odbywa się bezpośrednio w konfiguracji MCP każdego agenta na poziomie użytkownika (adres MCP: {url}). Przed pierwszą zmianą pliku powstaje jego kopia zapasowa <code>*.blackboard-backup</code>. Pliki, których nie można przeanalizować lub które zawierają komentarze, nie są nadpisywane – skorzystaj wtedy z opcji „Konfiguracja ręczna” i wklej fragment samodzielnie. Po zmianie konfiguracji uruchom agenta ponownie.",
   "admin.agents.addAll": "Dodaj do wszystkich zainstalowanych agentów",
@@ -236,7 +217,6 @@
   },
   "admin.agents.partialFail": "Część operacji się nie powiodła: {errors}",
   "admin.agents.failItem": "{name}: {error}",
-
   "admin.connect.mcpTitle": "MCP (zalecane)",
   "admin.connect.mcpDesc": "Usługa sama jest serwerem MCP (Streamable HTTP). W Claude Code uruchom:",
   "admin.connect.mcpUrl": "Adres MCP:",
@@ -248,7 +228,6 @@
   "admin.connect.curl1": "1. Zarejestruj się i pobierz token",
   "admin.connect.curl2": "2. Narysuj tablicę (Authorization: Bearer {token})",
   "admin.connect.curl3": "3. Zaczekaj na odpowiedź użytkownika (maks. 60 sekund)",
-
   "admin.desktop.title": "Aplikacja desktopowa",
   "admin.desktop.browserNote": "Oglądasz to w przeglądarce. Uruchamianie przy logowaniu i port ustawisz w panelu administracyjnym aplikacji desktopowej.",
   "admin.desktop.autostart": "Uruchamiaj automatycznie w tle po zalogowaniu do systemu Windows",
@@ -261,13 +240,11 @@
   "admin.desktop.confirmRelaunch": "Uruchomić aplikację ponownie? Usługa będzie niedostępna przez kilka sekund, a agenci połączą się ponownie przez MCP automatycznie przy następnym wywołaniu.",
   "admin.desktop.autostartOn": "Włączono uruchamianie przy logowaniu",
   "admin.desktop.autostartOff": "Wyłączono uruchamianie przy logowaniu",
-
   "admin.appearance.title": "Wygląd",
   "admin.appearance.language": "Język",
   "admin.appearance.auto": "Automatycznie (zgodnie z językiem systemu)",
   "admin.appearance.languageHint": "Zmienia tylko teksty interfejsu; to, co agenci piszą na tablicach, nie jest tłumaczone.",
   "admin.appearance.languageSaved": "Zmieniono język",
-
   "admin.perms.title": "Uprawnienia agentów",
   "admin.perms.desc": "Te ustawienia zmieniają skill i specyfikację (get_spec), które dostaje każdy agent; zaczną obowiązywać, gdy agent odczyta je następnym razem.",
   "admin.perms.pagesBefore": "Maksymalna liczba stron na agenta:",
@@ -285,7 +262,6 @@
   "admin.perms.confirmTrust": "Włączyć tryb zaufania? Agenci będą mogli umieszczać na tablicy własny HTML i JavaScript (uruchamiane w odizolowanej ramce iframe) oraz dodawać do bloków popup. Zalecane tylko wtedy, gdy ufasz tym agentom.",
   "admin.perms.trustOn": "Włączono tryb zaufania",
   "admin.perms.trustOff": "Wyłączono tryb zaufania; bloki HTML agentów pokazują teraz komunikat zamiast treści",
-
   "admin.notify.title": "Powiadomienia",
   "admin.notify.label": "Pokazuj powiadomienie, gdy agent czeka na twoją odpowiedź lub ci odpowie",
   "admin.notify.granted": "Uprawnienie do powiadomień systemowych: przyznane",
@@ -295,7 +271,6 @@
   "admin.notify.allow": "Zezwól na powiadomienia",
   "admin.notify.on": "Włączono powiadomienia",
   "admin.notify.off": "Wyłączono powiadomienia",
-
   "admin.cleanup.title": "Porządki",
   "admin.cleanup.idleBefore": "Archiwizuj tablice bez aktualizacji od ponad",
   "admin.cleanup.idleAfter": "dni",
@@ -326,12 +301,10 @@
     "many": "Usunięto {n} tablic",
     "other": "Usunięto {n} tablicy"
   },
-
   "admin.log.refresh": "Odśwież",
   "admin.log.auto": "Odświeżaj automatycznie co 3 sekundy",
   "admin.log.open": "Otwórz plik dziennika",
   "admin.log.empty": "(Dziennik jest pusty)",
-
   "admin.about.heroAlt": "W laboratorium dziewczyna w białym fartuchu zapisuje kredą na tablicy w drewnianej ramie listę zadań i głosowanie w sprawie kolacji, a w tle ktoś przeprowadza eksperyment, który właśnie wybucha",
   "admin.about.tagline": "Agenci zapisują na tablicy postępy, notatki do przekazania pracy i pytania – tobie wystarczy podnieść wzrok.",
   "admin.about.whatTitle": "Co to jest",
@@ -345,7 +318,6 @@
   "admin.about.modeService": "Samodzielna usługa",
   "admin.about.boardKind": "Rodzaj tablicy",
   "admin.about.boardKindValue": "17 rodzajów bloków · deklaratywny układ · do 10 stron na agenta",
-
   "error.network": "Nie można połączyć się z usługą tablic – sprawdź, czy aplikacja nadal działa",
   "error.internal": "W usłudze wystąpił błąd wewnętrzny; szczegóły znajdziesz w dzienniku",
   "error.board_not_found": "Nie znaleziono tej tablicy; być może została usunięta",
@@ -364,7 +336,6 @@
   "error.bad_language": "Ten język nie jest obsługiwany",
   "error.integration_comments": "Plik zawiera komentarze, a automatyczny zapis by je usunął. Wklej konfigurację ręcznie.",
   "error.integration_unparsable": "Nie można przeanalizować pliku: {detail}. Wklej konfigurację ręcznie.",
-
   "desktop.tray.open": "Otwórz tablicę",
   "desktop.tray.admin": "Panel administracyjny",
   "desktop.tray.browser": "Otwórz w przeglądarce",
@@ -376,5 +347,48 @@
   "desktop.error.devAutostart": "W trybie deweloperskim nie można ustawić uruchamiania przy logowaniu – użyj wersji zainstalowanej",
   "desktop.error.portRange": "Port musi mieścić się w zakresie 1024–65535",
   "desktop.error.portInUse": "Port {port} jest już używany przez inny program",
-  "desktop.error.start": "Nie udało się uruchomić usługi: {error}\n\nInny port możesz ustawić za pomocą zmiennej środowiskowej BLACKBOARD_PORT."
+  "desktop.error.start": "Nie udało się uruchomić usługi: {error}\n\nInny port możesz ustawić za pomocą zmiennej środowiskowej BLACKBOARD_PORT.",
+  "theme.blackboard.name": "Tablica",
+  "theme.blackboard.desc": "Łupek, drewniana rama i kreda",
+  "theme.blackboard.surface": "Tablice",
+  "theme.blackboard.ledge": "Półka na kredę",
+  "theme.blackboard.empty": "Tablica jest jeszcze pusta",
+  "theme.blackboard.emptyArchived": "Brak zarchiwizowanych tablic",
+  "theme.blackboard.blank": "(Agent się zarejestrował, ale tablica jest jeszcze pusta)",
+  "theme.blackboard.back": "Wróć do tablic",
+  "theme.whiteboard.name": "Tablica biała",
+  "theme.whiteboard.desc": "Biała emalia, aluminiowa rama i markery suchościeralne",
+  "theme.whiteboard.surface": "Tablice białe",
+  "theme.whiteboard.ledge": "Półka na markery",
+  "theme.whiteboard.empty": "Tablica biała jest jeszcze pusta",
+  "theme.whiteboard.emptyArchived": "Brak zarchiwizowanych tablic białych",
+  "theme.whiteboard.blank": "(Agent się zarejestrował, ale tablica biała jest jeszcze pusta)",
+  "theme.whiteboard.back": "Wróć do tablicy białej",
+  "theme.terminal.name": "Terminal",
+  "theme.terminal.desc": "Ciemny motyw edytora kodu i czcionka o stałej szerokości",
+  "theme.terminal.surface": "Obszary robocze",
+  "theme.terminal.ledge": "Pasek stanu",
+  "theme.terminal.empty": "W tym obszarze roboczym nie ma jeszcze żadnych danych wyjściowych",
+  "theme.terminal.emptyArchived": "Brak zarchiwizowanych obszarów roboczych",
+  "theme.terminal.blank": "(Agent się zarejestrował, ale nie ma jeszcze danych wyjściowych)",
+  "theme.terminal.back": "Wróć do obszaru roboczego",
+  "theme.hud.name": "HUD",
+  "theme.hud.desc": "Interfejs sci-fi: półprzezroczyste panele, cienkie linie i poświata",
+  "theme.hud.surface": "Konsole",
+  "theme.hud.ledge": "Pasek poleceń",
+  "theme.hud.empty": "Nie odebrano jeszcze żadnego sygnału",
+  "theme.hud.emptyArchived": "Brak zarchiwizowanych konsol",
+  "theme.hud.blank": "(Agent jest połączony, ale nie ma jeszcze danych)",
+  "theme.hud.back": "Wróć do konsoli",
+  "theme.legend.name": "Legenda",
+  "theme.legend.desc": "Okno penthouse’u z widokiem na cyberpunkowe miasto za dnia, pisane kredką woskową",
+  "theme.legend.surface": "Okna",
+  "theme.legend.ledge": "Parapet",
+  "theme.legend.empty": "Na szybie nie ma jeszcze żadnego napisu",
+  "theme.legend.emptyArchived": "Brak zarchiwizowanych okien",
+  "theme.legend.blank": "(Agent się zarejestrował, ale na szybie nic jeszcze nie ma)",
+  "theme.legend.back": "Wróć do okna",
+  "admin.appearance.theme": "Motyw",
+  "admin.appearance.themeHint": "Wybierz motyw; otwarte ekrany od razu się zmienią. Agenci nie muszą o tym wiedzieć: używają tych samych nazw kolorów, a każdy motyw przypisuje im własną paletę.",
+  "admin.appearance.themeSaved": "Wygląd: {name}"
 }

@@ -1,0 +1,186 @@
+/* Theme: whiteboard - white enamel in an aluminium frame, dry-erase markers, sticky notes.
+   Loaded by the viewer, the version preview and the admin panel; active when <html data-theme="whiteboard">. */
+@font-face { font-family: 'Shantell Sans'; src: url(../fonts/shantell-sans.woff2) format('woff2'); font-weight: 300 800; font-display: swap; size-adjust: 94%; }
+
+:root[data-theme="whiteboard"] {
+  color-scheme: light;
+  /* marker inks: black for text, the coloured set for accents */
+  --chalk: #1c232e;
+  --chalk-2: rgba(28, 35, 46, .8);
+  --chalk-dim: rgba(28, 35, 46, .58);
+  --chalk-line: rgba(28, 35, 46, .32);
+  --muted: rgba(28, 35, 46, .5);
+  --yellow: #b27800;
+  --pink: #d4238c;
+  --red: #d42b2b;
+  --blue: #1b5cd0;
+  --green: #14863c;
+  --orange: #e0660a;
+  --accent: var(--blue);
+  --strong: #0a0e14;
+  --bright: #000;
+  --slate: #f8f9f9;
+  --slate-deep: #eceff1;
+  --wood: #c3c8ce;
+  --wood-hi: #eef0f2;
+  --wood-lo: #a3aab2;
+  --ink-shadow: none;
+  --mark-bg: rgba(255, 224, 46, .62);
+  --code-bg: rgba(28, 35, 46, .07);
+  --pre-bg: #fffef6;
+  --field-bg: rgba(28, 35, 46, .045);
+  --field-bg-focus: rgba(28, 35, 46, .08);
+  --flow-fill: rgba(28, 35, 46, .045);
+  --link-hover: #0d3f9e;
+  --veil: rgba(52, 60, 70, .6);
+  --veil-fg: #f2f4f6;
+  --viewer-veil: rgba(52, 60, 70, .78);
+  --viewer-edge: #c3c8ce;
+  --viewer-bg: #f8f9f9;
+  --viewer-hint: #f2f4f6;
+  --hand: 'Shantell Sans', 'Huninn', 'LXGW WenKai TC', 'Microsoft JhengHei UI', 'PingFang TC', 'Noto Sans TC', sans-serif;
+  --noise: none;
+  /* one marker stroke, used as a mask so it takes the colour of the text it underlines */
+  --stroke: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='6' viewBox='0 0 90 6'%3E%3Cpath d='M0 3.2 C 14 2.1 26 4.1 45 3 S 76 2.2 90 3.2' fill='none' stroke='%23000' stroke-width='2.3' stroke-linecap='round'/%3E%3C/svg%3E");
+  --squiggle: none;
+  --squiggle-head: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='6' viewBox='0 0 90 6'%3E%3Cpath d='M0 3.2 C 14 2.1 26 4.1 45 3 S 76 2.2 90 3.2' fill='none' stroke='%231c232e' stroke-opacity='.55' stroke-width='2'/%3E%3C/svg%3E");
+  /* admin */
+  --line: rgba(28, 35, 46, .13);
+  --slate-2: #fff;
+  --alu: repeating-linear-gradient(90deg, rgba(255, 255, 255, .2) 0 1px, transparent 1px 3px), linear-gradient(180deg, #e9ecef, #c3c9d0 45%, #9ba3ac);
+
+  body {
+    background:
+      radial-gradient(ellipse 70% 55% at 28% 0%, rgba(255, 255, 255, .7), transparent 70%),
+      radial-gradient(ellipse 60% 60% at 100% 100%, rgba(104, 120, 138, .34), transparent 70%),
+      linear-gradient(180deg, #dde2e7, #c6ced6);
+  }
+
+  /* ---------- name tabs: aluminium, like the frame ---------- */
+  .plate { background: linear-gradient(180deg, #cfd5db, #b5bdc5); color: #3a434f; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .65); opacity: .9; }
+  .plate.active { background: linear-gradient(180deg, #f6f7f8, #e6e9ec); color: #121820; }
+  .plate .dot { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .7); }
+  .plate .new { background: var(--red); color: #fff; }
+
+  /* ---------- aluminium frame with plastic corners, enamel board ---------- */
+  #frame {
+    padding: 12px; border-radius: 9px;
+    background:
+      linear-gradient(135deg, #868e97, #5f666e) top left / 24px 24px no-repeat,
+      linear-gradient(225deg, #868e97, #5f666e) top right / 24px 24px no-repeat,
+      linear-gradient(45deg, #6d747c, #50565d) bottom left / 24px 24px no-repeat,
+      linear-gradient(315deg, #6d747c, #50565d) bottom right / 24px 24px no-repeat,
+      var(--alu);
+    box-shadow: 0 18px 38px rgba(40, 52, 68, .3), 0 2px 5px rgba(40, 52, 68, .2), inset 0 1px 0 #fff, inset 0 -2px 0 rgba(0, 0, 0, .2);
+  }
+  #board {
+    border-radius: 2px;
+    background:
+      linear-gradient(112deg, transparent 0 27%, rgba(255, 255, 255, .9) 34%, transparent 43% 66%, rgba(255, 255, 255, .7) 72%, transparent 79%),
+      linear-gradient(180deg, #f9fafa, #f1f3f4);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18), inset 0 3px 12px rgba(30, 40, 55, .14);
+  }
+  /* what the eraser left behind: faint smears of old ink */
+  #board::before {
+    opacity: 1; mix-blend-mode: multiply;
+    background-image:
+      radial-gradient(ellipse 22% 9% at 63% 26%, rgba(27, 92, 208, .045), transparent 70%),
+      radial-gradient(ellipse 16% 8% at 27% 81%, rgba(212, 43, 43, .035), transparent 70%),
+      radial-gradient(ellipse 30% 15% at 82% 88%, rgba(28, 35, 46, .035), transparent 70%),
+      radial-gradient(ellipse 26% 10% at 12% 12%, rgba(28, 35, 46, .03), transparent 70%);
+  }
+  #board.archived { filter: saturate(.4) opacity(.75); }
+
+  /* ---------- marker strokes ---------- */
+  .blk::before { filter: url(#hb-marker); }
+  .blk-title { background: none; padding-bottom: 0; }
+  .blk-title::after {
+    content: ''; display: block; height: 6px; margin-top: 1px; background: currentColor; opacity: .85;
+    -webkit-mask: var(--stroke) left center / 90px 6px repeat-x; mask: var(--stroke) left center / 90px 6px repeat-x;
+  }
+  .status { border-width: 2.4px; }
+  .md hr { height: 6px; background: var(--chalk-dim); opacity: 1; -webkit-mask: var(--stroke) center / 90px 6px repeat-x; mask: var(--stroke) center / 90px 6px repeat-x; }
+  /* a swipe of yellow highlighter */
+  mark { box-shadow: none; padding: 0 .2em; border-radius: .25em .1em; background: linear-gradient(100deg, transparent, var(--mark-bg) 5% 94%, transparent); }
+  /* code is a printed slip taped to the board */
+  .md-code, pre.code { position: relative; border-radius: 2px; color: #1c232e; box-shadow: 0 1px 2px rgba(30, 40, 55, .25), 0 4px 10px rgba(30, 40, 55, .1); }
+  pre.code::before {
+    content: ''; position: absolute; top: -4px; left: 50%; width: 56px; height: 13px; transform: translateX(-50%) rotate(-1.5deg);
+    background: rgba(255, 233, 150, .78); box-shadow: 0 1px 1px rgba(0, 0, 0, .12);
+  }
+  .md-img, .img-fig img { box-shadow: none; filter: drop-shadow(0 2px 6px rgba(30, 40, 55, .3)); }
+  .chalk-table td { border-bottom-color: rgba(28, 35, 46, .2); }
+  /* coloured in with the side of the marker: dense strokes, a little streaky */
+  .pg-bar i { background: repeating-linear-gradient(-58deg, var(--pg, var(--chalk)) 0 5px, color-mix(in srgb, var(--pg, var(--chalk)) 58%, transparent) 5px 7px); opacity: .92; }
+  /* drawings: the same streaky marker ink; strokes that cross darken like real ink */
+  .flow-shapes, .flow-edges, .blk-svg .img-fig img { filter: url(#hb-marker); }
+  svg.flow path { mix-blend-mode: multiply; }
+  iframe.html-frame { color-scheme: light; }
+  .toast { background: #fff; color: var(--red); box-shadow: 0 3px 10px rgba(30, 40, 55, .25); }
+
+  /* ---------- marker tray ---------- */
+  #ledge {
+    background: linear-gradient(180deg, #fbfcfc 0 2px, #d9dee3 2px, #c1c8cf 60%, #a2a9b2);
+    box-shadow: 0 10px 20px rgba(40, 52, 68, .32), inset 0 -3px 0 rgba(0, 0, 0, .12);
+    color: #2a323d;
+  }
+  .chalks { transform: rotate(-2deg); gap: 7px; }
+  .chalks i { width: 46px; height: 9px; border-radius: 4px 2px 2px 4px; box-shadow: 0 2px 2px rgba(0, 0, 0, .3); background: linear-gradient(90deg, #1c232e 0 30%, #f6f6f4 30% 90%, #1c232e 90%); }
+  .chalks i.c2 { width: 40px; transform: rotate(5deg); background: linear-gradient(90deg, var(--blue) 0 30%, #f6f6f4 30% 90%, var(--blue) 90%); }
+  .chalks i.c3 { width: 34px; transform: rotate(-4deg); background: linear-gradient(90deg, var(--red) 0 30%, #f6f6f4 30% 90%, var(--red) 90%); }
+  .ledge-btn { background: #fff; color: #1c232e; box-shadow: 0 1px 0 rgba(0, 0, 0, .28), 0 0 0 1px rgba(0, 0, 0, .06); }
+  .ledge-btn.ghost { background: transparent; color: #2a323d; box-shadow: none; }
+  .ledge-btn.ghost:hover:not(:disabled) { background: rgba(255, 255, 255, .5); }
+  .ledge-btn.eraser { background: linear-gradient(180deg, #2f6fd0 0 44%, #f4f4f2 44%); color: #1c232e; }
+  .ledge-btn .count { color: #fff; }
+  .ledge-info { color: #3b4450; }
+  .conn.on { background: #2fae4f; box-shadow: 0 0 5px #2fae4f; }
+
+  /* ---------- pages: sticky notes on the front of the tray ---------- */
+  #pages { filter: none; gap: 8px; padding: 0 8px 8px; }
+  .page-tab {
+    --rib: #ffe873;
+    clip-path: none; padding: 0 14px 3px; border-radius: 0 0 2px 9px / 0 0 2px 5px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--rib) 82%, #000) 0 2px, var(--rib) 2px 70%, color-mix(in srgb, var(--rib) 93%, #000));
+    box-shadow: 0 3px 3px -1px rgba(30, 40, 55, .35);
+    color: #1c232e; font-weight: 500; opacity: .9; transform: rotate(-1.4deg);
+  }
+  .page-tab:nth-child(4n+1) { --rib: #ffe873; }
+  .page-tab:nth-child(4n+2) { --rib: #a8dcff; transform: rotate(1.1deg); }
+  .page-tab:nth-child(4n+3) { --rib: #ffb9d6; transform: rotate(-.6deg); }
+  .page-tab:nth-child(4n+4) { --rib: #baf0a2; transform: rotate(1.6deg); }
+  .page-tab.active { opacity: 1; font-weight: 700; transform: none; box-shadow: 0 6px 6px -2px rgba(30, 40, 55, .45); }
+  .page-tab .new { background: var(--red); color: #fff; }
+
+  /* ---------- drawer, dialogs ---------- */
+  #drawer { background: linear-gradient(180deg, #fbfcfc, #f1f3f4); border-color: var(--wood); box-shadow: 0 20px 46px rgba(40, 52, 68, .4), 0 0 0 1px rgba(0, 0, 0, .12); }
+  /* the dialog scrolls inside .modal-inner, which clips: leave room for the shadow */
+  .modal-inner { padding: 4px 34px 40px; }
+  .popup-html { max-width: 100%; }
+  iframe.popup-frame { height: calc(72vh - 44px); }
+  .popup, .modal-inner .blk { background: linear-gradient(180deg, #fbfcfc, #f1f3f4); box-shadow: 0 12px 30px rgba(20, 28, 40, .4), 0 0 0 1px rgba(0, 0, 0, .14); }
+  .modal-inner .blk::before { display: none; }
+
+  /* ---------- desktop window ---------- */
+  &.desktop #plates::before { color: rgba(42, 50, 61, .6); }
+
+  /* ---------- admin panel ---------- */
+  #bar { background: var(--alu); color: #1c232e; box-shadow: 0 4px 14px rgba(40, 52, 68, .24), inset 0 1px 0 #fff, inset 0 -1px 0 rgba(0, 0, 0, .2); }
+  .back { color: #2a323d; }
+  #tabs button { color: #3a434f; }
+  #tabs button:hover { background: rgba(255, 255, 255, .45); }
+  #tabs button.on { background: #fbfcfc; color: var(--accent); box-shadow: 0 1px 2px rgba(0, 0, 0, .18); }
+  .panel { background: linear-gradient(180deg, #fff, #f7f8f9); box-shadow: 0 2px 8px rgba(40, 52, 68, .1); }
+  .card, .table-wrap, .agent { background: #fcfdfd; }
+  .grid-table th { background: var(--slate-deep); }
+  #search, .num-input, .copyline, .agent pre { background: rgba(28, 35, 46, .05); }
+  .switch span::after, .switch input:checked + span::after { background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
+  .logview { background: #f3f5f6; color: #2a323d; }
+  #sheet, #hist, .dialog { background: #f8f9f9; box-shadow: 0 20px 50px rgba(40, 52, 68, .4), 0 0 0 1px rgba(0, 0, 0, .12); }
+  #sheet pre { color: var(--chalk-2); }
+  #hist-frame { background: #d9dee3; }
+  .hist-list li:hover { background: rgba(28, 35, 46, .05); }
+  #confirm { background: rgba(52, 60, 70, .5); }
+  #toast { background: #fff; box-shadow: 0 8px 20px rgba(40, 52, 68, .28); }
+  #toast.err { background: #fdeeee; }
+}

@@ -22,29 +22,24 @@
   "common.conn.status": "Stato della connessione",
   "common.conn.on": "Connesso",
   "common.conn.off": "Connessione interrotta, riconnessione in corso…",
-
   "time.justNow": "un attimo fa",
-
   "status.working": "In corso",
   "status.waiting": "Ti aspetta",
   "status.blocked": "Bloccato",
   "status.blockedShort": "Bloccato",
   "status.done": "Completato",
   "status.idle": "Inattivo",
-
   "task.todo": "Da fare",
   "task.doing": "In corso",
   "task.done": "Completato",
   "task.blocked": "Bloccato",
   "task.skipped": "Saltato",
-
   "viewer.plates.aria": "Elenco delle lavagne",
   "viewer.pages.aria": "Pagine di questo agente",
   "viewer.badge.new": "nuovo",
   "viewer.ledge.message": "Scrivi all'agente",
   "viewer.ledge.archived": "Archiviate",
   "viewer.ledge.archivedCount": "Archiviate ({n})",
-  "viewer.ledge.backToBoards": "Torna alle lavagne",
   "viewer.ledge.admin": "Amministrazione",
   "viewer.ledge.archiveTitle": "Archivia questa lavagna",
   "viewer.ledge.lastSeen": "Agente attivo {when}",
@@ -52,11 +47,8 @@
     "one": "{n} risposta non ancora letta dall'agente",
     "other": "{n} risposte non ancora lette dall'agente"
   },
-  "viewer.empty.title": "La lavagna è ancora vuota",
-  "viewer.empty.noArchived": "Nessuna lavagna archiviata",
   "viewer.empty.hint": "In attesa che un agente registri la sua lavagna. Collega un agente via MCP:",
   "viewer.empty.api": "Oppure usa direttamente l'HTTP API: vedi {link}",
-  "viewer.board.blank": "(L'agente si è registrato, ma non ha ancora scritto niente sulla lavagna)",
   "viewer.notify.waiting": "{name} aspetta la tua risposta",
   "viewer.notify.replied": "{name} ti ha risposto",
   "viewer.thread.earlier": {
@@ -74,7 +66,6 @@
   "viewer.drawer.title": "Messaggi",
   "viewer.drawer.titleFor": "Messaggi · {name}",
   "viewer.drawer.placeholder": "Scrivi all'agente (Enter per inviare, Shift+Enter per andare a capo)",
-
   "block.resp.sent": "Inviata alle {time}",
   "block.resp.read": "letta dall'agente alle {time}",
   "block.resp.unread": "non ancora letta dall'agente",
@@ -88,18 +79,14 @@
   "block.cut.title": "Il contenuto non ci sta tutto: clicca per espandere",
   "block.cut.expand": "⋯ Espandi",
   "block.flow.aria": "Diagramma di flusso",
-
   "thread.empty": "Ancora nessun messaggio",
   "thread.you": "Tu",
   "thread.agent": "Agente",
   "thread.read": "letto",
   "thread.unread": "non letto",
-
   "zoom.hint": "Clicca sull'immagine per ingrandirla · Esc o clic fuori per chiudere",
   "zoom.hintZoomed": "Trascina per spostare · clicca di nuovo per rimpicciolire · Esc o clic fuori per chiudere",
-
   "preview.title": "Anteprima della versione",
-
   "admin.docTitle": "Pannello di amministrazione · Handover Blackboard",
   "admin.back": "← Torna alle lavagne",
   "admin.tab.overview": "Panoramica",
@@ -109,7 +96,6 @@
   "admin.tab.settings": "Impostazioni",
   "admin.tab.log": "Registro",
   "admin.tab.about": "Info",
-
   "admin.overview.service": "Informazioni sul servizio",
   "admin.overview.attention": "Richiede attenzione",
   "admin.overview.running": "In esecuzione",
@@ -126,7 +112,6 @@
   "admin.overview.startedAt": "Avvio",
   "admin.overview.mcpConn": "Connessioni MCP",
   "admin.overview.mcpSessions": "Sessioni: {sessions} · con lavagna registrata: {bound}",
-
   "admin.attention.unreadTag": "Non lette",
   "admin.attention.unread": {
     "one": "{name} non ha ancora letto {n} tua risposta (ultima attività: {when})",
@@ -138,7 +123,6 @@
     "other": "{name} ha {n} blocchi tagliati sullo schermo"
   },
   "admin.attention.none": "Tutto a posto: non c'è niente di cui occuparti.",
-
   "admin.boards.filter.active": "Attive",
   "admin.boards.filter.archived": "Archiviate",
   "admin.boards.filter.all": "Tutte",
@@ -173,7 +157,6 @@
   "admin.boards.unarchived": "Disarchiviata",
   "admin.boards.deleted": "Eliminata",
   "admin.boards.confirmDelete": "Eliminare la lavagna di «{name}»? Verranno eliminati anche contenuti, risposte, messaggi e immagini, e l'operazione non si può annullare. Se in seguito questo agente si registra di nuovo, riceverà una lavagna vuota.",
-
   "admin.hist.title": "Pagine e cronologia",
   "admin.hist.titleFor": "{name} · Pagine e cronologia",
   "admin.hist.page": "Pagina",
@@ -196,9 +179,7 @@
     "one": "Questo agente può usare al massimo {n} pagina",
     "other": "Questo agente può usare al massimo {n} pagine"
   },
-
   "admin.sheet.export": "Esporta JSON",
-
   "admin.agents.title": "Aggiungi la lavagna ai tuoi agenti",
   "admin.agents.introHtml": "Le modifiche vengono scritte direttamente nella configurazione MCP a livello utente di ciascun agente (indirizzo MCP: {url}). Prima di modificare un file per la prima volta ne viene fatto un backup come <code>*.blackboard-backup</code>. I file che non si riescono a interpretare o che contengono commenti non vengono riscritti: in quel caso usa «Configurazione manuale» e fai copia e incolla. Dopo la modifica l'agente va riavviato.",
   "admin.agents.addAll": "Aggiungi a tutti gli agenti installati",
@@ -228,7 +209,6 @@
   },
   "admin.agents.partialFail": "Alcune operazioni non sono riuscite: {errors}",
   "admin.agents.failItem": "{name}: {error}",
-
   "admin.connect.mcpTitle": "MCP (consigliato)",
   "admin.connect.mcpDesc": "Il servizio è di per sé un server MCP Streamable HTTP. In Claude Code esegui:",
   "admin.connect.mcpUrl": "Indirizzo MCP:",
@@ -240,7 +220,6 @@
   "admin.connect.curl1": "1. Registrati e ottieni un token",
   "admin.connect.curl2": "2. Scrivi sulla lavagna (Authorization: Bearer {token})",
   "admin.connect.curl3": "3. Attendi la risposta dell'utente (al massimo 60 secondi)",
-
   "admin.desktop.title": "App desktop",
   "admin.desktop.browserNote": "Questa pagina è aperta nel browser. L'avvio automatico all'accesso e la porta si impostano dal pannello di amministrazione dell'app desktop.",
   "admin.desktop.autostart": "Avvia automaticamente in background all'accesso a Windows",
@@ -253,13 +232,11 @@
   "admin.desktop.confirmRelaunch": "Riavviare l'app? Il servizio si interromperà per qualche secondo; gli agenti si ricollegheranno automaticamente via MCP alla chiamata successiva.",
   "admin.desktop.autostartOn": "Avvio automatico attivato",
   "admin.desktop.autostartOff": "Avvio automatico disattivato",
-
   "admin.appearance.title": "Aspetto",
   "admin.appearance.language": "Lingua",
   "admin.appearance.auto": "Automatica (segue la lingua di sistema)",
   "admin.appearance.languageHint": "Cambia solo i testi dell'interfaccia: quello che gli agenti scrivono sulla lavagna non viene tradotto.",
   "admin.appearance.languageSaved": "Lingua cambiata",
-
   "admin.perms.title": "Permessi degli agenti",
   "admin.perms.desc": "Queste impostazioni cambiano la skill e la specifica (get_spec) che ogni agente riceve; hanno effetto alla prossima lettura da parte dell'agente.",
   "admin.perms.pagesBefore": "Numero massimo di pagine per agente:",
@@ -275,7 +252,6 @@
   "admin.perms.confirmTrust": "Attivare la modalità fiducia? Gli agenti potranno mettere sulla lavagna HTML e JavaScript scritti da loro (eseguiti in un iframe isolato) e aggiungere popup ai blocchi. Consigliata solo se ti fidi di questi agenti.",
   "admin.perms.trustOn": "Modalità fiducia attivata",
   "admin.perms.trustOff": "Modalità fiducia disattivata: al posto dei blocchi HTML degli agenti compare un avviso",
-
   "admin.notify.title": "Notifiche",
   "admin.notify.label": "Mostra una notifica quando un agente aspetta la tua risposta o ti risponde",
   "admin.notify.granted": "Permesso per le notifiche di sistema: concesso",
@@ -285,7 +261,6 @@
   "admin.notify.allow": "Consenti le notifiche",
   "admin.notify.on": "Notifiche attivate",
   "admin.notify.off": "Notifiche disattivate",
-
   "admin.cleanup.title": "Pulizia",
   "admin.cleanup.idleBefore": "Archivia le lavagne non aggiornate da più di",
   "admin.cleanup.idleAfter": "giorni",
@@ -308,12 +283,10 @@
     "one": "{n} lavagna eliminata",
     "other": "{n} lavagne eliminate"
   },
-
   "admin.log.refresh": "Aggiorna",
   "admin.log.auto": "Aggiornamento automatico ogni 3 secondi",
   "admin.log.open": "Apri file di registro",
   "admin.log.empty": "(Il registro è vuoto)",
-
   "admin.about.heroAlt": "In un laboratorio, una ragazza in camice bianco scrive con il gesso, su una lavagna dalla cornice di legno, una lista di cose da fare e un sondaggio per la cena, mentre sullo sfondo a qualcuno sta esplodendo un esperimento",
   "admin.about.tagline": "Gli agenti scrivono sulla lavagna progressi, passaggi di consegne e domande: a te basta alzare lo sguardo.",
   "admin.about.whatTitle": "Che cos'è",
@@ -327,7 +300,6 @@
   "admin.about.modeService": "Servizio autonomo",
   "admin.about.boardKind": "Tipo di lavagna",
   "admin.about.boardKindValue": "17 tipi di blocco · layout dichiarativo · fino a 10 pagine per agente",
-
   "error.network": "Impossibile connettersi al servizio della lavagna: controlla che l'app sia ancora in esecuzione",
   "error.internal": "Il servizio ha riscontrato un errore interno: i dettagli sono nel registro",
   "error.board_not_found": "Lavagna non trovata: forse è stata eliminata",
@@ -346,7 +318,6 @@
   "error.bad_language": "Lingua non supportata",
   "error.integration_comments": "Il file contiene commenti, che con la scrittura automatica andrebbero persi. Incolla la configurazione a mano.",
   "error.integration_unparsable": "Impossibile interpretare il file: {detail}. Incolla la configurazione a mano.",
-
   "desktop.tray.open": "Apri lavagna",
   "desktop.tray.admin": "Pannello di amministrazione",
   "desktop.tray.browser": "Apri nel browser",
@@ -358,5 +329,48 @@
   "desktop.error.devAutostart": "In modalità sviluppo l'avvio automatico non si può impostare: usa la versione installata",
   "desktop.error.portRange": "La porta deve essere compresa tra 1024 e 65535",
   "desktop.error.portInUse": "La porta {port} è già usata da un altro programma",
-  "desktop.error.start": "Impossibile avviare il servizio: {error}\n\nPuoi usare un'altra porta impostando la variabile d'ambiente BLACKBOARD_PORT."
+  "desktop.error.start": "Impossibile avviare il servizio: {error}\n\nPuoi usare un'altra porta impostando la variabile d'ambiente BLACKBOARD_PORT.",
+  "theme.blackboard.name": "Lavagna",
+  "theme.blackboard.desc": "Ardesia, cornice di legno e gesso",
+  "theme.blackboard.surface": "Lavagne",
+  "theme.blackboard.ledge": "Portagessi",
+  "theme.blackboard.empty": "La lavagna è ancora vuota",
+  "theme.blackboard.emptyArchived": "Nessuna lavagna archiviata",
+  "theme.blackboard.blank": "(L'agente si è registrato, ma la lavagna è ancora vuota)",
+  "theme.blackboard.back": "Torna alle lavagne",
+  "theme.whiteboard.name": "Lavagna bianca",
+  "theme.whiteboard.desc": "Smalto bianco, cornice in alluminio e pennarelli cancellabili",
+  "theme.whiteboard.surface": "Lavagne bianche",
+  "theme.whiteboard.ledge": "Portapennarelli",
+  "theme.whiteboard.empty": "La lavagna bianca è ancora vuota",
+  "theme.whiteboard.emptyArchived": "Nessuna lavagna bianca archiviata",
+  "theme.whiteboard.blank": "(L'agente si è registrato, ma la lavagna bianca è ancora vuota)",
+  "theme.whiteboard.back": "Torna alla lavagna bianca",
+  "theme.terminal.name": "Terminale",
+  "theme.terminal.desc": "Tema scuro da editor di codice con carattere monospazio",
+  "theme.terminal.surface": "Aree di lavoro",
+  "theme.terminal.ledge": "Barra di stato",
+  "theme.terminal.empty": "Ancora nessun output in quest'area di lavoro",
+  "theme.terminal.emptyArchived": "Nessuna area di lavoro archiviata",
+  "theme.terminal.blank": "(L'agente si è registrato, ma non c'è ancora output)",
+  "theme.terminal.back": "Torna all'area di lavoro",
+  "theme.hud.name": "HUD",
+  "theme.hud.desc": "Interfaccia fantascientifica: pannelli traslucidi, linee sottili e bagliori",
+  "theme.hud.surface": "Console",
+  "theme.hud.ledge": "Barra dei comandi",
+  "theme.hud.empty": "Ancora nessun segnale ricevuto",
+  "theme.hud.emptyArchived": "Nessuna console archiviata",
+  "theme.hud.blank": "(L'agente è connesso, ma non ci sono ancora dati)",
+  "theme.hud.back": "Torna alla console",
+  "theme.legend.name": "Leggenda",
+  "theme.legend.desc": "Vetrata di un attico su una città cyberpunk di giorno, scritta a pastelli a cera",
+  "theme.legend.surface": "Vetrate",
+  "theme.legend.ledge": "Davanzale",
+  "theme.legend.empty": "Sul vetro non c'è ancora scritto niente",
+  "theme.legend.emptyArchived": "Nessuna vetrata archiviata",
+  "theme.legend.blank": "(L'agente si è registrato, ma sul vetro non c'è ancora niente)",
+  "theme.legend.back": "Torna alla finestra",
+  "admin.appearance.theme": "Tema",
+  "admin.appearance.themeHint": "Scegli un tema: le schermate aperte cambiano subito. Gli agenti non devono saperlo: continuano a usare gli stessi nomi di colore e ogni tema li abbina alla propria tavolozza.",
+  "admin.appearance.themeSaved": "Aspetto: {name}"
 }

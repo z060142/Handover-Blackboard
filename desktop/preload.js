@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('desktop', {
   openData: () => ipcRenderer.send('open-data'),
   openLog: () => ipcRenderer.send('open-log'),
   setLang: (code) => ipcRenderer.send('set-lang', String(code)),
+  setTitleBar: (colors) => ipcRenderer.send('title-bar', colors),
 });
 
 window.addEventListener('DOMContentLoaded', () => {

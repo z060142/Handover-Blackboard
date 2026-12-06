@@ -11,6 +11,10 @@
 <link rel="stylesheet" href="admin.css">
 <script>try{if((localStorage.getItem('hb.lang')||'zh-TW')!=='zh-TW'){var h=document.documentElement;h.classList.add('i18n-wait');setTimeout(function(){h.classList.remove('i18n-wait')},1500)}}catch(e){}</script>
 <style>html.i18n-wait body{visibility:hidden}</style>
+<link rel="stylesheet" href="themes/whiteboard.css">
+<link rel="stylesheet" href="themes/terminal.css">
+<link rel="stylesheet" href="themes/hud.css">
+<link rel="stylesheet" href="themes/legend.css">
 </head>
 <body>
 <header id="bar">
@@ -109,6 +113,8 @@
       <h2 data-i18n="admin.appearance.title">外觀</h2>
       <div class="row"><span data-i18n="admin.appearance.language">語言</span><select id="opt-lang" class="sel"></select>
         <span class="muted" data-i18n="admin.appearance.languageHint">只影響介面文字；agent 寫在黑板上的內容不會被翻譯。</span></div>
+      <p class="muted"><b data-i18n="admin.appearance.theme">主題</b> · <span data-i18n="admin.appearance.themeHint">選一個主題，開著的畫面會立刻換上。agent 不需要知道：它照常用同樣的顏色名稱，每個主題會對應到自己的配色。</span></p>
+      <div class="theme-list" id="theme-list" role="radiogroup" aria-label="外觀" data-i18n-aria-label="admin.appearance.theme"></div>
     </div>
     <!-- /appearance -->
     <div class="panel">

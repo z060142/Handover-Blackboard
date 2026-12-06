@@ -22,29 +22,24 @@
   "common.conn.status": "Stav připojení",
   "common.conn.on": "Připojeno",
   "common.conn.off": "Spojení přerušeno, obnovuje se…",
-
   "time.justNow": "před chvílí",
-
   "status.working": "Probíhá",
   "status.waiting": "Čeká na vás",
   "status.blocked": "Zasekl se",
   "status.blockedShort": "Zaseknuto",
   "status.done": "Hotovo",
   "status.idle": "Nečinný",
-
   "task.todo": "K vyřízení",
   "task.doing": "Probíhá",
   "task.done": "Hotovo",
   "task.blocked": "Zaseknuto",
   "task.skipped": "Přeskočeno",
-
   "viewer.plates.aria": "Seznam tabulí",
   "viewer.pages.aria": "Stránky tohoto agenta",
   "viewer.badge.new": "nové",
   "viewer.ledge.message": "Napsat agentovi",
   "viewer.ledge.archived": "Archivované",
   "viewer.ledge.archivedCount": "Archivované ({n})",
-  "viewer.ledge.backToBoards": "Zpět na tabule",
   "viewer.ledge.admin": "Správa",
   "viewer.ledge.archiveTitle": "Archivovat tuto tabuli",
   "viewer.ledge.lastSeen": "Agent naposledy aktivní {when}",
@@ -54,11 +49,8 @@
     "many": "Agent ještě nečetl {n} odpovědi",
     "other": "Agent ještě nečetl {n} odpovědí"
   },
-  "viewer.empty.title": "Tabule je zatím prázdná",
-  "viewer.empty.noArchived": "Žádné archivované tabule",
   "viewer.empty.hint": "Čeká se, až si některý agent zaregistruje tabuli. Připojte agenta přes MCP:",
   "viewer.empty.api": "Nebo použijte přímo HTTP API – popis najdete na {link}",
-  "viewer.board.blank": "(Agent se zaregistroval, ale na tabuli zatím nic nenapsal)",
   "viewer.notify.waiting": "Agent {name} čeká na vás",
   "viewer.notify.replied": "Agent {name} odpověděl",
   "viewer.thread.earlier": {
@@ -80,7 +72,6 @@
   "viewer.drawer.title": "Zprávy",
   "viewer.drawer.titleFor": "Zprávy · {name}",
   "viewer.drawer.placeholder": "Napište agentovi (Enter odešle, Shift+Enter přidá nový řádek)",
-
   "block.resp.sent": "Odesláno v {time}",
   "block.resp.read": "agent přečetl v {time}",
   "block.resp.unread": "agent zatím nečetl",
@@ -94,18 +85,14 @@
   "block.cut.title": "Obsah se sem nevejde – kliknutím ho rozbalíte",
   "block.cut.expand": "⋯ Rozbalit",
   "block.flow.aria": "Vývojový diagram",
-
   "thread.empty": "Zatím žádné zprávy",
   "thread.you": "Vy",
   "thread.agent": "Agent",
   "thread.read": "přečteno",
   "thread.unread": "nepřečteno",
-
   "zoom.hint": "Kliknutím obrázek zvětšíte · zavřete klávesou Esc nebo kliknutím mimo",
   "zoom.hintZoomed": "Tažením posunete · dalším kliknutím zmenšíte · zavřete klávesou Esc nebo kliknutím mimo",
-
   "preview.title": "Náhled verze",
-
   "admin.docTitle": "Správa · Handover Blackboard",
   "admin.back": "← Zpět na tabule",
   "admin.tab.overview": "Přehled",
@@ -115,7 +102,6 @@
   "admin.tab.settings": "Nastavení a úklid",
   "admin.tab.log": "Protokol",
   "admin.tab.about": "O aplikaci",
-
   "admin.overview.service": "Informace o službě",
   "admin.overview.attention": "Vyžaduje pozornost",
   "admin.overview.running": "Běží",
@@ -132,7 +118,6 @@
   "admin.overview.startedAt": "Spuštěno",
   "admin.overview.mcpConn": "Připojení MCP",
   "admin.overview.mcpSessions": "Relace: {sessions} · se zaregistrovanou tabulí: {bound}",
-
   "admin.attention.unreadTag": "Nepřečteno",
   "admin.attention.unread": {
     "one": "{name} má od vás {n} nepřečtenou odpověď (naposledy aktivní {when})",
@@ -148,7 +133,6 @@
     "other": "{name} má na obrazovce {n} oříznutých bloků"
   },
   "admin.attention.none": "Vše je v pořádku, není co řešit.",
-
   "admin.boards.filter.active": "Aktivní",
   "admin.boards.filter.archived": "Archivované",
   "admin.boards.filter.all": "Všechny",
@@ -185,7 +169,6 @@
   "admin.boards.unarchived": "Archivace zrušena",
   "admin.boards.deleted": "Smazáno",
   "admin.boards.confirmDelete": "Smazat tabuli agenta „{name}“? Smaže se její obsah, odpovědi, zprávy i obrázky a nejde to vrátit zpět. Pokud se tento agent později zaregistruje znovu, dostane prázdnou tabuli.",
-
   "admin.hist.title": "Stránky a historie",
   "admin.hist.titleFor": "{name} · Stránky a historie",
   "admin.hist.page": "Stránka",
@@ -212,9 +195,7 @@
     "many": "Tento agent může mít nejvýše {n} stránky",
     "other": "Tento agent může mít nejvýše {n} stránek"
   },
-
   "admin.sheet.export": "Exportovat JSON",
-
   "admin.agents.title": "Přidejte tabuli svým agentům",
   "admin.agents.introHtml": "Zapisuje se přímo do nastavení MCP jednotlivých agentů na úrovni uživatele (adresa MCP {url}). Před první úpravou se každý soubor zálohuje jako <code>*.blackboard-backup</code>. Soubory, které nejdou zpracovat nebo obsahují komentáře, se nepřepisují – u nich použijte „Ruční nastavení“ a zkopírujte ho do souboru sami. Po úpravě je potřeba daného agenta restartovat.",
   "admin.agents.addAll": "Přidat všem nainstalovaným agentům",
@@ -246,7 +227,6 @@
   },
   "admin.agents.partialFail": "U některých se to nezdařilo: {errors}",
   "admin.agents.failItem": "{name}: {error}",
-
   "admin.connect.mcpTitle": "MCP (doporučeno)",
   "admin.connect.mcpDesc": "Služba je sama o sobě MCP server typu Streamable HTTP. V Claude Code spusťte:",
   "admin.connect.mcpUrl": "Adresa MCP:",
@@ -258,7 +238,6 @@
   "admin.connect.curl1": "1. Zaregistrovat se a získat token",
   "admin.connect.curl2": "2. Nakreslit tabuli (Authorization: Bearer {token})",
   "admin.connect.curl3": "3. Počkat na odpověď uživatele (nejvýše 60 sekund)",
-
   "admin.desktop.title": "Desktopová aplikace",
   "admin.desktop.browserNote": "Tuto stránku máte otevřenou v prohlížeči. Spouštění po přihlášení a port nastavíte ve správě v desktopové aplikaci.",
   "admin.desktop.autostart": "Po přihlášení do Windows spouštět automaticky na pozadí",
@@ -271,13 +250,11 @@
   "admin.desktop.confirmRelaunch": "Restartovat aplikaci? Služba bude pár sekund nedostupná; agenti se přes MCP při dalším volání sami znovu připojí.",
   "admin.desktop.autostartOn": "Spouštění po přihlášení zapnuto",
   "admin.desktop.autostartOff": "Spouštění po přihlášení vypnuto",
-
   "admin.appearance.title": "Vzhled",
   "admin.appearance.language": "Jazyk",
   "admin.appearance.auto": "Automaticky (podle jazyka systému)",
   "admin.appearance.languageHint": "Mění jen texty rozhraní; to, co agenti napíšou na tabuli, se nepřekládá.",
   "admin.appearance.languageSaved": "Jazyk změněn",
-
   "admin.perms.title": "Oprávnění agentů",
   "admin.perms.desc": "Tato nastavení mění skill a specifikaci (get_spec), které každý agent dostává; projeví se, až si je agent příště načte.",
   "admin.perms.pagesBefore": "Maximální počet stránek na agenta:",
@@ -295,7 +272,6 @@
   "admin.perms.confirmTrust": "Zapnout režim důvěry? Agenti budou moci na tabuli vkládat vlastní HTML a JavaScript (poběží v izolovaném iframe) a přidávat k blokům popup. Doporučujeme to jen tehdy, když těmto agentům důvěřujete.",
   "admin.perms.trustOn": "Režim důvěry zapnut",
   "admin.perms.trustOff": "Režim důvěry vypnut, místo bloků HTML od agentů se zobrazí upozornění",
-
   "admin.notify.title": "Oznámení",
   "admin.notify.label": "Zobrazovat oznámení, když agent čeká na vaši odpověď nebo vám odpoví",
   "admin.notify.granted": "Systémové oprávnění k oznámením: povoleno",
@@ -305,7 +281,6 @@
   "admin.notify.allow": "Povolit oznámení",
   "admin.notify.on": "Oznámení zapnuta",
   "admin.notify.off": "Oznámení vypnuta",
-
   "admin.cleanup.title": "Úklid",
   "admin.cleanup.idleBefore": "Archivovat tabule bez aktualizace déle než (počet dní):",
   "admin.cleanup.idleAfter": "",
@@ -336,12 +311,10 @@
     "many": "Smazáno {n} tabule",
     "other": "Smazáno {n} tabulí"
   },
-
   "admin.log.refresh": "Aktualizovat",
   "admin.log.auto": "Automaticky aktualizovat každé 3 sekundy",
   "admin.log.open": "Otevřít soubor protokolu",
   "admin.log.empty": "(Protokol je prázdný)",
-
   "admin.about.heroAlt": "V laboratoři píše dívka v bílém plášti křídou na tabuli v dřevěném rámu seznam úkolů a hlasování o večeři, zatímco v pozadí někomu právě vybuchuje pokus",
   "admin.about.tagline": "Agenti píšou svůj postup, poznámky k předání a otázky na tabuli – vám stačí zvednout oči.",
   "admin.about.whatTitle": "Co to je",
@@ -355,7 +328,6 @@
   "admin.about.modeService": "Samostatná služba",
   "admin.about.boardKind": "Typ tabule",
   "admin.about.boardKindValue": "17 typů bloků · deklarativní rozvržení · až 10 stránek na agenta",
-
   "error.network": "Ke službě tabule se nedaří připojit – zkontrolujte, zda aplikace ještě běží",
   "error.internal": "Ve službě došlo k vnitřní chybě, podrobnosti najdete v protokolu",
   "error.board_not_found": "Tuto tabuli nelze najít, možná už byla smazána",
@@ -374,7 +346,6 @@
   "error.bad_language": "Tento jazyk není podporován",
   "error.integration_comments": "Soubor obsahuje komentáře a při automatickém zápisu by se ztratily. Vložte prosím nastavení ručně.",
   "error.integration_unparsable": "Nelze zpracovat: {detail}. Vložte prosím nastavení ručně.",
-
   "desktop.tray.open": "Otevřít tabuli",
   "desktop.tray.admin": "Správa",
   "desktop.tray.browser": "Otevřít v prohlížeči",
@@ -386,5 +357,48 @@
   "desktop.error.devAutostart": "Spouštění po přihlášení nelze ve vývojovém režimu nastavit, použijte nainstalovanou verzi",
   "desktop.error.portRange": "Port musí být v rozsahu 1024–65535",
   "desktop.error.portInUse": "Port {port} už používá jiný program",
-  "desktop.error.start": "Službu se nepodařilo spustit: {error}\n\nJiný port můžete nastavit proměnnou prostředí BLACKBOARD_PORT."
+  "desktop.error.start": "Službu se nepodařilo spustit: {error}\n\nJiný port můžete nastavit proměnnou prostředí BLACKBOARD_PORT.",
+  "theme.blackboard.name": "Tabule",
+  "theme.blackboard.desc": "Břidlice, dřevěný rám a křída",
+  "theme.blackboard.surface": "Tabule",
+  "theme.blackboard.ledge": "Žlábek na křídu",
+  "theme.blackboard.empty": "Tabule je zatím prázdná",
+  "theme.blackboard.emptyArchived": "Žádné archivované tabule",
+  "theme.blackboard.blank": "(Agent je zaregistrovaný, ale tabule je zatím prázdná)",
+  "theme.blackboard.back": "Zpět na tabule",
+  "theme.whiteboard.name": "Bílá tabule",
+  "theme.whiteboard.desc": "Bílý smalt, hliníkový rám a stíratelné fixy",
+  "theme.whiteboard.surface": "Bílé tabule",
+  "theme.whiteboard.ledge": "Žlábek na fixy",
+  "theme.whiteboard.empty": "Bílá tabule je zatím prázdná",
+  "theme.whiteboard.emptyArchived": "Žádné archivované bílé tabule",
+  "theme.whiteboard.blank": "(Agent je zaregistrovaný, ale bílá tabule je zatím prázdná)",
+  "theme.whiteboard.back": "Zpět na bílou tabuli",
+  "theme.terminal.name": "Terminál",
+  "theme.terminal.desc": "Tmavý motiv editoru kódu a neproporcionální písmo",
+  "theme.terminal.surface": "Pracovní prostory",
+  "theme.terminal.ledge": "Stavový řádek",
+  "theme.terminal.empty": "V tomto pracovním prostoru zatím není žádný výstup",
+  "theme.terminal.emptyArchived": "Žádné archivované pracovní prostory",
+  "theme.terminal.blank": "(Agent je zaregistrovaný, ale zatím není žádný výstup)",
+  "theme.terminal.back": "Zpět do pracovního prostoru",
+  "theme.hud.name": "HUD",
+  "theme.hud.desc": "Sci-fi rozhraní: průsvitné panely, tenké linky a záře",
+  "theme.hud.surface": "Konzole",
+  "theme.hud.ledge": "Příkazový řádek",
+  "theme.hud.empty": "Zatím nebyl přijat žádný signál",
+  "theme.hud.emptyArchived": "Žádné archivované konzole",
+  "theme.hud.blank": "(Agent je připojený, ale zatím nejsou žádná data)",
+  "theme.hud.back": "Zpět na konzoli",
+  "theme.legend.name": "Legenda",
+  "theme.legend.desc": "Okno penthousu s výhledem na kyberpunkové město za dne, psané voskovkou",
+  "theme.legend.surface": "Okna",
+  "theme.legend.ledge": "Parapet",
+  "theme.legend.empty": "Na skle zatím nic není napsáno",
+  "theme.legend.emptyArchived": "Žádná archivovaná okna",
+  "theme.legend.blank": "(Agent je zaregistrovaný, ale na skle zatím nic není)",
+  "theme.legend.back": "Zpět k oknu",
+  "admin.appearance.theme": "Motiv",
+  "admin.appearance.themeHint": "Vyberte motiv; otevřené obrazovky se hned přepnou. Agenti o tom nemusí vědět: dál používají stejné názvy barev a každý motiv jim přiřadí vlastní paletu.",
+  "admin.appearance.themeSaved": "Vzhled: {name}"
 }

@@ -15,7 +15,8 @@ const INTERACTIVE_STORED = ['choice', 'form']; // html / popup sends are events 
 // UI languages (public/i18n/<code>.json). The setting is 'auto' (the browser picks) or one of these.
 const LANGUAGES = ['zh-TW', 'en', 'ja', 'ko', 'zh-CN', 'de', 'fr', 'es', 'it', 'pl', 'cs'];
 const validLanguage = (v) => v === 'auto' || LANGUAGES.includes(v);
-const DEFAULT_SETTINGS = { max_pages: 3, trust_mode: false, language: 'auto' };
+const THEMES = ['blackboard', 'whiteboard', 'terminal', 'hud', 'legend']; // looks of the viewer (public/themes.js)
+const DEFAULT_SETTINGS = { max_pages: 3, trust_mode: false, language: 'auto', theme: 'blackboard' };
 
 function fileKey(sid) {
   const safe = sid.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 40);
@@ -48,6 +49,7 @@ class Store extends EventEmitter {
     this.settings.max_pages = clampPages(this.settings.max_pages);
     this.settings.trust_mode = !!this.settings.trust_mode;
     if (!validLanguage(this.settings.language)) this.settings.language = 'auto';
+    if (!THEMES.includes(this.settings.theme)) this.settings.theme = DEFAULT_SETTINGS.theme;
     this.history = new Map(); // "<file_key>/<page>" -> versions (loaded on demand)
     this.boards = new Map(); // sid -> board
     this.byToken = new Map(); // token -> sid
@@ -129,8 +131,10 @@ class Store extends EventEmitter {
     if (patch.max_pages !== undefined) this.settings.max_pages = clampPages(patch.max_pages);
     if (patch.trust_mode !== undefined) this.settings.trust_mode = !!patch.trust_mode;
     if (validLanguage(patch.language)) this.settings.language = patch.language;
+    if (THEMES.includes(patch.theme)) this.settings.theme = patch.theme;
     fs.writeFileSync(this.settingsFile, JSON.stringify(this.settings, null, 1));
-    this.emit('change', { sid: null, rev: 0, kind: 'settings' });
+    // Open viewers switch theme from this event, without a reload.
+    this.emit('change', { sid: null, rev: 0, kind: 'settings', theme: this.settings.theme });
     return this.settings;
   }
 
@@ -308,4 +312,4 @@ class Store extends EventEmitter {
   }
 }
 
-module.exports = { Store, fileKey, PAGE_CAP, PAGE_RE, LANGUAGES, validLanguage };
+module.exports = { Store, fileKey, PAGE_CAP, PAGE_RE, LANGUAGES, validLanguage, THEMES };

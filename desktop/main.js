@@ -164,6 +164,15 @@ function initLanguage() {
   const system = app.getPreferredSystemLanguages ? app.getPreferredSystemLanguages() : [];
   i18n.setLang(i18n.resolveLang(setting, [...system, app.getLocale()]));
 }
+// The page's theme decides the colours of the window controls drawn over it.
+ipcMain.on('title-bar', (e, c) => {
+  const hex = /^#[0-9a-f]{6}$/i;
+  if (!win || !c || !hex.test(c.color) || !hex.test(c.symbolColor)) return;
+  try {
+    win.setTitleBarOverlay({ color: c.color, symbolColor: c.symbolColor, height: 40 });
+    if (hex.test(c.background)) win.setBackgroundColor(c.background); // shown while the window resizes
+  } catch {}
+});
 
 app.on('second-instance', showWindow);
 app.on('before-quit', () => { quitting = true; try { require('../server/server.js').stop(); } catch {} });
