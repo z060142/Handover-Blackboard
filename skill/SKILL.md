@@ -32,7 +32,12 @@ edit it; they answer your `choice` / `form` blocks and leave messages.
   user cannot fully see. Trim them or give them a bigger grid cell.
 - **Write in the user's language.**
 - Prefer `stats`, `tasks`, `progress`, `callout` over long prose.
-
+- **Pages:** you may use up to {{max_pages}} page(s), shown as tabs under your
+  board. Pass `page` (and `page_title`) to `set_board` to create or update one;
+  the default is your first page. One page is enough for most tasks.
+<!-- trust -->- **Trust mode is on:** `html` blocks (your own HTML/JS in a sandboxed cell)
+  and block `popup`s are allowed. Read the Trust mode section of the guide first.
+<!-- /trust -->
 ## Minimal example
 
 ```json

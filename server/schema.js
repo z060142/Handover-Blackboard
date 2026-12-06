@@ -7,7 +7,9 @@ const STATUSES = ['working', 'waiting', 'blocked', 'done', 'idle'];
 const TASK_STATES = ['todo', 'doing', 'done', 'blocked', 'skipped'];
 const FIELD_TYPES = ['text', 'textarea', 'number', 'select', 'radio', 'checkbox', 'date'];
 const BLOCK_TYPES = ['text', 'callout', 'stats', 'tasks', 'timeline', 'table', 'kv', 'image',
-  'links', 'code', 'progress', 'choice', 'form', 'thread', 'svg', 'flow'];
+  'links', 'code', 'progress', 'choice', 'form', 'thread', 'svg', 'flow', 'html'];
+const TRUST_OFF = 'needs trust mode (放權模式), which the user has not turned on in the admin panel; use the other block types';
+const MAX_HTML = 200000;
 const INTERACTIVE = ['choice', 'form'];
 const GAPS = ['tight', 'normal', 'loose'];
 const ID_RE = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/;
@@ -16,7 +18,7 @@ const MAX_BLOCKS = 24;
 const MAX_GRID = 12;
 
 class Ctx {
-  constructor() { this.errors = []; this.warnings = []; }
+  constructor(opts = {}) { this.errors = []; this.warnings = []; this.trust = !!opts.trust; }
   err(p, m) { this.errors.push(`${p}: ${m}`); }
   warn(p, m) { this.warnings.push(`${p}: ${m}`); }
 }
@@ -315,7 +317,35 @@ const NORMALIZERS = {
   thread(b, p, c) {
     return { placeholder: str(b.placeholder, `${p}.placeholder`, 80, c) };
   },
+  // Trust mode only: agent HTML/JS, rendered in a sandboxed iframe (no access to the board).
+  html(b, p, c) {
+    if (!c.trust) { c.err(`${p}`, `type "html" ${TRUST_OFF}`); return {}; }
+    return { html: htmlStr(b.html, `${p}.html`, c, true) };
+  },
 };
+
+function htmlStr(v, p, c, required) {
+  if (v === undefined || v === null || v === '') { if (required) c.err(p, 'is required'); return undefined; }
+  if (typeof v !== 'string') { c.err(p, 'must be a string'); return undefined; }
+  if (v.length > MAX_HTML) { c.err(p, `is larger than ${MAX_HTML} chars`); return undefined; }
+  return v;
+}
+
+// Trust mode only: a button on the block that opens a popup with markdown or HTML.
+function normalizePopup(v, p, c) {
+  if (v === undefined || v === null) return undefined;
+  if (!c.trust) { c.err(p, TRUST_OFF); return undefined; }
+  if (!obj(v, p, c)) return undefined;
+  const md = str(mdOf(v), `${p}.md`, 20000, c);
+  const html = htmlStr(v.html, `${p}.html`, c, false);
+  if (!md && !html) { c.err(p, 'needs md or html'); return undefined; }
+  if (md && html) c.warn(p, 'has both md and html; html is shown');
+  return {
+    label: str(v.label, `${p}.label`, 20, c, { def: '詳情' }),
+    title: str(v.title, `${p}.title`, 80, c),
+    ...(html ? { html } : { md }),
+  };
+}
 
 function normalizeBlock(b, p, ctx) {
   if (!obj(b, p, ctx)) return null;
@@ -337,7 +367,7 @@ function normalizeBlock(b, p, ctx) {
     bare: !!b.bare,
   };
   const body = NORMALIZERS[b.type](b, p, ctx);
-  const out = { ...base, ...body };
+  const out = { ...base, ...body, popup: normalizePopup(b.popup, `${p}.popup`, ctx) };
   for (const k of Object.keys(out)) if (out[k] === undefined) delete out[k];
   return out;
 }
@@ -388,8 +418,8 @@ function normalizeLayout(raw, blockIds, ctx) {
 }
 
 // Validate and normalize a whole document. Returns { doc, errors, warnings }.
-function validateDoc(input) {
-  const ctx = new Ctx();
+function validateDoc(input, opts = {}) {
+  const ctx = new Ctx(opts);
   if (!input || typeof input !== 'object') {
     ctx.err('document', 'must be an object');
     return { doc: null, errors: ctx.errors, warnings: ctx.warnings };
@@ -414,7 +444,8 @@ function validateDoc(input) {
   if (!doc.layout.areas && blocks.length > 6) {
     ctx.warn('layout', 'no layout.areas given for more than 6 blocks; the automatic grid may look cramped');
   }
-  if (JSON.stringify(doc).length > 1024 * 1024) ctx.err('document', 'is larger than 1 MiB; attach images with attach_file instead of data URIs');
+  const limit = (ctx.trust ? 2 : 1) * 1024 * 1024;
+  if (JSON.stringify(doc).length > limit) ctx.err('document', `is larger than ${limit / 1048576} MiB; attach images with attach_file instead of data URIs`);
   return { doc, errors: ctx.errors, warnings: ctx.warnings };
 }
 
@@ -445,10 +476,17 @@ function validateResponse(block, value) {
     }
     return { value: out };
   }
+  if (block.type === 'html') {
+    // Whatever the agent's page sends with blackboard.send(value): any JSON up to 8 KB.
+    let json;
+    try { json = JSON.stringify(value === undefined ? null : value); } catch { return { error: 'value must be JSON' }; }
+    if (json.length > 8192) return { error: 'value is larger than 8 KB' };
+    return { value: JSON.parse(json) };
+  }
   return { error: 'block does not accept responses' };
 }
 
 module.exports = {
   validateDoc, validateResponse, safeUrl,
-  BLOCK_TYPES, INTERACTIVE, TONES, STATUSES, ID_RE,
+  BLOCK_TYPES, INTERACTIVE, TONES, STATUSES, ID_RE, MAX_HTML,
 };

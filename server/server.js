@@ -6,8 +6,10 @@ const path = require('path');
 const { Store } = require('./store');
 const { makeOps, OpError } = require('./ops');
 const { makeMcp } = require('./mcp');
-const { validateResponse, INTERACTIVE } = require('./schema');
+const { validateResponse, validateDoc, INTERACTIVE } = require('./schema');
+const { PAGE_CAP } = require('./store');
 const integrations = require('./integrations');
+const { renderGuide } = require('./guide');
 
 const ROOT = path.resolve(__dirname, '..');
 let PORT = 7790;
@@ -18,7 +20,9 @@ const MAX_BODY = 16 * 1024 * 1024;
 
 let store, ops, mcp;
 const clients = new Set();
-const spec = () => fs.readFileSync(path.join(ROOT, 'AGENT_GUIDE.md'), 'utf8');
+// The guide as a given agent (or, without one, any agent) should read it under the current settings.
+const guideFor = (text, b) => renderGuide(text, { trust: store.settings.trust_mode, maxPages: b ? store.maxPages(b) : store.settings.max_pages });
+const spec = (b) => guideFor(fs.readFileSync(path.join(ROOT, 'AGENT_GUIDE.md'), 'utf8'), b);
 const baseUrl = () => `http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}`;
 
 function init() {
@@ -38,7 +42,7 @@ for (const lvl of ['log', 'error', 'warn']) {
 
 store = new Store(DATA);
 ops = makeOps(store);
-mcp = makeMcp({ store, ops, spec, baseUrl });
+mcp = makeMcp({ store, ops, spec, guideFor, baseUrl });
 store.on('change', (ev) => broadcast({ type: 'board', ...ev }));
 setInterval(() => { for (const res of clients) res.write(': ping\n\n'); }, 25000).unref();
 }
@@ -140,7 +144,12 @@ async function route(req, res) {
 
   // --- general ---
   if (p === '/api/health') return send(res, 200, { ok: true, service: 'handover-blackboard', boards: store.boards.size });
-  if (p === '/api/spec') { res.writeHead(200, { 'Content-Type': 'text/markdown; charset=utf-8' }); return res.end(spec()); }
+  if (p === '/api/spec') {
+    let b = null;
+    try { b = agentBoard(req); } catch {}
+    res.writeHead(200, { 'Content-Type': 'text/markdown; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(spec(b));
+  }
   if (p === '/api/stream') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
     res.write('retry: 2000\n\n');
@@ -160,7 +169,7 @@ async function route(req, res) {
     }
     const board = agentBoard(req);
     if (action === 'board') {
-      if (m === 'GET') return send(res, 200, ops.getBoard(board));
+      if (m === 'GET') return send(res, 200, ops.getBoard(board, { page: u.searchParams.get('page') }));
       if (m === 'PUT') return send(res, 200, ops.setBoard(board, await jsonBody(req)));
       if (m === 'PATCH') return send(res, 200, ops.patchBoard(board, await jsonBody(req)));
     }
@@ -171,7 +180,8 @@ async function route(req, res) {
     }
     if (action === 'reply' && m === 'POST') return send(res, 200, ops.reply(board, (await jsonBody(req)).text));
     if (action === 'attach' && m === 'POST') return send(res, 200, ops.attachFile(board, await jsonBody(req)));
-    if (action === 'clear-response' && m === 'POST') return send(res, 200, ops.clearResponse(board, (await jsonBody(req)).block_id));
+    if (action === 'clear-response' && m === 'POST') { const j = await jsonBody(req); return send(res, 200, ops.clearResponse(board, j.block_id, j.page)); }
+    if (action === 'remove-page' && m === 'POST') return send(res, 200, ops.removePage(board, (await jsonBody(req)).page));
     throw new OpError(404, 'unknown agent endpoint');
   }
 
@@ -196,12 +206,19 @@ async function route(req, res) {
       return send(res, 200, { ok: true });
     }
     if (action === 'respond' && m === 'POST') {
-      const { block_id: blockId, value } = await jsonBody(req);
-      const block = board.doc.blocks.find((x) => x.id === blockId);
-      if (!block || !INTERACTIVE.includes(block.type)) throw new OpError(404, 'no such choice/form block');
-      const r = validateResponse(block, value);
+      const { block_id: blockId, value, page, source } = await jsonBody(req);
+      const pg = page ? store.page(board, String(page)) : board.pages[0];
+      if (!pg) throw new OpError(404, 'no such page');
+      const block = pg.doc.blocks.find((x) => x.id === blockId);
+      const trust = store.settings.trust_mode;
+      // From agent HTML: an html block, or the HTML popup of any block (trust mode only).
+      const target = !block ? null
+        : source === 'popup' ? (trust && block.popup && block.popup.html ? { ...block, type: 'popup' } : null)
+        : INTERACTIVE.includes(block.type) || (trust && block.type === 'html') ? block : null;
+      if (!target) throw new OpError(404, 'no such choice/form block');
+      const r = validateResponse(target.type === 'popup' ? { type: 'html' } : target, value);
       if (r.error) throw new OpError(422, r.error);
-      store.respond(board, block, r.value);
+      store.respond(board, pg, target, r.value);
       return send(res, 200, { ok: true });
     }
     if (action === 'messages' && m === 'POST') {
@@ -216,7 +233,10 @@ async function route(req, res) {
     }
     if (action === 'render' && m === 'POST') {
       const r = await jsonBody(req);
-      store.render.set(sid, {
+      const pg = r.page ? store.page(board, String(r.page)) : board.pages[0];
+      if (!pg) throw new OpError(404, 'no such page');
+      if (!store.render.has(sid)) store.render.set(sid, new Map());
+      store.render.get(sid).set(pg.id, {
         rev: Number(r.rev) || 0,
         viewport: r.viewport && { w: Number(r.viewport.w) || 0, h: Number(r.viewport.h) || 0 },
         overflow: Array.isArray(r.overflow) ? r.overflow.slice(0, 30).map(String) : [],
@@ -267,6 +287,20 @@ function dirSize(dir) {
   return n;
 }
 
+// Render reports of all pages, merged for the admin list.
+function renderSummary(b) {
+  const m = store.render.get(b.session_id);
+  if (!m || !m.size) return null;
+  const reps = [...m.entries()];
+  const multi = b.pages.length > 1;
+  return {
+    at: reps.map(([, r]) => r.at).sort().pop(),
+    viewport: reps[reps.length - 1][1].viewport,
+    overflow: reps.flatMap(([pid, r]) => r.overflow.map((id) => (multi ? `${pid}/${id}` : id))),
+    shrunk: reps.flatMap(([pid, r]) => r.shrunk.map((x) => ({ ...x, id: multi ? `${pid}/${x.id}` : x.id }))),
+  };
+}
+
 function tailFile(file, lines) {
   try {
     const st = fs.statSync(file);
@@ -288,7 +322,8 @@ async function admin(req, res, u, action, m) {
       started_at: new Date(STARTED).toISOString(), uptime_s: Math.round((Date.now() - STARTED) / 1000),
       url: baseUrl(), mcp_url: `${baseUrl()}/mcp`, data_dir: DATA, log_file: path.join(DATA, 'server.log'),
       boards: all.length, archived: all.filter((b) => b.archived).length,
-      waiting: all.filter((b) => !b.archived && b.doc.status === 'waiting').length,
+      waiting: all.filter((b) => !b.archived && store.status(b) === 'waiting').length,
+      settings: store.settings,
       unread_by_agents: all.reduce((n, b) => n + b.inbox.filter((e) => !e.read_at).length, 0),
       mcp_sessions: mstats.sessions, mcp_bound: mstats.bound, mcp_active_boards: mstats.active.size,
       viewers: clients.size, memory_mb: Math.round(process.memoryUsage().rss / 1048576),
@@ -299,12 +334,15 @@ async function admin(req, res, u, action, m) {
     const rows = [...store.boards.values()].map((b) => ({
       ...store.summary(b),
       created_at: b.created_at, last_seen_at: b.last_seen_at || null,
-      blocks: b.doc.blocks.length, block_types: [...new Set(b.doc.blocks.map((x) => x.type))],
+      blocks: b.pages.reduce((n, pg) => n + pg.doc.blocks.length, 0),
+      block_types: [...new Set(b.pages.flatMap((pg) => pg.doc.blocks.map((x) => x.type)))],
+      page_list: b.pages.map((pg) => ({ id: pg.id, title: pg.title || pg.doc.title, rev: pg.rev })),
+      max_pages: store.maxPages(b), max_pages_override: b.max_pages || null,
       inbox_total: b.inbox.length, thread: b.thread.length,
-      responses: Object.keys(b.responses).length,
+      responses: b.pages.reduce((n, pg) => n + Object.keys(pg.responses).length, 0),
       bytes: boardFileSize(b) + dirSize(path.join(store.assetDir, b.file_key)),
       connected_at: mstats.active.has(b.session_id) ? new Date(mstats.active.get(b.session_id)).toISOString() : null,
-      render: store.render.get(b.session_id) || null,
+      render: renderSummary(b),
     })).sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
     return send(res, 200, { boards: rows });
   }
@@ -321,14 +359,50 @@ async function admin(req, res, u, action, m) {
       throw new OpError(422, e.message);
     }
   }
+  if (action === 'settings') {
+    if (m === 'GET') return send(res, 200, { settings: store.settings, page_cap: PAGE_CAP });
+    if (m === 'POST') return send(res, 200, { settings: store.setSettings(await jsonBody(req)), page_cap: PAGE_CAP });
+  }
   if (action === 'log' && m === 'GET') {
     const n = Math.max(10, Math.min(2000, Number(u.searchParams.get('lines')) || 300));
     return send(res, 200, { lines: tailFile(path.join(DATA, 'server.log'), n) });
   }
-  const rm = action.match(/^boards\/([^/]+)\/(raw|delete|archive)$/);
+  const rm = action.match(/^boards\/([^/]+)\/(raw|delete|archive|max-pages|history|restore)$/);
   if (rm) {
     const sid = decodeURIComponent(rm[1]);
     const b = userBoard(sid);
+    if (rm[2] === 'max-pages' && m === 'POST') {
+      store.setMaxPages(b, (await jsonBody(req)).max_pages);
+      return send(res, 200, { ok: true, max_pages: store.maxPages(b), max_pages_override: b.max_pages || null });
+    }
+    if (rm[2] === 'history' && m === 'GET') {
+      const pg = store.page(b, u.searchParams.get('page') || b.pages[0].id);
+      if (!pg) throw new OpError(404, 'no such page');
+      const list = store.readHistory(b, pg.id);
+      const rev = u.searchParams.get('rev');
+      if (rev) {
+        const v = list.find((x) => String(x.rev) === rev);
+        if (!v) throw new OpError(404, 'that version is no longer kept');
+        return send(res, 200, { page: pg.id, ...v, current: pg.rev === v.rev });
+      }
+      return send(res, 200, {
+        page: pg.id, current_rev: pg.rev,
+        versions: list.map((v) => ({ rev: v.rev, at: v.at, source: v.source, title: v.doc.title, status: v.doc.status, blocks: v.doc.blocks.length })).reverse(),
+      });
+    }
+    if (rm[2] === 'restore' && m === 'POST') {
+      const { page, rev } = await jsonBody(req);
+      const pg = store.page(b, String(page || ''));
+      if (!pg) throw new OpError(404, 'no such page');
+      const v = store.readHistory(b, pg.id).find((x) => x.rev === Number(rev));
+      if (!v) throw new OpError(404, 'that version is no longer kept');
+      const { doc, errors } = validateDoc(v.doc, { trust: store.settings.trust_mode });
+      if (errors.length) throw new OpError(422, `this version cannot be restored under the current settings: ${errors[0]}`, { errors });
+      store.setDoc(b, pg, doc, 'restore');
+      store.pushEvent(b, { kind: 'restore', page: pg.id, value: { restored_rev: v.rev, note: `The user restored page "${pg.id}" to an earlier version (rev ${v.rev}) from the admin panel. Read it with get_board before changing that page.` } });
+      store.wake(b.session_id);
+      return send(res, 200, { ok: true, rev: b.rev });
+    }
     if (rm[2] === 'raw' && m === 'GET') {
       const { token, ...rest } = b; // never expose the agent token
       return send(res, 200, rest);

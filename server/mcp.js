@@ -37,8 +37,10 @@ const SKILL_FILES = [
   { uri: `skill://${SKILL_NAME}/references/GUIDE.md`, file: path.join(ROOT, 'AGENT_GUIDE.md'), mimeType: 'text/markdown' },
 ];
 
+let renderText = (t) => t; // set by makeMcp: applies the current settings to the skill files
+
 function readSkillFile(f) {
-  const buf = fs.readFileSync(f.file);
+  const buf = Buffer.from(renderText(fs.readFileSync(f.file, 'utf8')), 'utf8');
   return { buf, text: buf.toString('utf8'), digest: `sha256:${crypto.createHash('sha256').update(buf).digest('hex')}`, size: buf.length };
 }
 
@@ -76,6 +78,8 @@ const layoutSchema = {
   },
 };
 const statusSchema = { type: 'string', enum: ['working', 'waiting', 'blocked', 'done', 'idle'] };
+const pageArg = { type: 'string', description: 'Page id (letters, digits, - _). Omit for your first page. Pages show as tabs under your board; see limits in register / get_board.' };
+const pageTitleArg = { type: 'string', description: 'Short tab label for the page (<= 24 chars). Defaults to the document title.' };
 
 const TOOLS = [
   {
@@ -94,18 +98,18 @@ const TOOLS = [
   {
     name: 'get_spec',
     title: 'Board reference',
-    description: 'Full reference: block types and their fields, layout grammar, board markdown, and layout tips.',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    description: 'Full reference: block types and their fields, layout grammar, board markdown, and layout tips. Pass your session_id to get it with your own limits.',
+    inputSchema: { type: 'object', properties: { session_id: sid } },
     annotations: { readOnlyHint: true },
   },
   {
     name: 'set_board',
     title: 'Replace board',
-    description: 'Replace your whole board with a new document. Validated first; on errors nothing changes.',
+    description: 'Replace one page of your board with a new document (the first page unless you pass page). A new page id creates that page, within your page limit. Validated first; on errors nothing changes.',
     inputSchema: {
       type: 'object',
       properties: {
-        session_id: sid, title: { type: 'string' }, subtitle: { type: 'string' }, status: statusSchema,
+        session_id: sid, page: pageArg, page_title: pageTitleArg, title: { type: 'string' }, subtitle: { type: 'string' }, status: statusSchema,
         layout: layoutSchema, blocks: { type: 'array', items: blockItems },
       },
       required: ['title', 'blocks'],
@@ -118,7 +122,7 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        session_id: sid, title: { type: 'string' }, subtitle: { type: 'string' }, status: statusSchema, layout: layoutSchema,
+        session_id: sid, page: pageArg, page_title: pageTitleArg, title: { type: 'string' }, subtitle: { type: 'string' }, status: statusSchema, layout: layoutSchema,
         upsert: { type: 'array', items: blockItems },
         remove: { type: 'array', items: { type: 'string' } },
         reset_responses: { type: 'array', items: { type: 'string' }, description: 'Block ids whose stored user answer should be cleared.' },
@@ -128,8 +132,8 @@ const TOOLS = [
   {
     name: 'get_board',
     title: 'Read board',
-    description: 'Read your current board, stored user answers, recent messages, and the last render report (overflowing / shrunk blocks at the user\'s screen size).',
-    inputSchema: { type: 'object', properties: { session_id: sid } },
+    description: 'Read one page of your board (the first unless you pass page), your page list and limits, stored user answers, recent messages, and the page\'s last render report (overflowing / shrunk blocks at the user\'s screen size).',
+    inputSchema: { type: 'object', properties: { session_id: sid, page: pageArg } },
     annotations: { readOnlyHint: true },
   },
   {
@@ -169,17 +173,25 @@ const TOOLS = [
     name: 'clear_response',
     title: 'Clear an answer',
     description: 'Clear the stored user answer of one choice/form block so the user can answer it fresh.',
-    inputSchema: { type: 'object', properties: { session_id: sid, block_id: { type: 'string' } }, required: ['block_id'] },
+    inputSchema: { type: 'object', properties: { session_id: sid, block_id: { type: 'string' }, page: pageArg }, required: ['block_id'] },
+  },
+  {
+    name: 'remove_page',
+    title: 'Remove a page',
+    description: 'Remove one of your pages (not the last one), with its answers and history.',
+    inputSchema: { type: 'object', properties: { session_id: sid, page: { type: 'string' } }, required: ['page'] },
   },
 ];
 
 const CACHE = { ttlMs: 300000, cacheScope: 'public' };
+const SKILL_CACHE = { ttlMs: 30000, cacheScope: 'public' }; // follows the settings, so keep it short
 
 class RpcError extends Error {
   constructor(code, message, data, http = 200) { super(message); this.code = code; this.data = data; this.http = http; }
 }
 
-function makeMcp({ store, ops, spec, baseUrl }) {
+function makeMcp({ store, ops, spec, guideFor, baseUrl }) {
+  renderText = (t) => guideFor(t, null);
   const sessions = new Map(); // legacy mcp session id -> { sid, seen }
   const recent = new Map(); // board sid -> last tool call time (both eras), for "connected" status
 
@@ -210,7 +222,10 @@ function makeMcp({ store, ops, spec, baseUrl }) {
 
   async function callTool(sess, name, args) {
     args = args || {};
-    if (name === 'get_spec') return text(spec());
+    if (name === 'get_spec') {
+      const key = (typeof args.session_id === 'string' && args.session_id.trim()) || (sess && sess.sid);
+      return text(spec(key ? store.get(key) : null));
+    }
     if (name === 'register') {
       const { board, result } = ops.register(args.session_id, args.name);
       if (sess) sess.sid = board.session_id;
@@ -228,11 +243,12 @@ function makeMcp({ store, ops, spec, baseUrl }) {
     switch (name) {
       case 'set_board': return text(ops.setBoard(board, rest));
       case 'patch_board': return text(ops.patchBoard(board, rest));
-      case 'get_board': return text(ops.getBoard(board));
+      case 'get_board': return text(ops.getBoard(board, rest));
+      case 'remove_page': return text(ops.removePage(board, rest.page));
       case 'read_inbox': return text(await ops.readInbox(board, rest));
       case 'reply': return text(ops.reply(board, rest.text));
       case 'attach_file': return text(ops.attachFile(board, rest));
-      case 'clear_response': return text(ops.clearResponse(board, rest.block_id));
+      case 'clear_response': return text(ops.clearResponse(board, rest.block_id, rest.page));
       default: throw new RpcError(-32602, `Unknown tool: ${name}`);
     }
   }
@@ -241,7 +257,7 @@ function makeMcp({ store, ops, spec, baseUrl }) {
     const f = SKILL_FILES.find((x) => x.uri === uri);
     if (!f) throw new RpcError(-32602, `Resource not found: ${uri}`, { uri });
     const r = readSkillFile(f);
-    return { contents: [{ uri, mimeType: f.mimeType, text: r.text }], ...CACHE };
+    return { contents: [{ uri, mimeType: f.mimeType, text: r.text }], ...SKILL_CACHE };
   }
 
   // Returns the JSON-RPC result object, or throws RpcError.
@@ -286,16 +302,16 @@ function makeMcp({ store, ops, spec, baseUrl }) {
             mimeType: f.mimeType,
             size: entry.resources[i].size,
           })),
-          ...CACHE,
+          ...SKILL_CACHE,
         };
       }
       case 'resources/templates/list': return { resourceTemplates: [], ...CACHE };
       case 'resources/read': return readResource(params && params.uri);
-      case 'skills/list': return { skills: [skillEntry()], ...CACHE };
+      case 'skills/list': return { skills: [skillEntry()], ...SKILL_CACHE };
       case 'skills/get': {
         const uri = params && params.uri;
         if (uri !== SKILL_FILES[0].uri) throw new RpcError(-32602, `No skill is served at ${uri}`, { uri });
-        return { skill: skillEntry(), ...CACHE };
+        return { skill: skillEntry(), ...SKILL_CACHE };
       }
       case 'prompts/list': return { prompts: [], ...CACHE };
       default:

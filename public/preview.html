@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>版本預覽</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@300;400;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+  /* Read-only preview of one stored version, drawn like the board at the size it is shown. */
+  html, body { background: #17120e; }
+  #frame { position: absolute; inset: 0; padding: 10px; border-radius: 0; }
+  #board form, #board button, #board input, #board select, #board textarea { pointer-events: none; }
+</style>
+</head>
+<body>
+<main id="frame"><section id="board"></section></main>
+<script type="module" src="preview.js"></script>
+</body>
+</html>

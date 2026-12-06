@@ -20,13 +20,18 @@
     <section id="board" aria-live="polite"></section>
   </main>
   <footer id="ledge">
-    <div class="chalks" aria-hidden="true"><i class="c1"></i><i class="c2"></i><i class="c3"></i></div>
-    <button id="btn-thread" class="ledge-btn" type="button" disabled>留言給 agent <span class="count" hidden></span></button>
-    <div class="ledge-info" id="ledge-info"></div>
-    <button id="btn-archived" class="ledge-btn ghost" type="button">已封存</button>
-    <a id="btn-admin" class="ledge-btn ghost" href="/admin.html" title="管理面板">管理</a>
-    <button id="btn-archive" class="ledge-btn eraser" type="button" disabled title="封存這塊黑板">封存</button>
-    <span id="conn" class="conn" title="連線狀態"></span>
+    <div class="ledge-side">
+      <div class="chalks" aria-hidden="true"><i class="c1"></i><i class="c2"></i><i class="c3"></i></div>
+      <button id="btn-thread" class="ledge-btn" type="button" disabled>留言給 agent <span class="count" hidden></span></button>
+      <div class="ledge-info" id="ledge-info"></div>
+    </div>
+    <nav id="pages" aria-label="這個 agent 的頁面" hidden></nav>
+    <div class="ledge-side right">
+      <button id="btn-archived" class="ledge-btn ghost" type="button">已封存</button>
+      <a id="btn-admin" class="ledge-btn ghost" href="/admin.html" title="管理面板">管理</a>
+      <button id="btn-archive" class="ledge-btn eraser" type="button" disabled title="封存這塊黑板">封存</button>
+      <span id="conn" class="conn" title="連線狀態"></span>
+    </div>
   </footer>
 </div>
 <aside id="drawer" hidden>

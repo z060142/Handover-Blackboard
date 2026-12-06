@@ -3,7 +3,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const STATUS = { working: '進行中', waiting: '等你回覆', blocked: '卡住', done: '完成', idle: '閒置' };
 
-const state = { status: null, boards: [], filter: 'active', q: '', tab: 'overview', sheet: null };
+const state = { status: null, boards: [], filter: 'active', q: '', tab: 'overview', sheet: null, hist: null };
 
 async function api(path, opt = {}) {
   const r = await fetch(path, { ...opt, headers: { 'Content-Type': 'application/json' }, body: opt.body ? JSON.stringify(opt.body) : undefined });
@@ -71,6 +71,8 @@ async function refresh() {
     renderBoards();
     renderConnect();
     renderAbout();
+    renderPerms();
+    if (state.hist) refreshHist();
   } catch (e) { toast(`讀取失敗：${e.message}`, true); }
 }
 
@@ -134,7 +136,7 @@ function filtered() {
 function renderBoards() {
   const rows = filtered();
   $('#count').textContent = `${rows.length} / ${state.boards.length} 塊`;
-  if (!rows.length) { $('#rows').innerHTML = '<tr class="empty-row"><td colspan="11">沒有符合的黑板</td></tr>'; return; }
+  if (!rows.length) { $('#rows').innerHTML = '<tr class="empty-row"><td colspan="12">沒有符合的黑板</td></tr>'; return; }
   $('#rows').innerHTML = rows.map((b) => {
     const conn = b.connected_at ? `<span class="badge ok" title="最後呼叫 ${esc(rel(b.connected_at))}">連線中</span>` : '<span class="badge off">離線</span>';
     const r = b.render;
@@ -146,6 +148,7 @@ function renderBoards() {
       <td title="${esc(STATUS[b.status] || b.status)}"><span class="dot ${esc(b.status)}"></span></td>
       <td class="who"><b>${esc(b.name)}</b><span>${esc(b.title)}</span></td>
       <td><span class="sid" data-act="copy-sid" title="點擊複製：${esc(b.session_id)}">${esc(b.session_id.length > 18 ? `${b.session_id.slice(0, 18)}…` : b.session_id)}</span></td>
+      <td class="num"><button type="button" class="link" data-act="pages" title="頁面與歷史紀錄">${b.pages}/${b.max_pages}${b.max_pages_override ? '*' : ''}</button></td>
       <td class="num">${b.blocks}</td>
       <td class="num">${b.unread_by_agent ? `<span class="badge hot">${b.unread_by_agent}</span>` : '0'}</td>
       <td class="num">${b.thread}</td>
@@ -155,6 +158,7 @@ function renderBoards() {
       <td class="num">${bytes(b.bytes)}</td>
       <td class="actions">
         <button type="button" data-act="open">開啟</button>
+        <button type="button" data-act="pages">歷史</button>
         <button type="button" data-act="raw">JSON</button>
         <button type="button" data-act="archive">${b.archived ? '取消封存' : '封存'}</button>
         <button type="button" data-act="delete" class="danger">刪除</button>
@@ -183,6 +187,7 @@ $('#rows').addEventListener('click', async (e) => {
       case 'copy-sid': await navigator.clipboard.writeText(sid); toast('已複製 session id'); break;
       case 'open': location.href = `/#/b/${enc}`; break;
       case 'raw': openSheet(sid); break;
+      case 'pages': openHist(sid); break;
       case 'archive':
         await api(`/api/admin/boards/${enc}/archive`, { method: 'POST', body: { archived: !b.archived } });
         toast(b.archived ? '已取消封存' : '已封存');
@@ -196,6 +201,94 @@ $('#rows').addEventListener('click', async (e) => {
     }
   } catch (err) { toast(err.message, true); }
 });
+
+// ---------- agent permissions (global) ----------
+function renderPerms() {
+  const s = state.status && state.status.settings;
+  if (!s) return;
+  if (document.activeElement !== $('#opt-pages')) $('#opt-pages').value = s.max_pages;
+  $('#opt-trust').checked = s.trust_mode;
+}
+$('#btn-pages').addEventListener('click', async () => {
+  const n = Math.round(Number($('#opt-pages').value));
+  if (!(n >= 1 && n <= 10)) return toast('頁數要在 1 到 10 之間', true);
+  try {
+    await api('/api/admin/settings', { method: 'POST', body: { max_pages: n } });
+    toast(`每個 agent 最多 ${n} 個頁面；已經超過的頁面會保留，但不能再新增`);
+  } catch (e) { toast(e.message, true); }
+});
+$('#opt-trust').addEventListener('change', async (e) => {
+  const on = e.target.checked;
+  if (on && !await confirmBox('開啟放權模式？agent 可以在黑板上放自己寫的 HTML 和 JavaScript（在隔離的 iframe 裡執行），也可以替區塊加上 popup。只建議在你信任這些 agent 時開啟。')) { e.target.checked = false; return; }
+  try {
+    await api('/api/admin/settings', { method: 'POST', body: { trust_mode: on } });
+    toast(on ? '已開啟放權模式' : '已關閉放權模式，agent 的 HTML 區塊會改成提示文字');
+  } catch (err) { toast(err.message, true); e.target.checked = !on; }
+});
+
+// ---------- pages & history ----------
+async function openHist(sid) {
+  state.hist = { sid, page: null, rev: null };
+  $('#hist').hidden = false;
+  await refreshHist();
+}
+async function refreshHist() {
+  const h = state.hist;
+  const b = state.boards.find((x) => x.session_id === h.sid);
+  if (!b) { closeHist(); return; }
+  if (!h.page || !b.page_list.some((p) => p.id === h.page)) h.page = b.page_list[0].id;
+  $('#hist-title').textContent = `${b.name} · 頁面與歷史紀錄`;
+  $('#hist-page').innerHTML = b.page_list.map((p) => `<option value="${esc(p.id)}" ${p.id === h.page ? 'selected' : ''}>${esc(p.title || p.id)}（${esc(p.id)}）</option>`).join('');
+  const global = state.status.settings.max_pages;
+  $('#hist-limit').innerHTML = `<option value="">跟隨全域（${global}）</option>`
+    + Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}" ${b.max_pages_override === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('');
+  try {
+    const r = await api(`/api/admin/boards/${encodeURIComponent(h.sid)}/history?page=${encodeURIComponent(h.page)}`);
+    h.versions = r.versions;
+    h.current = r.current_rev;
+    if (!h.rev || !r.versions.some((v) => v.rev === h.rev)) h.rev = r.versions[0] ? r.versions[0].rev : null;
+    renderHistList();
+  } catch (e) { toast(e.message, true); }
+}
+function renderHistList() {
+  const h = state.hist;
+  const SRC = { restore: '還原', agent: '' };
+  $('#hist-list').innerHTML = h.versions.length ? h.versions.map((v) => `<li data-rev="${v.rev}" class="${v.rev === h.rev ? 'on' : ''}">
+      <b>rev ${v.rev}</b>${v.rev === h.current ? '<i class="cur">目前</i>' : ''}${SRC[v.source] ? `<i class="src">${SRC[v.source]}</i>` : ''}
+      <span>${esc(new Date(v.at).toLocaleString('zh-TW'))} · ${esc(rel(v.at))}</span>
+      <span>${esc(v.title || '（無標題）')} · ${v.blocks} 個區塊 · ${esc(STATUS[v.status] || v.status)}</span></li>`).join('')
+    : '<li class="muted">這個頁面還沒有歷史紀錄（1.1 之後的更新才會記錄）</li>';
+  const v = h.versions.find((x) => x.rev === h.rev);
+  $('#hist-info').textContent = v ? `rev ${v.rev} · ${new Date(v.at).toLocaleString('zh-TW')}${v.rev === h.current ? ' · 目前顯示中的版本' : ''}` : '';
+  $('#hist-restore').disabled = !v || v.rev === h.current;
+  const src = v ? `/preview.html?sid=${encodeURIComponent(h.sid)}&page=${encodeURIComponent(h.page)}&rev=${v.rev}` : 'about:blank';
+  if ($('#hist-frame').getAttribute('src') !== src) $('#hist-frame').setAttribute('src', src);
+}
+function closeHist() { state.hist = null; $('#hist').hidden = true; $('#hist-frame').setAttribute('src', 'about:blank'); }
+$('#hist [data-close]').addEventListener('click', closeHist);
+$('#hist-list').addEventListener('click', (e) => {
+  const li = e.target.closest('li[data-rev]');
+  if (!li) return;
+  state.hist.rev = Number(li.dataset.rev);
+  renderHistList();
+});
+$('#hist-page').addEventListener('change', (e) => { state.hist.page = e.target.value; state.hist.rev = null; refreshHist(); });
+$('#hist-limit').addEventListener('change', async (e) => {
+  try {
+    const r = await api(`/api/admin/boards/${encodeURIComponent(state.hist.sid)}/max-pages`, { method: 'POST', body: { max_pages: e.target.value ? Number(e.target.value) : null } });
+    toast(`這個 agent 最多 ${r.max_pages} 個頁面`);
+  } catch (err) { toast(err.message, true); }
+});
+$('#hist-restore').addEventListener('click', async () => {
+  const h = state.hist;
+  if (!await confirmBox(`把「${h.page}」頁還原成 rev ${h.rev}？目前的內容會被取代（仍保留在歷史紀錄裡），agent 會收到通知。`)) return;
+  try {
+    await api(`/api/admin/boards/${encodeURIComponent(h.sid)}/restore`, { method: 'POST', body: { page: h.page, rev: h.rev } });
+    h.rev = null;
+    toast('已還原');
+  } catch (err) { toast(err.message, true); }
+});
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && state.hist && $('#confirm').hidden) closeHist(); });
 
 // ---------- raw JSON sheet ----------
 async function openSheet(sid) {
@@ -248,7 +341,7 @@ function renderAbout() {
     ['版本', esc(s.version)],
     ['執行環境', `Node ${esc(s.node)}${s.electron ? ` · Electron ${esc(s.electron)}` : ''}`],
     ['模式', s.electron ? '桌面程式' : '獨立服務'],
-    ['黑板類型', '16 種區塊 · 宣告式排版'],
+    ['黑板類型', '17 種區塊 · 宣告式排版 · 每個 agent 最多 10 頁'],
   ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
 }
 document.addEventListener('click', (e) => {

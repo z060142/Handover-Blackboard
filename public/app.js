@@ -1,4 +1,4 @@
-import { blockHtml, threadHtml, inline, esc } from './render.js';
+import { blockHtml, threadHtml, inline, esc, md, htmlDoc, gridStyle } from './render.js';
 import { openViewer, openSvgElement } from './zoom.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -15,10 +15,12 @@ const state = {
   list: [],
   boards: new Map(), // sid -> full board
   current: null,
+  page: new Map(), // sid -> selected page id
   showArchived: false,
   drafts: new Map(),
   editing: new Set(),
   seen: JSON.parse(localStorage.getItem('hb.seen') || '{}'),
+  seenPage: JSON.parse(localStorage.getItem('hb.seenp') || '{}'), // "sid#page" -> page rev
   lastReport: new Map(),
 };
 
@@ -54,6 +56,13 @@ async function loadBoard(sid) {
   renderPlates();
 }
 
+// The page shown for a board: the one picked last, else the first.
+function curPage(b) {
+  if (!b) return null;
+  return b.pages.find((p) => p.id === state.page.get(b.session_id)) || b.pages[0];
+}
+const pkey = () => { const b = state.boards.get(state.current); const pg = curPage(b); return `${state.current}#${pg ? pg.id : ''}`; };
+
 function visibleList() { return state.list.filter((b) => !!b.archived === state.showArchived); }
 function sidFromHash() { const m = location.hash.match(/^#\/b\/(.+)$/); return m ? decodeURIComponent(m[1]) : null; }
 
@@ -62,6 +71,9 @@ function markSeen(sid) {
   if (!b) return;
   state.seen[sid] = b.rev;
   localStorage.setItem('hb.seen', JSON.stringify(state.seen));
+  const pg = curPage(b);
+  state.seenPage[`${sid}#${pg.id}`] = pg.rev;
+  localStorage.setItem('hb.seenp', JSON.stringify(state.seenPage));
 }
 
 function select(sid) {
@@ -83,6 +95,7 @@ function connect() {
   es.onmessage = (e) => {
     const ev = JSON.parse(e.data);
     if (ev.type !== 'board') return;
+    if (ev.kind === 'settings') { if (state.current) loadBoard(state.current); return; }
     if (ev.kind === 'removed') { state.boards.delete(ev.sid); if (state.current === ev.sid) state.current = null; loadList(); return; }
     refreshList();
     if (ev.sid === state.current) loadBoard(ev.sid);
@@ -159,18 +172,6 @@ function relTime(iso) {
   return `${Math.round(s / 86400)} 天前`;
 }
 
-function gridStyle(doc) {
-  const L = doc.layout || {};
-  const gap = { tight: '0.6rem', normal: '1rem', loose: '1.6rem' }[L.gap || 'normal'];
-  const tr = (t) => (/fr$/.test(t) ? `minmax(0,${t})` : t);
-  if (L.areas && L.areas.length) {
-    return `grid-template-areas:${L.areas.map((r) => `'${r}'`).join(' ')};grid-template-columns:${L.cols.map(tr).join(' ')};grid-template-rows:${L.rows.map(tr).join(' ')};gap:${gap}`;
-  }
-  const n = doc.blocks.length || 1;
-  const cols = n <= 3 ? n : n <= 4 ? 2 : 3;
-  const rows = Math.ceil(n / cols);
-  return `grid-template-columns:repeat(${cols},minmax(0,1fr));grid-template-rows:repeat(${rows},minmax(0,1fr));gap:${gap}`;
-}
 
 function emptyHtml() {
   const origin = location.origin;
@@ -205,13 +206,13 @@ function renderBoard() {
   const b = state.current && state.boards.get(state.current);
   $('#btn-thread').disabled = !b;
   $('#btn-archive').disabled = !b;
-  if (!b) { root.innerHTML = emptyHtml(); $('#ledge-info').textContent = ''; return; }
+  if (!b) { root.innerHTML = emptyHtml(); root.dataset.page = ''; $('#ledge-info').textContent = ''; renderPages(null); return; }
   const focus = captureFocus();
-  const doc = b.doc;
+  const pg = curPage(b);
+  const doc = pg.doc;
   const st = STATUS[doc.status] || STATUS.idle;
-  const ctx = { board: b, sid: b.session_id, drafts: state.drafts, editing: state.editing, useAreas: !!(doc.layout && doc.layout.areas && doc.layout.areas.length) };
-  root.innerHTML = `
-    <header class="board-head">
+  const ctx = { board: b, sid: pkey(), responses: pg.responses, trust: !!b.trust, drafts: state.drafts, editing: state.editing, useAreas: !!(doc.layout && doc.layout.areas && doc.layout.areas.length) };
+  const head = `<header class="board-head">
       <div class="bh-main">
         <h1 class="chalk-title">${inline(doc.title || b.name)}</h1>
         ${doc.subtitle ? `<div class="bh-sub">${inline(doc.subtitle)}</div>` : ''}
@@ -220,17 +221,67 @@ function renderBoard() {
         <span class="status ${st.cls}">${st.label}</span>
         <span class="bh-meta"><b>${esc(b.name)}</b> · <span class="sid" title="${esc(b.session_id)}">${esc(b.session_id.slice(0, 8))}</span> · <span data-rel="${esc(b.updated_at)}">${relTime(b.updated_at)}</span></span>
       </div>
-    </header>
-    <div class="grid" style="${gridStyle(doc)}">
-      ${doc.blocks.length ? doc.blocks.map((x) => blockHtml(x, ctx)).join('') : '<div class="board-blank">（agent 已註冊，黑板還沒寫東西）</div>'}
+    </header>`;
+  const blocks = doc.blocks.map((x) => [x.id, blockHtml(x, ctx)]);
+  const grid = $('.grid', root);
+  const ids = blocks.map(([id]) => id).join('\n');
+  // Same page with the same blocks in the same order: replace only the blocks whose markup
+  // changed. Unchanged blocks keep their DOM, so agent HTML (iframes) keeps running instead of
+  // reloading on every update, and half-typed input stays where it is.
+  if (grid && blocks.length && root.dataset.page === ctx.sid && grid.dataset.ids === ids) {
+    $('.board-head', root).outerHTML = head;
+    grid.setAttribute('style', gridStyle(doc));
+    blocks.forEach(([, html], i) => {
+      const el = grid.children[i];
+      if (el._html === html) return;
+      const t = document.createElement('template');
+      t.innerHTML = html.trim();
+      const fresh = t.content.firstElementChild;
+      fresh._html = html;
+      el.replaceWith(fresh);
+    });
+  } else {
+    root.innerHTML = `${head}<div class="grid" style="${gridStyle(doc)}">
+      ${blocks.length ? blocks.map(([, html]) => html).join('') : '<div class="board-blank">（agent 已註冊，黑板還沒寫東西）</div>'}
     </div>`;
+    root.dataset.page = ctx.sid;
+    const g = $('.grid', root);
+    g.dataset.ids = ids;
+    if (blocks.length) [...g.children].forEach((el, i) => { el._html = blocks[i][1]; });
+  }
   root.classList.toggle('archived', !!b.archived);
   $('#btn-archive').textContent = b.archived ? '取消封存' : '封存';
   restoreFocus(focus);
+  renderPages(b);
   renderLedge(b);
   renderDrawer();
   scheduleFit();
 }
+
+// ---------- pages (tabs under the board) ----------
+function renderPages(b) {
+  const el = $('#pages');
+  if (!b || b.pages.length < 2) { el.hidden = true; el.innerHTML = ''; return; }
+  const cur = curPage(b);
+  el.hidden = false;
+  el.innerHTML = b.pages.map((pg) => {
+    const st = STATUS[pg.doc.status] || STATUS.idle;
+    const unseen = pg !== cur && (state.seenPage[`${b.session_id}#${pg.id}`] ?? -1) < pg.rev;
+    return `<button type="button" class="page-tab ${st.cls}${pg === cur ? ' active' : ''}" data-page="${esc(pg.id)}" title="${esc(pg.doc.title || pg.id)} · ${st.label}">
+      <span class="dot"></span><span class="plate-name">${esc(pg.title || pg.doc.title || pg.id)}</span>${unseen ? '<span class="new">新</span>' : ''}</button>`;
+  }).join('');
+}
+function selectPage(id) {
+  const b = state.boards.get(state.current);
+  if (!b || curPage(b).id === id) return;
+  state.page.set(b.session_id, id);
+  markSeen(b.session_id);
+  renderBoard();
+}
+$('#pages').addEventListener('click', (e) => {
+  const t = e.target.closest('.page-tab');
+  if (t) selectPage(t.dataset.page);
+});
 
 function renderLedge(b) {
   const agentMsgs = b.thread.filter((m) => m.from === 'agent');
@@ -255,6 +306,13 @@ function fitAll() {
   const shrunk = [];
   for (const blk of document.querySelectorAll('#board .blk')) {
     if (blk.classList.contains('blk-image') || blk.classList.contains('blk-svg')) continue;
+    if (blk.classList.contains('blk-html')) {
+      const f = blk.querySelector('iframe.html-frame');
+      const over = f && f.dataset.over === '1';
+      blk.classList.toggle('cut', false);
+      if (over) overflow.push(blk.dataset.id);
+      continue;
+    }
     if (blk.classList.contains('blk-flow')) {
       // Vector: always fits; report when the scale-down makes its text hard to read.
       const svg = blk.querySelector('svg.flow');
@@ -335,10 +393,11 @@ function fitThread(blk) {
 
 function report(b, overflow, shrunk) {
   const viewport = { w: innerWidth, h: innerHeight };
-  const key = JSON.stringify([b.rev, viewport, overflow, shrunk]);
-  if (state.lastReport.get(b.session_id) === key) return;
-  state.lastReport.set(b.session_id, key);
-  api(`/api/boards/${encodeURIComponent(b.session_id)}/render`, { method: 'POST', body: { rev: b.rev, viewport, overflow, shrunk } }).catch(() => {});
+  const pg = curPage(b);
+  const key = JSON.stringify([pg.rev, viewport, overflow, shrunk]);
+  if (state.lastReport.get(`${b.session_id}#${pg.id}`) === key) return;
+  state.lastReport.set(`${b.session_id}#${pg.id}`, key);
+  api(`/api/boards/${encodeURIComponent(b.session_id)}/render`, { method: 'POST', body: { page: pg.id, rev: pg.rev, viewport, overflow, shrunk } }).catch(() => {});
 }
 
 let resizeT;
@@ -347,7 +406,8 @@ $('#board').addEventListener('load', (e) => { if (e.target.tagName === 'IMG') sc
 
 // ---------- interactions ----------
 const board = $('#board');
-const dkey = (blockId, name) => `${state.current}|${blockId}|${name}`;
+const dkey = (blockId, name) => `${pkey()}|${blockId}|${name}`;
+const curPageId = () => curPage(state.boards.get(state.current))?.id;
 
 board.addEventListener('input', (e) => {
   const t = e.target;
@@ -367,6 +427,8 @@ board.addEventListener('submit', async (e) => {
   const form = e.target;
   const blk = form.closest('[data-id]');
   const sid = state.current;
+  const page = curPageId();
+  const editKey = pkey();
   const blockId = blk.dataset.id;
   const btn = form.querySelector('button[type=submit]');
   try {
@@ -374,7 +436,7 @@ board.addEventListener('submit', async (e) => {
     if (form.dataset.kind === 'choice') {
       const selected = [...form.querySelectorAll('input[name=sel]:checked')].map((x) => x.value);
       const other = form.querySelector('[name=__other]');
-      await api(`/api/boards/${encodeURIComponent(sid)}/respond`, { method: 'POST', body: { block_id: blockId, value: { selected, other: other ? other.value : undefined } } });
+      await api(`/api/boards/${encodeURIComponent(sid)}/respond`, { method: 'POST', body: { page, block_id: blockId, value: { selected, other: other ? other.value : undefined } } });
       clearDrafts(blockId);
     } else if (form.dataset.kind === 'form') {
       const value = {};
@@ -383,7 +445,7 @@ board.addEventListener('submit', async (e) => {
         else if (el.type === 'checkbox') value[el.name] = el.checked;
         else value[el.name] = el.value;
       }
-      await api(`/api/boards/${encodeURIComponent(sid)}/respond`, { method: 'POST', body: { block_id: blockId, value } });
+      await api(`/api/boards/${encodeURIComponent(sid)}/respond`, { method: 'POST', body: { page, block_id: blockId, value } });
       clearDrafts(blockId);
     } else if (form.dataset.kind === 'message') {
       const input = form.querySelector('[name=text]');
@@ -392,7 +454,7 @@ board.addEventListener('submit', async (e) => {
       state.drafts.delete(dkey(blockId, '__msg'));
       input.value = '';
     }
-    state.editing.delete(`${sid}|${blockId}`);
+    state.editing.delete(`${editKey}|${blockId}`);
   } catch (err) {
     toast(err.message, blk);
   } finally {
@@ -401,7 +463,7 @@ board.addEventListener('submit', async (e) => {
 });
 
 function clearDrafts(blockId) {
-  const prefix = `${state.current}|${blockId}|`;
+  const prefix = `${pkey()}|${blockId}|`;
   for (const k of [...state.drafts.keys()]) if (k.startsWith(prefix)) state.drafts.delete(k);
 }
 
@@ -417,11 +479,12 @@ board.addEventListener('click', (e) => {
   const act = e.target.closest('[data-act]');
   const blk = e.target.closest('[data-id]');
   if (act && blk) {
-    const key = `${state.current}|${blk.dataset.id}`;
+    const key = `${pkey()}|${blk.dataset.id}`;
     if (act.dataset.act === 'edit-response') { state.editing.add(key); renderBoard(); }
     if (act.dataset.act === 'cancel-edit') { state.editing.delete(key); clearDrafts(blk.dataset.id); renderBoard(); }
     if (act.dataset.act === 'expand') openModal(blk);
     if (act.dataset.act === 'open-thread') openDrawer();
+    if (act.dataset.act === 'popup') openPopup(blk.dataset.id);
     return;
   }
   const img = e.target.closest('img[data-zoom]');
@@ -445,6 +508,39 @@ function openModal(blk) {
   m.hidden = false;
 }
 const openImage = openViewer;
+
+// Trust mode: a block's popup (markdown, or HTML in the same sandbox as html blocks).
+function openPopup(blockId) {
+  const b = state.boards.get(state.current);
+  const blk = b && b.trust && curPage(b).doc.blocks.find((x) => x.id === blockId);
+  if (!blk || !blk.popup) return;
+  const p = blk.popup;
+  const inner = $('#modal .modal-inner');
+  inner.innerHTML = `<p class="modal-hint">按 Esc 或點背景關閉</p><div class="popup${p.html ? ' popup-html' : ''}">
+    ${p.title || blk.title ? `<h2 class="popup-title">${inline(p.title || blk.title)}</h2>` : ''}
+    ${p.html ? `<iframe class="html-frame popup-frame" sandbox="allow-scripts" srcdoc="${esc(htmlDoc(p.html, { scroll: true }))}" data-block="${esc(blockId)}"></iframe>` : `<div class="md">${md(p.md)}</div>`}
+  </div>`;
+  $('#modal').hidden = false;
+}
+
+// Messages from agent HTML (html blocks and popups): only from our own sandboxed frames.
+addEventListener('message', (e) => {
+  const d = e.data;
+  if (!d || d.__hb !== 1) return;
+  const frame = [...document.querySelectorAll('iframe.html-frame')].find((f) => f.contentWindow === e.source);
+  if (!frame) return;
+  if (d.type === 'size' && !frame.classList.contains('popup-frame')) {
+    const over = d.h > frame.clientHeight + 2 || d.w > frame.clientWidth + 2 ? '1' : '0';
+    if (frame.dataset.over !== over) { frame.dataset.over = over; scheduleFit(); }
+  }
+  if (d.type === 'send') {
+    const blockId = frame.dataset.block || frame.closest('[data-id]')?.dataset.id;
+    if (!blockId || !state.current) return;
+    api(`/api/boards/${encodeURIComponent(state.current)}/respond`, { method: 'POST', body: { page: curPageId(), block_id: blockId, value: d.value, source: frame.classList.contains('popup-frame') ? 'popup' : undefined } })
+      .then(() => toast('已送給 agent', frame.closest('.blk, .popup')))
+      .catch((err) => toast(err.message, frame.closest('.blk, .popup')));
+  }
+});
 $('#modal').addEventListener('click', (e) => {
   const img = e.target.closest('img[data-zoom]');
   if (img) { openViewer(img.src, img.alt); return; }

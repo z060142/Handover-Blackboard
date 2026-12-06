@@ -7,6 +7,12 @@ const { EventEmitter } = require('events');
 
 const MAX_INBOX = 500;
 const MAX_THREAD = 300;
+const PAGE_CAP = 10;        // hard limit on pages per agent, whatever the settings say
+const HISTORY_KEEP = 50;    // versions kept per page
+const PAGE_RE = /^[A-Za-z][A-Za-z0-9_-]{0,23}$/;
+const STATUS_RANK = ['waiting', 'blocked', 'working', 'done', 'idle'];
+const INTERACTIVE_STORED = ['choice', 'form']; // html / popup sends are events only
+const DEFAULT_SETTINGS = { max_pages: 3, trust_mode: false };
 
 function fileKey(sid) {
   const safe = sid.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 40);
@@ -18,18 +24,32 @@ function emptyDoc(name) {
   return { title: name, subtitle: '', status: 'idle', layout: { areas: null, gap: 'normal' }, blocks: [] };
 }
 
+function newPage(id, title, name) {
+  return { id, title: title || null, doc: emptyDoc(name), responses: {}, rev: 0 };
+}
+
+const clampPages = (n) => Math.max(1, Math.min(PAGE_CAP, Math.round(Number(n)) || 1));
+
 class Store extends EventEmitter {
   constructor(dataDir) {
     super();
     this.dir = path.join(dataDir, 'boards');
     this.assetDir = path.join(dataDir, 'assets');
+    this.historyDir = path.join(dataDir, 'history');
+    this.settingsFile = path.join(dataDir, 'settings.json');
     fs.mkdirSync(this.dir, { recursive: true });
     fs.mkdirSync(this.assetDir, { recursive: true });
+    fs.mkdirSync(this.historyDir, { recursive: true });
+    this.settings = { ...DEFAULT_SETTINGS };
+    try { Object.assign(this.settings, JSON.parse(fs.readFileSync(this.settingsFile, 'utf8'))); } catch {}
+    this.settings.max_pages = clampPages(this.settings.max_pages);
+    this.settings.trust_mode = !!this.settings.trust_mode;
+    this.history = new Map(); // "<file_key>/<page>" -> versions (loaded on demand)
     this.boards = new Map(); // sid -> board
     this.byToken = new Map(); // token -> sid
     this.timers = new Map();
     this.waiters = new Map(); // sid -> Set<fn>
-    this.render = new Map(); // sid -> last render report (not persisted)
+    this.render = new Map(); // sid -> { page id -> last render report } (not persisted)
     this.load();
   }
 
@@ -39,6 +59,11 @@ class Store extends EventEmitter {
       try {
         const b = JSON.parse(fs.readFileSync(path.join(this.dir, f), 'utf8'));
         if (!b.session_id) continue;
+        if (!Array.isArray(b.pages)) { // 1.0 boards had a single document
+          b.pages = [{ id: 'main', title: null, doc: b.doc || emptyDoc(b.name), responses: b.responses || {}, rev: b.rev || 0 }];
+          delete b.doc;
+          delete b.responses;
+        }
         this.boards.set(b.session_id, b);
         this.byToken.set(b.token, b.session_id);
       } catch (e) {
@@ -81,7 +106,7 @@ class Store extends EventEmitter {
       b = {
         session_id: sid, name, token: crypto.randomBytes(18).toString('hex'),
         file_key: fileKey(sid), created_at: now, updated_at: now, rev: 0, archived: false,
-        doc: emptyDoc(name), responses: {}, inbox: [], thread: [], seq: 0,
+        pages: [newPage('main', null, name)], max_pages: null, inbox: [], thread: [], seq: 0,
       };
       this.boards.set(sid, b);
       this.byToken.set(b.token, sid);
@@ -95,15 +120,87 @@ class Store extends EventEmitter {
     return { board: b, created: false };
   }
 
-  setDoc(b, doc) {
+  // ---------- settings ----------
+  setSettings(patch) {
+    if (patch.max_pages !== undefined) this.settings.max_pages = clampPages(patch.max_pages);
+    if (patch.trust_mode !== undefined) this.settings.trust_mode = !!patch.trust_mode;
+    fs.writeFileSync(this.settingsFile, JSON.stringify(this.settings, null, 1));
+    this.emit('change', { sid: null, rev: 0, kind: 'settings' });
+    return this.settings;
+  }
+
+  maxPages(b) { return b.max_pages ? clampPages(b.max_pages) : this.settings.max_pages; }
+
+  setMaxPages(b, n) {
+    b.max_pages = n === null || n === undefined || n === '' ? null : clampPages(n);
+    this.touch(b, 'settings');
+  }
+
+  // ---------- pages ----------
+  page(b, id) { return b.pages.find((x) => x.id === id) || null; }
+
+  addPage(b, id, title) {
+    if (!PAGE_RE.test(id)) throw new Error('page id must match /^[A-Za-z][A-Za-z0-9_-]{0,23}$/');
+    const limit = this.maxPages(b);
+    if (b.pages.length >= limit) throw new Error(`page limit reached: you may use at most ${limit} page(s); reuse or remove_page one first`);
+    const pg = newPage(id, title, b.name);
+    b.pages.push(pg);
+    return pg;
+  }
+
+  removePage(b, id) {
+    if (b.pages.length <= 1) throw new Error('the last page cannot be removed');
+    const i = b.pages.findIndex((x) => x.id === id);
+    if (i < 0) return false;
+    b.pages.splice(i, 1);
+    this.history.delete(`${b.file_key}/${id}`);
+    fs.rmSync(path.join(this.historyDir, b.file_key, `${id}.json`), { force: true });
+    this.render.get(b.session_id)?.delete?.(id);
+    this.touch(b, 'page');
+    return true;
+  }
+
+  setDoc(b, pg, doc, source = 'agent') {
     // Drop stored responses whose block disappeared or changed type.
-    for (const id of Object.keys(b.responses)) {
+    for (const id of Object.keys(pg.responses)) {
       const nb = doc.blocks.find((x) => x.id === id);
-      if (!nb || nb.type !== (b.responses[id].type || nb.type)) delete b.responses[id];
+      if (!nb || nb.type !== (pg.responses[id].type || nb.type)) delete pg.responses[id];
     }
-    b.doc = doc;
-    b.last_seen_at = new Date().toISOString();
+    pg.doc = doc;
+    pg.rev = (b.rev || 0) + 1;
+    if (source === 'agent') b.last_seen_at = new Date().toISOString();
+    this.pushHistory(b, pg, source);
     this.touch(b, 'doc');
+  }
+
+  // ---------- history ----------
+  historyFile(b, pageId) { return path.join(this.historyDir, b.file_key, `${pageId}.json`); }
+
+  readHistory(b, pageId) {
+    const key = `${b.file_key}/${pageId}`;
+    if (!this.history.has(key)) {
+      let list = [];
+      try { list = JSON.parse(fs.readFileSync(this.historyFile(b, pageId), 'utf8')); } catch {}
+      this.history.set(key, Array.isArray(list) ? list : []);
+    }
+    return this.history.get(key);
+  }
+
+  pushHistory(b, pg, source) {
+    const list = this.readHistory(b, pg.id);
+    list.push({ rev: pg.rev, at: new Date().toISOString(), source, doc: pg.doc });
+    if (list.length > HISTORY_KEEP) list.splice(0, list.length - HISTORY_KEEP);
+    const file = this.historyFile(b, pg.id);
+    try {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(`${file}.tmp`, JSON.stringify(list));
+      fs.renameSync(`${file}.tmp`, file);
+    } catch (e) { console.error(`[store] cannot write history: ${e.message}`); }
+  }
+
+  status(b) {
+    const st = b.pages.map((pg) => pg.doc.status);
+    return STATUS_RANK.find((s) => st.includes(s)) || 'idle';
   }
 
   pushEvent(b, ev) {
@@ -114,9 +211,9 @@ class Store extends EventEmitter {
     return full;
   }
 
-  respond(b, block, value) {
-    const ev = this.pushEvent(b, { kind: block.type, block_id: block.id, block_title: block.title || null, value });
-    b.responses[block.id] = { type: block.type, value, at: ev.at, seq: ev.seq };
+  respond(b, pg, block, value) {
+    const ev = this.pushEvent(b, { kind: block.type, page: pg.id, block_id: block.id, block_title: block.title || null, value });
+    if (INTERACTIVE_STORED.includes(block.type)) pg.responses[block.id] = { type: block.type, value, at: ev.at, seq: ev.seq };
     this.touch(b, 'response');
     this.wake(b.session_id);
     return ev;
@@ -146,7 +243,7 @@ class Store extends EventEmitter {
     const out = (includeRead ? b.inbox.slice(-50) : unread).map((e) => ({ ...e }));
     if (unread.length) {
       unread.forEach((e) => { e.read_at = now; });
-      for (const r of Object.values(b.responses)) if (!r.read_at) r.read_at = now;
+      for (const pg of b.pages) for (const r of Object.values(pg.responses)) if (!r.read_at) r.read_at = now;
       for (const m of b.thread) if (m.from === 'user' && !m.read_at) m.read_at = now;
       this.touch(b, 'read');
     }
@@ -179,6 +276,8 @@ class Store extends EventEmitter {
     this.render.delete(sid);
     this.flush(sid);
     fs.rmSync(path.join(this.assetDir, b.file_key || fileKey(sid)), { recursive: true, force: true });
+    fs.rmSync(path.join(this.historyDir, b.file_key || fileKey(sid)), { recursive: true, force: true });
+    for (const k of [...this.history.keys()]) if (k.startsWith(`${b.file_key}/`)) this.history.delete(k);
     this.emit('change', { sid, rev: -1, kind: 'removed' });
   }
 
@@ -186,15 +285,17 @@ class Store extends EventEmitter {
   publicView(b) {
     return {
       session_id: b.session_id, name: b.name, created_at: b.created_at, updated_at: b.updated_at,
-      last_seen_at: b.last_seen_at || null, rev: b.rev, archived: b.archived, doc: b.doc,
-      responses: b.responses, thread: b.thread.slice(-100),
+      last_seen_at: b.last_seen_at || null, rev: b.rev, archived: b.archived,
+      pages: b.pages.map((pg) => ({ id: pg.id, title: pg.title, rev: pg.rev, doc: pg.doc, responses: pg.responses })),
+      trust: this.settings.trust_mode, thread: b.thread.slice(-100),
       unread_by_agent: b.inbox.filter((e) => !e.read_at).length,
     };
   }
 
   summary(b) {
     return {
-      session_id: b.session_id, name: b.name, title: b.doc.title, status: b.doc.status, created_at: b.created_at,
+      session_id: b.session_id, name: b.name, title: b.pages[0].doc.title, status: this.status(b), created_at: b.created_at,
+      pages: b.pages.length,
       updated_at: b.updated_at, rev: b.rev, archived: b.archived,
       unread_by_agent: b.inbox.filter((e) => !e.read_at).length,
       last_agent_msg: (() => { const m = b.thread.filter((x) => x.from === 'agent').pop(); return m ? { id: m.id, text: m.text.slice(0, 160) } : null; })(),
@@ -202,4 +303,4 @@ class Store extends EventEmitter {
   }
 }
 
-module.exports = { Store, fileKey };
+module.exports = { Store, fileKey, PAGE_CAP, PAGE_RE };

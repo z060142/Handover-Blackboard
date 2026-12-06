@@ -148,6 +148,27 @@ main { flex: 1; min-height: 0; overflow: auto; padding: 22px clamp(16px, 3vw, 40
 #sheet header div { display: flex; gap: 8px; }
 #sheet h2 { margin: 0; font-size: 15px; color: var(--yellow); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #sheet pre { flex: 1; margin: 0; padding: 12px 14px; overflow: auto; font-size: 12.5px; line-height: 1.5; color: #d8e0d2; }
+#hist {
+  position: fixed; inset: 60px 20px 20px; z-index: 20;
+  display: flex; flex-direction: column; background: var(--slate-deep); border: 6px solid var(--wood); border-radius: 10px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, .6);
+}
+#hist header { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); gap: 12px; }
+#hist h2 { margin: 0; font-size: 15px; color: var(--yellow); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hist-tools { display: flex; align-items: center; gap: 14px; font-size: 13.5px; color: var(--chalk-2); }
+.sel { background: var(--slate); color: var(--chalk); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; font: inherit; }
+.hist-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 250px minmax(0, 1fr); }
+.hist-list { margin: 0; padding: 6px; list-style: none; overflow: auto; border-right: 1px solid var(--line); }
+.hist-list li { padding: 7px 10px; border-radius: 6px; cursor: pointer; font-size: 13px; line-height: 1.45; }
+.hist-list li:hover { background: rgba(255, 255, 255, .05); }
+.hist-list li.on { background: rgba(244, 220, 122, .14); }
+.hist-list li b { color: var(--chalk); font-weight: 400; }
+.hist-list li span { display: block; color: var(--chalk-dim); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hist-list .cur { color: var(--green); font-size: 11.5px; margin-left: 6px; }
+.hist-list .src { color: var(--orange); font-size: 11.5px; margin-left: 6px; }
+.hist-view { display: flex; flex-direction: column; min-width: 0; }
+.hist-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+#hist-frame { flex: 1; border: 0; background: #17120e; }
 #confirm { position: fixed; inset: 0; z-index: 40; background: rgba(8, 6, 4, .6); display: grid; place-items: center; }
 .dialog { background: var(--slate); border: 6px solid var(--wood); border-radius: 10px; padding: 18px 22px; max-width: 440px; box-shadow: 0 20px 50px rgba(0, 0, 0, .6); }
 .dialog p { margin: 0 0 16px; line-height: 1.6; }

@@ -54,7 +54,7 @@
     <div class="table-wrap">
       <table class="grid-table">
         <thead><tr>
-          <th></th><th>Agent / 標題</th><th>Session</th><th class="num">區塊</th><th class="num">agent 未讀</th>
+          <th></th><th>Agent / 標題</th><th>Session</th><th class="num">頁面</th><th class="num">區塊</th><th class="num">agent 未讀</th>
           <th class="num">留言</th><th>最後活動</th><th>連線</th><th>畫面</th><th class="num">大小</th><th></th>
         </tr></thead>
         <tbody id="rows"></tbody>
@@ -101,6 +101,14 @@
     <div class="panel" id="desktop-panel">
       <h2>桌面程式</h2>
       <div id="desktop-body"></div>
+    </div>
+    <div class="panel">
+      <h2>agent 權限</h2>
+      <p class="muted">這些設定會改變每個 agent 拿到的 skill 與規格說明（get_spec），agent 下次讀取時生效。</p>
+      <div class="row"><span>每個 agent 最多可用</span><input type="number" class="num-input" id="opt-pages" min="1" max="10"><span>個頁面</span>
+        <button type="button" class="btn" id="btn-pages">儲存</button><span class="muted">1 到 10，預設 3。個別 agent 可以在「黑板」分頁另外調整。</span></div>
+      <div class="row"><label class="switch"><input type="checkbox" id="opt-trust"><span></span>放權模式：允許 agent 在區塊裡放自己的 HTML，以及替區塊加上自訂 popup</label></div>
+      <p class="muted">agent 的 HTML 會在隔離的 iframe 裡執行：可以跑 JavaScript，但碰不到黑板、其他 agent 的資料，也不能連網路傳資料出去。關閉後這些區塊會改成提示文字，內容保留。</p>
     </div>
     <div class="panel">
       <h2>通知</h2>
@@ -154,6 +162,24 @@
     </div>
   </section>
 </main>
+
+<aside id="hist" hidden>
+  <header>
+    <h2 id="hist-title"></h2>
+    <div class="hist-tools">
+      <label>頁面 <select id="hist-page" class="sel"></select></label>
+      <label>頁數上限 <select id="hist-limit" class="sel"></select></label>
+      <button type="button" class="btn ghost" data-close>關閉</button>
+    </div>
+  </header>
+  <div class="hist-body">
+    <ol class="hist-list" id="hist-list"></ol>
+    <div class="hist-view">
+      <div class="hist-bar"><span id="hist-info" class="muted"></span><button type="button" class="btn" id="hist-restore" disabled>還原成這個版本</button></div>
+      <iframe id="hist-frame" title="版本預覽"></iframe>
+    </div>
+  </div>
+</aside>
 
 <aside id="sheet" hidden>
   <header><h2 id="sheet-title"></h2><div><button type="button" class="btn ghost" id="sheet-export">匯出 JSON</button><button type="button" class="btn ghost" data-close>關閉</button></div></header>

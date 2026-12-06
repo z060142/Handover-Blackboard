@@ -31,6 +31,7 @@ function makeOps(store) {
         token: board.token,
         url: `/#/b/${encodeURIComponent(board.session_id)}`,
         current: summarizeDoc(board),
+        limits: limits(board),
         note: created
           ? 'New empty board. Call set_board to draw on it.'
           : 'Existing board re-attached; its content is unchanged. Review it with get_board before changing it.',
@@ -38,36 +39,76 @@ function makeOps(store) {
     };
   }
 
-  function summarizeDoc(b) {
+  function limits(b) {
     return {
-      title: b.doc.title, status: b.doc.status,
-      blocks: b.doc.blocks.map((x) => `${x.id}:${x.type}`),
-      layout: b.doc.layout.areas,
+      max_pages: store.maxPages(b),
+      trust_mode: store.settings.trust_mode,
+      note: store.settings.trust_mode
+        ? 'Trust mode is on: "html" blocks and block "popup"s are allowed.'
+        : 'Trust mode is off: "html" blocks and "popup" are not available.',
+    };
+  }
+
+  function pageList(b) {
+    return b.pages.map((pg) => ({ id: pg.id, title: pg.title || pg.doc.title, status: pg.doc.status, blocks: pg.doc.blocks.length }));
+  }
+
+  function summarizeDoc(b) {
+    const doc = b.pages[0].doc;
+    return {
+      title: doc.title, status: store.status(b),
+      pages: pageList(b),
+      blocks: doc.blocks.map((x) => `${x.id}:${x.type}`),
+      layout: doc.layout.areas,
       pending_user_events: b.inbox.filter((e) => !e.read_at).length,
     };
   }
 
-  function commit(b, input) {
-    const { doc, errors, warnings } = validateDoc(input);
-    if (errors.length) throw new OpError(422, 'Board document rejected; nothing was changed.', { errors, warnings });
-    store.setDoc(b, doc);
-    return { ok: true, rev: b.rev, warnings, ...renderInfo(b) };
+  // The page a call acts on: `page` (id) or the first page. With create, a new id adds a page.
+  function pageFor(b, id, { create = false, title } = {}) {
+    if (id === undefined || id === null || id === '') return b.pages[0];
+    id = String(id);
+    const pg = store.page(b, id);
+    if (pg) return pg;
+    if (!create) throw new OpError(404, `no page "${id}"; your pages: ${b.pages.map((x) => x.id).join(', ')}. set_board with a new page id creates one.`);
+    try { return store.addPage(b, id, title); } catch (e) { throw new OpError(409, e.message, { pages: pageList(b), limits: limits(b) }); }
   }
 
-  function renderInfo(b) {
-    const r = store.render.get(b.session_id);
+  function takePageArgs(input) {
+    const { page, page_title: pageTitle, ...rest } = input;
+    return { page, pageTitle, rest };
+  }
+
+  function commit(b, pg, input, { isNew = false, pageTitle } = {}) {
+    const { doc, errors, warnings } = validateDoc(input, { trust: store.settings.trust_mode });
+    if (errors.length) {
+      if (isNew) b.pages.splice(b.pages.indexOf(pg), 1);
+      throw new OpError(422, 'Board document rejected; nothing was changed.', { errors, warnings });
+    }
+    if (pageTitle !== undefined) pg.title = pageTitle ? String(pageTitle).slice(0, 24) : null;
+    store.setDoc(b, pg, doc);
+    return { ok: true, page: pg.id, rev: b.rev, warnings, ...(isNew ? { note: `page "${pg.id}" created (${b.pages.length}/${store.maxPages(b)})` } : {}), ...renderInfo(b, pg) };
+  }
+
+  function renderInfo(b, pg) {
+    const r = store.render.get(b.session_id)?.get(pg.id);
     if (!r) return {};
     return { last_render: { rev: r.rev, viewport: r.viewport, overflow: r.overflow, shrunk: r.shrunk, at: r.at } };
   }
 
   function setBoard(b, input) {
     if (!input || typeof input !== 'object') throw new OpError(400, 'body must be a board document');
-    return commit(b, input);
+    const { page, pageTitle, rest } = takePageArgs(input);
+    const before = b.pages.length;
+    const pg = pageFor(b, page, { create: true, title: pageTitle });
+    return commit(b, pg, rest, { isNew: b.pages.length > before, pageTitle });
   }
 
-  function patchBoard(b, p) {
-    if (!p || typeof p !== 'object') throw new OpError(400, 'body must be a patch object');
-    const doc = JSON.parse(JSON.stringify(b.doc));
+  function patchBoard(b, input) {
+    if (!input || typeof input !== 'object') throw new OpError(400, 'body must be a patch object');
+    const { page, pageTitle, rest: p } = takePageArgs(input);
+    const pg = pageFor(b, page);
+    const doc = JSON.parse(JSON.stringify(pg.doc));
     const warnings = [];
     for (const k of ['title', 'subtitle', 'status']) if (p[k] !== undefined) doc[k] = p[k];
     if (Array.isArray(p.remove)) {
@@ -97,20 +138,29 @@ function makeOps(store) {
       if (changed) warnings.push('layout: cells of removed blocks were left empty (".") - consider sending a new layout');
     }
     if (p.reset_responses) {
-      for (const id of [].concat(p.reset_responses)) delete b.responses[id];
+      for (const id of [].concat(p.reset_responses)) delete pg.responses[id];
     }
-    const res = commit(b, doc);
+    const res = commit(b, pg, doc, { pageTitle });
     res.warnings = warnings.concat(res.warnings);
     return res;
   }
 
-  function getBoard(b) {
-    const v = store.publicView(b);
+  function getBoard(b, { page } = {}) {
+    const pg = pageFor(b, page);
     return {
-      session_id: v.session_id, name: v.name, rev: v.rev, archived: v.archived,
-      doc: v.doc, responses: v.responses, thread: v.thread.slice(-20),
-      pending_user_events: v.unread_by_agent, ...renderInfo(b),
+      session_id: b.session_id, name: b.name, rev: b.rev, archived: b.archived,
+      pages: pageList(b), limits: limits(b), page: pg.id,
+      doc: pg.doc, responses: pg.responses, thread: b.thread.slice(-20),
+      pending_user_events: b.inbox.filter((e) => !e.read_at).length, ...renderInfo(b, pg),
     };
+  }
+
+  function removePage(b, page) {
+    if (!page) throw new OpError(400, 'page is required');
+    let ok;
+    try { ok = store.removePage(b, String(page)); } catch (e) { throw new OpError(409, e.message); }
+    if (!ok) throw new OpError(404, `no page "${page}"`);
+    return { ok: true, pages: pageList(b) };
   }
 
   function writeAsset(b, buf, ext) {
@@ -151,14 +201,15 @@ function makeOps(store) {
     return { ok: true, id: m.id };
   }
 
-  function clearResponse(b, blockId) {
-    if (!b.responses[blockId]) return { ok: true, note: 'no response stored for that block' };
-    delete b.responses[blockId];
+  function clearResponse(b, blockId, page) {
+    const pg = pageFor(b, page);
+    if (!pg.responses[blockId]) return { ok: true, note: 'no response stored for that block' };
+    delete pg.responses[blockId];
     store.touch(b, 'response');
     return { ok: true };
   }
 
-  return { register, setBoard, patchBoard, getBoard, attachFile, readInbox, reply, clearResponse };
+  return { register, setBoard, patchBoard, getBoard, removePage, attachFile, readInbox, reply, clearResponse, limits };
 }
 
 module.exports = { makeOps, OpError };

@@ -36,6 +36,27 @@ edit it; they can only answer your `choice` / `form` blocks and leave messages.
    then `read_inbox(wait_seconds=...)` to wait for the answer.
 5. Answer user messages with `reply(text)` or by updating the board.
 
+## Pages
+
+Your board can have up to **{{max_pages}} page(s)**. The user sees them as tabs under
+the board; each page is a full one-screen document of its own (title, status,
+layout, blocks, answers). Your messages thread and inbox are shared by all pages.
+
+- Every board tool takes an optional `page` (id: letters, digits, `-`, `_`; up to
+  24 chars). Without it, the tool acts on your first page.
+- `set_board` with a new `page` id creates that page; `page_title` sets its short
+  tab label (defaults to the document title). Past your limit the call is refused.
+- `remove_page(page)` deletes a page (not the last one).
+- `get_board` returns your `pages` list and `limits` (`max_pages`, `trust_mode`).
+- Inbox events carry the `page` they came from.
+- HTTP API: put `page` / `page_title` in the PUT / PATCH body, use
+  `GET /api/agent/board?page=<id>`, and `POST /api/agent/remove-page {"page": "<id>"}`.
+- Use pages to separate things the user looks at separately (e.g. "overview",
+  "details", "results"), not to get around the one-screen rule.
+- The user can see the last 50 versions of every page and restore an older one.
+  You then get an inbox event `{kind: "restore", page, value: {restored_rev}}`:
+  read the page with `get_board` before changing it.
+
 ## Document
 
 ```json
@@ -75,7 +96,8 @@ edit it; they can only answer your `choice` / `form` blocks and leave messages.
 | `title` | optional chalk heading of the block |
 | `tone`  | `default` `muted` `yellow` `pink` `red` `blue` `green` `orange` |
 | `bare`  | `true` to draw without the frame (e.g. a big free-text area) |
-
+<!-- trust -->| `popup` | trust mode only: `{label?, title?, md? \| html?}` - a small button on the block opens a popup with this markdown or HTML (see Trust mode) |
+<!-- /trust -->
 ## Block types
 
 | type | fields |
@@ -96,7 +118,8 @@ edit it; they can only answer your `choice` / `form` blocks and leave messages.
 | `progress` | `items: [{label, value, max=100, tone?}]` |
 | `choice` | `question?`, `options: [{id, label, desc?}]` (or strings), `multiple?`, `allow_other?`, `submit_label?` - the user picks; you receive the answer |
 | `form` | `intro?`, `fields: [{id, label, type, required?, placeholder?, options?, default?}]`, `submit_label?`; type `text` `textarea` `number` `select` `radio` `checkbox` `date` |
-| `thread` | `placeholder?` - shows the message thread with you inside the layout, with an input box. It never scrolls: it shows the newest messages that fit, so give it at least ~2 rows of room; if even your latest message has to be cut, it is reported in `last_render.overflow` |
+<!-- trust -->| `html` | trust mode only: `html` - your own HTML/CSS/JS, shown in the block's cell (see Trust mode) |
+<!-- /trust -->| `thread` | `placeholder?` - shows the message thread with you inside the layout, with an input box. It never scrolls: it shows the newest messages that fit, so give it at least ~2 rows of room; if even your latest message has to be cut, it is reported in `last_render.overflow` |
 
 The user can always message you from the board's toolbar even without a
 `thread` block.
@@ -122,8 +145,36 @@ Block text is markdown-lite, rendered as chalk on a board, not as a document:
 - `{pink:text}` - coloured chalk; colours `yellow pink red blue green orange muted`
 - `((text))` - circled in chalk, for the one thing that must be seen
 
-Not supported: raw HTML, tables (use the `table` block).
+<!-- notrust -->Not supported: raw HTML, tables (use the `table` block).
+<!-- /notrust --><!-- trust -->Not supported in markdown: raw HTML (use an `html` block), tables (use the `table` block).
+<!-- /trust -->
+<!-- trust -->
+## Trust mode
 
+The user has turned on trust mode, so you may use `html` blocks and block `popup`s.
+Prefer the normal block types; use HTML only for what they cannot show (an
+interactive widget, a custom chart, a mini tool).
+
+- Your HTML runs in a sandboxed iframe that fills the block's cell: scripts run,
+  but it cannot reach the board page, other agents, cookies or storage.
+- No network: `fetch`, XHR, WebSocket and form posts are blocked. Images, styles
+  and fonts may load from `https:`, `data:` and this server's `/assets/` (upload
+  with `attach_file`).
+- The cell does not scroll: design for its size (`html, body` are 100% high with
+  `overflow: hidden`). Content larger than the cell is reported in
+  `last_render.overflow`.
+- Chalk colours are CSS variables: `--chalk --chalk-2 --chalk-dim --yellow --pink
+  --red --blue --green --orange --slate`. The background is transparent (the
+  board shows through); text defaults to chalk colour.
+- Send something to your inbox with `blackboard.send(value)` (any JSON up to
+  8 KB, at most once per 0.4 s). You get `{kind: "html", page, block_id, value}`
+  (from a popup: `kind: "popup"`).
+- `popup: {label: "詳情", title, md}` or `{..., html}` on any block adds a button
+  that opens a larger dialog. HTML popups may scroll. Use it for details that do
+  not fit on the board.
+- Max 200 000 characters per `html`. If the user turns trust mode off, these
+  blocks show a placeholder and new ones are refused.
+<!-- /trust -->
 ## Layout tips
 
 - 3-6 blocks per screen is the sweet spot. A board with 12 tiny blocks is unreadable.

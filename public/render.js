@@ -160,7 +160,7 @@ const R = {
   }).join('')}</div>`,
 
   choice: (b, ctx) => {
-    const resp = ctx.board.responses[b.id];
+    const resp = ctx.responses[b.id];
     const editing = ctx.editing.has(`${ctx.sid}|${b.id}`);
     const locked = resp && !editing;
     const draft = ctx.drafts.get(`${ctx.sid}|${b.id}|__sel`) || (resp ? resp.value.selected : []);
@@ -179,7 +179,7 @@ const R = {
   },
 
   form: (b, ctx) => {
-    const resp = ctx.board.responses[b.id];
+    const resp = ctx.responses[b.id];
     const editing = ctx.editing.has(`${ctx.sid}|${b.id}`);
     const locked = resp && !editing;
     const dis = locked ? 'disabled' : '';
@@ -209,6 +209,11 @@ const R = {
     </form>`;
   },
 
+  // Trust mode: the agent's own HTML/JS in a sandboxed iframe (opaque origin, no network).
+  html: (b, ctx) => (ctx.trust
+    ? `<iframe class="html-frame" sandbox="allow-scripts" srcdoc="${esc(htmlDoc(b.html))}" title="${esc(b.title || 'agent HTML')}"></iframe>`
+    : trustOff()),
+
   thread: (b, ctx) => `<div class="inline-thread">
       <div class="thread-list compact">${threadHtml(ctx.board.thread.slice(-30))}</div>
       <form class="composer" data-kind="message"><input class="chalk-input" name="text" data-draft="__msg" data-block="${esc(b.id)}" placeholder="${esc(b.placeholder || '留言給 agent…')}" value="${esc(ctx.drafts.get(`${ctx.sid}|${b.id}|__msg`) || '')}"><button type="submit" class="chalk-btn small">送出</button></form>
@@ -226,9 +231,41 @@ function svgDataUri(svg) {
   return `data:image/svg+xml;base64,${btoa(bin)}`;
 }
 
+const trustOff = () => '<div class="trust-off">放權模式已關閉，這個區塊不顯示</div>';
+
+// The page an agent's HTML runs in. The CSP comes first, so markup after it cannot loosen it:
+// no fetch/XHR/WebSocket, no form posts, no frames; images, styles and fonts may load.
+// window.blackboard.send(value) delivers value to the agent's inbox; the page also reports
+// its content size so the board can tell the agent when it overflows its cell.
+export function htmlDoc(html, { scroll = false } = {}) {
+  const csp = `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https:; img-src data: blob: https: ${location.origin}; font-src data: https:; media-src data: blob: https:; form-action 'none'`;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${esc(csp)}"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@300;400;700&display=swap">
+<style>:root{color-scheme:dark;--chalk:#efece2;--chalk-2:rgba(239,236,226,.78);--chalk-dim:rgba(239,236,226,.52);--yellow:#f4dc7a;--pink:#f4a3b8;--red:#ef8075;--blue:#95cbef;--green:#addf9f;--orange:#f4b676;--slate:#2c4436}
+html,body{margin:0;${scroll ? '' : 'height:100%;overflow:hidden;'}background:transparent;color:var(--chalk);font-family:'LXGW WenKai TC','Klee One','Microsoft JhengHei UI','PingFang TC','Noto Sans TC',sans-serif;font-size:15px;line-height:1.5}</style>
+<script>(()=>{const post=(m)=>parent.postMessage(Object.assign({__hb:1},m),'*');let last=0;
+window.blackboard={send(value){const t=Date.now();if(t-last<400)return false;last=t;post({type:'send',value});return true;}};
+const size=()=>{const d=document.documentElement;post({type:'size',w:d.scrollWidth,h:d.scrollHeight});};
+addEventListener('load',()=>{size();new ResizeObserver(size).observe(document.body);});})();</script>
+</head><body>${html}</body></html>`;
+}
+
 export function threadHtml(msgs) {
   if (!msgs.length) return '<div class="thread-empty">還沒有留言</div>';
   return msgs.map((m) => `<div class="msg from-${m.from}"><div class="msg-meta">${m.from === 'user' ? '你' : 'agent'} · ${fmtTime(m.at)}${m.from === 'user' ? (m.read_at ? ' · 已讀' : ' · 未讀') : ''}</div><div class="msg-text">${inline(m.text).replace(/\n/g, '<br>')}</div></div>`).join('');
+}
+
+// CSS grid for a document: named areas, or an automatic grid.
+export function gridStyle(doc) {
+  const L = doc.layout || {};
+  const gap = { tight: '0.6rem', normal: '1rem', loose: '1.6rem' }[L.gap || 'normal'];
+  const tr = (t) => (/fr$/.test(t) ? `minmax(0,${t})` : t);
+  if (L.areas && L.areas.length) {
+    return `grid-template-areas:${L.areas.map((r) => `'${r}'`).join(' ')};grid-template-columns:${L.cols.map(tr).join(' ')};grid-template-rows:${L.rows.map(tr).join(' ')};gap:${gap}`;
+  }
+  const n = doc.blocks.length || 1;
+  const cols = n <= 3 ? n : n <= 4 ? 2 : 3;
+  const rows = Math.ceil(n / cols);
+  return `grid-template-columns:repeat(${cols},minmax(0,1fr));grid-template-rows:repeat(${rows},minmax(0,1fr));gap:${gap}`;
 }
 
 export function blockHtml(b, ctx) {
@@ -237,8 +274,9 @@ export function blockHtml(b, ctx) {
   const cls = ['blk', `blk-${b.type}`, b.bare ? 'bare' : '', b.tone && b.tone !== 'default' ? `tone-${b.tone}` : ''].filter(Boolean).join(' ');
   // Named areas only exist when the agent sent layout.areas; otherwise blocks flow into the auto grid.
   const area = ctx.useAreas ? ` style="grid-area:${esc(b.id)}"` : '';
-  return `<article class="${cls}" data-id="${esc(b.id)}"${area}>
-    ${b.title ? `<h3 class="blk-title">${inline(b.title)}</h3>` : ''}
+  const pop = b.popup && ctx.trust ? `<button type="button" class="popup-btn" data-act="popup">${esc(b.popup.label || '詳情')}</button>` : '';
+  return `<article class="${cls}${pop && !b.title ? ' has-pop' : ''}" data-id="${esc(b.id)}"${area}>
+    ${b.title ? `<h3 class="blk-title">${inline(b.title)}${pop}</h3>` : pop}
     <div class="blk-body">${fn(b, ctx)}</div>
     <button type="button" class="cut-badge" data-act="expand" title="內容超出，點此展開">⋯ 展開</button>
   </article>`;

@@ -404,6 +404,42 @@ input.other { margin-top: .4em; }
 .ledge-btn.eraser { background: linear-gradient(180deg, #3c3c44 0 42%, #d9c9a8 42%); color: #2a2218; padding-top: 9px; }
 .ledge-btn .count { display: inline-block; min-width: 18px; margin-left: 4px; padding: 0 5px; border-radius: 9px; background: var(--pink); color: #3a1520; font-size: 12px; }
 .ledge-info { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #e7d3b6; }
+/* Left and right groups share the remaining width equally, so the page slots sit dead centre. */
+.ledge-side { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 12px; }
+.ledge-side.right { justify-content: flex-end; }
+
+/* ---------- page bookmarks (pages of the current agent, ribbons hanging from the top of the ledge) ---------- */
+#pages {
+  flex: 0 1 auto; min-width: 0; align-self: flex-start; display: flex; gap: 10px; align-items: flex-start;
+  overflow: hidden; padding: 0 4px 6px; margin-top: -2px;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .45));
+}
+.page-tab {
+  --rib: #e8dcc0;
+  flex: 0 1 auto; min-width: 54px; max-width: 190px;
+  display: flex; align-items: center; gap: 7px;
+  height: 34px; padding: 0 13px 7px; border: 0; cursor: pointer;
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, .035) 0 1px, transparent 1px 4px),
+    linear-gradient(180deg, color-mix(in srgb, var(--rib) 70%, #000) 0 3px, var(--rib) 3px);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 7px), 0 100%);
+  color: #3b2b17; font-size: 13.5px; font-weight: 700;
+  opacity: .78; transform-origin: 50% 0;
+  transition: height .18s ease-out, opacity .15s;
+}
+.page-tab:nth-child(4n+1) { --rib: #f4dc7a; }
+.page-tab:nth-child(4n+2) { --rib: #95cbef; }
+.page-tab:nth-child(4n+3) { --rib: #f4a3b8; }
+.page-tab:nth-child(4n+4) { --rib: #addf9f; }
+.page-tab:hover { opacity: .95; height: 37px; }
+.page-tab.active { opacity: 1; height: 42px; }
+.page-tab .dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(59, 43, 23, .35); flex: none; box-shadow: 0 0 0 2px rgba(255, 255, 255, .55); }
+.page-tab.st-working .dot { background: #2f6f9c; }
+.page-tab.st-waiting .dot { background: #c23d60; }
+.page-tab.st-blocked .dot { background: #b8392c; }
+.page-tab.st-done .dot { background: #3f8a35; }
+.page-tab.st-waiting, .page-tab.st-working, .page-tab.st-blocked, .page-tab.st-done { color: #3b2b17; animation: none; }
+.page-tab .new { font-size: 10px; background: #3b2b17; color: #f4dc7a; border-radius: 3px; padding: 0 4px; line-height: 1.4; font-weight: 400; }
 .conn { width: 9px; height: 9px; border-radius: 50%; background: #888; flex: none; }
 .conn.on { background: #7fd36b; box-shadow: 0 0 6px #7fd36b; }
 .conn.off { background: #e36b5c; }
@@ -423,6 +459,22 @@ input.other { margin-top: .4em; }
 #drawer .composer button { padding: 6px 14px; border-radius: 20px; border: 2px solid var(--pink); background: transparent; color: var(--pink); font-weight: 700; cursor: pointer; }
 #drawer .thread-list::-webkit-scrollbar { width: 6px; }
 #drawer .thread-list::-webkit-scrollbar-thumb { background: var(--chalk-line); border-radius: 3px; }
+
+/* ---------- trust mode: agent HTML and popups ---------- */
+.blk-html .blk-body { display: flex; }
+iframe.html-frame { flex: 1; width: 100%; min-height: 0; border: 0; background: transparent; color-scheme: dark; }
+.trust-off { margin: auto; color: var(--chalk-dim); font-size: .9em; border: 1.5px dashed var(--chalk-line); border-radius: 8px; padding: .6em 1em; }
+.popup-btn {
+  float: right; margin-left: .6em; padding: .05em .65em; cursor: pointer;
+  font-size: .72em; font-weight: 400; line-height: 1.5; color: var(--yellow);
+  background: transparent; border: 1.5px dashed currentColor; border-radius: 999px;
+}
+.popup-btn:hover { background: rgba(244, 220, 122, .12); }
+.blk.has-pop > .popup-btn { position: absolute; top: .4em; right: .5em; z-index: 2; float: none; font-size: .8em; }
+.popup { min-width: min(560px, 88vw); background: radial-gradient(ellipse at 50% 40%, var(--slate), var(--slate-deep)); border-radius: 8px; padding: 1.1em 1.4em 1.3em; border: 8px solid var(--wood); }
+.popup-title { margin: 0 0 .6em; font-size: 1.3em; color: var(--yellow); }
+.popup-html { width: min(1000px, 90vw); display: flex; flex-direction: column; }
+iframe.popup-frame { height: 72vh; flex: none; }
 
 /* ---------- modal ---------- */
 #modal { position: fixed; inset: 0; z-index: 30; background: rgba(10, 8, 6, .72); display: grid; place-items: center; padding: 4vh 4vw; }
