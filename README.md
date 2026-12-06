@@ -39,7 +39,7 @@ Windows 若跳出「未知的發行者」，按「其他資訊 → 仍要執行�
 這是 agent 該處理的事：它會收到「哪些區塊放不下」的回報，自己刪減或重新排版。
 
 **資料存在哪？**
-`%APPDATA%\Handover Blackboard\data`，從系統匣「開啟資料夾」可以直接打開。
+`%APPDATA%\handover-blackboard\data`，從系統匣「開啟資料夾」可以直接打開。
 
 **Agent 的設定檔被改了什麼？**
 只加入一個名為 `blackboard` 的 MCP 伺服器，改之前會備份成 `*.blackboard-backup`。

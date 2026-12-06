@@ -170,6 +170,9 @@ a:hover { color: #c3e2f7; }
   --k: 1;
   flex: 1 1 auto; min-height: 0; overflow: hidden;
   font-size: calc(1em * var(--k)); line-height: 1.5;
+  /* Clipping is needed for fit-to-cell, but chalk circles, timeline dots and focus rings
+     reach a few px past the content edge: give them a safe zone without moving the layout. */
+  padding: 5px; margin: -5px;
 }
 .cut-badge {
   display: none; position: absolute; right: .7em; bottom: .35em;
