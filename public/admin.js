@@ -1,4 +1,4 @@
-import { openViewer } from './zoom.js';
+import { openViewer, openSvgElement } from './zoom.js';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const STATUS = { working: '進行中', waiting: '等你回覆', blocked: '卡住', done: '完成', idle: '閒置' };
@@ -254,6 +254,8 @@ function renderAbout() {
 document.addEventListener('click', (e) => {
   const img = e.target.closest('img[data-zoom]');
   if (img) openViewer(img.src, img.alt);
+  const flow = e.target.closest('svg.flow');
+  if (flow) openSvgElement(flow, flow.getAttribute('aria-label') || '');
 });
 
 // ---------- agent integrations ----------

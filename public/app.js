@@ -1,5 +1,5 @@
 import { blockHtml, threadHtml, inline, esc } from './render.js';
-import { openViewer } from './zoom.js';
+import { openViewer, openSvgElement } from './zoom.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const STATUS = {
@@ -425,7 +425,9 @@ board.addEventListener('click', (e) => {
     return;
   }
   const img = e.target.closest('img[data-zoom]');
-  if (img) openImage(img.src, img.alt);
+  if (img) { openImage(img.src, img.alt); return; }
+  const flow = e.target.closest('svg.flow');
+  if (flow) openSvgElement(flow, flow.getAttribute('aria-label') || '');
 });
 
 // ---------- modal / lightbox ----------
@@ -446,6 +448,8 @@ const openImage = openViewer;
 $('#modal').addEventListener('click', (e) => {
   const img = e.target.closest('img[data-zoom]');
   if (img) { openViewer(img.src, img.alt); return; }
+  const flow = e.target.closest('svg.flow');
+  if (flow) { openSvgElement(flow, flow.getAttribute('aria-label') || ''); return; }
   if (e.target.id === 'modal') e.currentTarget.hidden = true;
 });
 

@@ -279,7 +279,7 @@ pre code { background: none; padding: 0; font-size: 1em; }
 /* ---------- image ---------- */
 .blk-image .blk-body, .blk-svg .blk-body { display: flex; }
 .blk-flow .blk-body { display: flex; }
-svg.flow { flex: 1; width: 100%; min-height: 0; overflow: visible; font-size: 14px; }
+svg.flow { flex: 1; width: 100%; min-height: 0; overflow: visible; font-size: 14px; cursor: zoom-in; }
 .flow-label-bg { fill: var(--slate-deep, #1f3328); opacity: .9; }
 .flow-edge-label { font-size: 12px; }
 .img-fig { margin: 0; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .4em; }

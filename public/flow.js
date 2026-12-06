@@ -80,11 +80,33 @@ function layout(doc) {
   const layers = Array.from({ length: maxRank + 1 }, () => []);
   nodes.forEach((n) => layers[rank.get(n.id)].push(n));
 
+  // Forward edges spanning several ranks get a dummy point in every rank they cross, so they
+  // are ordered and spaced like nodes and route around the nodes in between instead of
+  // through them. A labelled edge's first dummy reserves room for its label.
+  const tb = doc.direction === 'TB';
+  const segs = []; // [from, to] pairs used for ordering
+  const dummies = new Map(); // edge index -> dummy nodes
+  edges.forEach((e, i) => {
+    if (back.has(i)) return;
+    const r0 = rank.get(e.from);
+    const r1_ = rank.get(e.to);
+    if (r1_ - r0 <= 1) { if (r1_ > r0) segs.push([e.from, e.to]); return; }
+    const chain = [];
+    for (let r = r0 + 1; r < r1_; r++) {
+      const lw = e.label && r === r0 + 1 ? textW(e.label) * 0.86 + 10 : 0;
+      const d = { id: `\u0000d${i}_${r}`, dummy: true, w: tb ? (lw || 12) : lw, h: tb ? (lw ? 22 : 0) : (lw ? 22 : 12) };
+      layers[r].push(d);
+      chain.push(d);
+    }
+    dummies.set(i, chain);
+    [e.from, ...chain.map((d) => d.id), e.to].reduce((a, b) => { segs.push([a, b]); return b; });
+  });
+
   // Barycenter ordering, a few down/up sweeps.
   const pos = new Map();
   const index = () => layers.forEach((L) => L.forEach((n, i) => pos.set(n.id, i)));
   index();
-  const neighbours = (id, dir) => edges.filter((e, i) => !back.has(i) && (dir < 0 ? e.to === id : e.from === id)).map((e) => (dir < 0 ? e.from : e.to));
+  const neighbours = (id, dir) => segs.filter(([f, t]) => (dir < 0 ? t === id : f === id)).map(([f, t]) => (dir < 0 ? f : t));
   for (let sweep = 0; sweep < 4; sweep++) {
     const dir = sweep % 2 ? 1 : -1;
     const order = dir < 0 ? layers.slice(1) : layers.slice(0, -1).reverse();
@@ -99,7 +121,6 @@ function layout(doc) {
   }
 
   // Coordinates. "main" runs along the ranks, "cross" across them.
-  const tb = doc.direction === 'TB';
   const mainSize = (n) => (tb ? n.h : n.w);
   const crossSize = (n) => (tb ? n.w : n.h);
   const labelW = Math.max(0, ...edges.map((e) => (e.label ? textW(e.label) * 0.86 : 0)));
@@ -136,6 +157,16 @@ function layout(doc) {
       const o = 30;
       c1 = tb ? { x: p1.x + o, y: p1.y } : { x: p1.x, y: p1.y - o };
       c2 = tb ? { x: p2.x, y: p2.y + o } : { x: p2.x + o, y: p2.y };
+    } else if (dummies.has(i)) {
+      // Through the dummy points: horizontal (LR) / vertical (TB) tangents at every joint.
+      const pts = [side(a, tb ? 'b' : 'r'), ...dummies.get(i).map((d) => ({ x: d.x, y: d.y })), side(b, tb ? 't' : 'l')];
+      const segsOut = [];
+      for (let k = 0; k < pts.length - 1; k++) {
+        const q1 = pts[k], q2 = pts[k + 1];
+        const kk = Math.max(20, (tb ? q2.y - q1.y : q2.x - q1.x) / 2);
+        segsOut.push({ p1: q1, c1: tb ? { x: q1.x, y: q1.y + kk } : { x: q1.x + kk, y: q1.y }, c2: tb ? { x: q2.x, y: q2.y - kk } : { x: q2.x - kk, y: q2.y }, p2: q2 });
+      }
+      return { e, segs: segsOut, mid: pts[1] };
     } else if (dr > 0 && !back.has(i)) {
       p1 = side(a, tb ? 'b' : 'r'); p2 = side(b, tb ? 't' : 'l');
       const k = Math.max(20, (tb ? p2.y - p1.y : p2.x - p1.x) / 2);
@@ -160,7 +191,7 @@ function layout(doc) {
       c2 = tb ? { x: o, y: p2.y } : { x: p2.x, y: o };
     }
     const mid = { x: (p1.x + 3 * c1.x + 3 * c2.x + p2.x) / 8, y: (p1.y + 3 * c1.y + 3 * c2.y + p2.y) / 8 };
-    return { e, p1, p2, c1, c2, mid };
+    return { e, segs: [{ p1, c1, c2, p2 }], mid };
   });
 
   // Bounds: nodes, control hulls and labels.
@@ -168,7 +199,7 @@ function layout(doc) {
   const grow = (x, y) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
   nodes.forEach((n) => { grow(n.x - n.w / 2, n.y - n.h / 2); grow(n.x + n.w / 2, n.y + n.h / 2); });
   paths.forEach((p) => {
-    [p.p1, p.p2, p.c1, p.c2].forEach((q) => grow(q.x, q.y));
+    p.segs.forEach((g) => [g.p1, g.p2, g.c1, g.c2].forEach((q) => grow(q.x, q.y)));
     if (p.e.label) { const w = textW(p.e.label) * 0.86 / 2 + 6; grow(p.mid.x - w, p.mid.y - 10); grow(p.mid.x + w, p.mid.y + 10); }
   });
   const M = 10;
@@ -314,21 +345,23 @@ function arrowHead(tip, from, rand, size) {
   }).join(' ');
 }
 
-function edgeSvg({ e, p1, p2, c1, c2 }, i, seed) {
+function edgeSvg({ e, segs }, i, seed) {
   const rand = rng(`${seed}|e${i}|${e.from}>${e.to}`);
   const stroke = color(e.tone);
   const thick = e.style === 'thick';
   const dash = e.style === 'dashed' ? ' stroke-dasharray="9 7"' : e.style === 'dotted' ? ' stroke-dasharray="0.1 7"' : '';
-  const n = 10;
-  const pts = Array.from({ length: n + 1 }, (_, k) => bezier(p1, c1, c2, p2, k / n));
+  const pts = [];
+  segs.forEach(({ p1, c1, c2, p2 }, si) => { for (let k = si ? 1 : 0; k <= 10; k++) pts.push(bezier(p1, c1, c2, p2, k / 10)); });
+  const n = pts.length - 1;
+  const first = segs[0], last = segs[segs.length - 1];
   const wob = (k) => pts.map((p, idx) => (idx === 0 || idx === n ? p : { x: p.x + J(rand, k), y: p.y + J(rand, k) }));
   const main = roughCurve(wob(1.8), rand, { amp: 1 });
   const ghost = e.style === 'dotted' ? '' : roughCurve(wob(3), rand, { amp: 1.6 });
   const arrow = e.arrow || 'end';
   const size = thick ? 13 : 11;
   let heads = '';
-  if (arrow === 'end' || arrow === 'both') heads += ' ' + arrowHead(p2, bezier(p1, c1, c2, p2, 0.9), rand, size);
-  if (arrow === 'start' || arrow === 'both') heads += ' ' + arrowHead(p1, bezier(p1, c1, c2, p2, 0.1), rand, size);
+  if (arrow === 'end' || arrow === 'both') heads += ' ' + arrowHead(last.p2, bezier(last.p1, last.c1, last.c2, last.p2, 0.9), rand, size);
+  if (arrow === 'start' || arrow === 'both') heads += ' ' + arrowHead(first.p1, bezier(first.p1, first.c1, first.c2, first.p2, 0.1), rand, size);
   return `<path d="${main}" ${strokeAttr(stroke, dash)} stroke-width="${thick ? 3.6 : 2.2}"/>`
     + (ghost ? `<path d="${ghost}" ${strokeAttr(stroke, dash)} stroke-width="${thick ? 2 : 1.1}" opacity=".45"/>` : '')
     + (heads ? `<path d="${heads}" ${strokeAttr(stroke)} stroke-width="${thick ? 3.2 : 2.2}"/>` : '');

@@ -129,3 +129,24 @@ export function openViewer(src, alt = '') {
   if (img.getAttribute('src') !== src) img.src = src;
   layout();
 }
+
+// Open an inline <svg> (e.g. a flowchart) in the viewer: copy it into a standalone image,
+// resolving the page's CSS variables and the few class styles it relies on.
+export function openSvgElement(svg, alt = '') {
+  const cs = getComputedStyle(svg);
+  const vb = svg.viewBox.baseVal;
+  const bg = getComputedStyle(document.documentElement).getPropertyValue('--slate').trim() || '#2c4436';
+  const css = `svg{font-family:${cs.fontFamily};font-size:${cs.fontSize}}`
+    + '.flow-label-bg{fill:var(--slate-deep, #1f3328);opacity:.9}.flow-edge-label{font-size:12px}';
+  const resolve = (s) => s.replace(/var\(--([a-z0-9-]+)(?:,\s*([^)]+))?\)/gi, (m, k, def) => cs.getPropertyValue(`--${k}`).trim() || (def || '').trim() || m);
+  const k = 2; // natural size: twice the drawing, so the first zoom step stays sharp
+  let s = svg.outerHTML.replace(/^<svg\b[^>]*>/, (open) => open
+    .replace(/\s(class|width|height|xmlns)="[^"]*"/g, '')
+    .replace(/^<svg/, `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(vb.width * k)}" height="${Math.round(vb.height * k)}" style="background:${bg}"`)
+    + `<style>${css}</style>`);
+  s = resolve(s);
+  const bytes = new TextEncoder().encode(s);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  openViewer(`data:image/svg+xml;base64,${btoa(bin)}`, alt);
+}
