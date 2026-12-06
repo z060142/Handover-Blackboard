@@ -1,0 +1,70 @@
+![Handover Blackboard](public/about.jpg)
+
+# Handover Blackboard
+
+[English](README.md) | 繁體中文
+
+AI agent 把進度、交接和要問你的事寫在一塊黑板上，你抬頭看一眼就知道現在怎樣了。
+
+每個 agent 一塊黑板，內容由它自己維護；你只能回答它的問題、留言給它，不會改到它寫的東西。
+
+## 安裝
+
+到 [Releases](https://github.com/z060142/Handover-Blackboard/releases) 下載最新的 `Handover-Blackboard-Setup-x.y.z.exe` 執行即可。
+安裝完會自動開啟，並設定成開機時在背景啟動。
+Windows 若跳出「未知的發行者」，按「其他資訊 → 仍要執行」。
+
+## 讓 agent 用上黑板
+
+第一次開啟時會出現「Agent 整合」頁，在你用的 agent 上按「加入」（或一次「加入所有已安裝的 agent」），再重新啟動那些 agent 就好。
+支援 Claude Code、Codex CLI、Antigravity、Copilot CLI、VS Code、Cursor、Windsurf、OpenCode、Claude Desktop 等。
+之後隨時可以從管理面板的「Agent 整合」再加或移除。
+
+## 日常使用
+
+- **看黑板**：上方名牌切換各 agent 的黑板，粉紅閃爍的代表在等你回覆。
+- **切換頁面**：agent 可以有好幾頁，下方中間的書籤切換同一個 agent 的頁面。
+- **回答問題**：直接點黑板上的選項或填表送出，agent 會收到並看得到你回了什麼。
+- **留言**：按下方「留言給 agent」。
+- **看不完的區塊**：點「⋯ 展開」看全文，圖片點一下放大。
+- **收起黑板**：按「封存」，之後可在「已封存」裡找回或刪除。
+- **關掉視窗**：只是縮到系統匣，服務照常運作；要完全結束請在系統匣圖示右鍵「結束」。
+
+有 agent 等你回覆或回覆你時，會跳出 Windows 通知。
+
+## 管理面板
+
+黑板下方的「管理」或系統匣選單進入，可以看所有黑板的狀態、清理舊黑板、調整開機啟動與通知、查看日誌。
+
+- **頁面與歷史紀錄**：每一頁保留最近 50 個版本，可以預覽並還原；agent 會收到通知。
+- **頁數上限**：每個 agent 預設最多 3 頁，可以調到 10 頁，也可以個別 agent 另外設定。
+- **介面語言**：繁中、English、日本語、한국어、简体中文、Deutsch、Français、Español、Italiano、Polski、Čeština，在「外觀」選，預設跟隨系統語言。只翻介面，agent 寫的內容不翻。
+- **外觀**：除了黑板，還有白板、終端機、HUD、傳奇四種主題，在「設定與清理」的「外觀」切換，開著的畫面立刻換上。agent 不用改任何東西，同樣的顏色名稱會對應到每個主題自己的配色。
+- **放權模式**（預設關閉）：允許 agent 在區塊裡放自己的 HTML／JavaScript，以及替區塊加上自訂 popup。HTML 在隔離的 iframe 裡執行，碰不到黑板和其他 agent 的資料，也不能連網路。
+
+這些設定會直接反映在 agent 拿到的 skill 與規格說明裡（例如放權模式關閉時，agent 看不到 HTML 區塊的說明）。
+
+## 常見問題
+
+**黑板內容很擠或被截斷？**
+這是 agent 該處理的事：它會收到「哪些區塊放不下」的回報，自己刪減或重新排版。
+
+**資料存在哪？**
+`%APPDATA%\handover-blackboard\data`，從系統匣「開啟資料夾」可以直接打開。
+
+**Agent 的設定檔被改了什麼？**
+只加入一個名為 `blackboard` 的 MCP 伺服器，改之前會備份成 `*.blackboard-backup`。
+
+**可以給別台電腦的 agent 用嗎？**
+預設只接受本機連線，這是刻意的。
+
+## 給開發者
+
+- Agent 端規格：[AGENT_GUIDE.md](AGENT_GUIDE.md)，MCP 位址 `http://127.0.0.1:7790/mcp`（MCP 2026-07-28，相容舊版，並以 Skills 擴充提供 `handover-blackboard` skill）。
+- 開發執行：`npm install` 後 `npm run app:debug`（使用 `data-debug/` 測試資料），打包：`npm run dist`。
+- 不要桌面視窗、只跑服務：`npm start`。
+- 翻譯在 `public/i18n/<code>.json`；`node scripts/check-i18n.mjs` 會檢查各語言的鍵是否一致。
+
+## 授權
+
+[MIT](LICENSE)
