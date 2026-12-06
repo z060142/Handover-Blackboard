@@ -285,11 +285,11 @@ html:not(:lang(zh)) .grid-table :is(th, td) { padding-left: 7px; padding-right: 
 .swatch[data-swatch="hud"] .sw-board i { border-radius: 0; }
 .swatch[data-swatch="hud"] .sw-title { box-shadow: 0 0 6px #56e4ff; }
 .swatch[data-swatch="legend"] {
-  --sw-room: linear-gradient(rgba(6, 14, 22, .45), rgba(6, 14, 22, .45)), url(themes/legend-city.jpg) center / cover, #3e5263; --sw-tab: rgba(98, 228, 255, .5); --sw-frame: rgba(98, 228, 255, .6);
+  --sw-room: linear-gradient(rgba(6, 14, 22, .45), rgba(6, 14, 22, .45)), url(themes/legend-city.jpg) center / cover, #3e5263; --sw-tab: rgba(140, 196, 214, .5); --sw-frame: rgba(140, 196, 214, .6);
   --sw-board: rgba(8, 18, 28, .35);
-  --sw-ink: #eef7fb; --sw-head: #62e4ff; --sw-a: #62e4ff; --sw-b: #ff6fb1; --sw-c: #ffd36b; --sw-d: #5eeaa3; --sw-ledge: linear-gradient(180deg, rgba(98, 228, 255, .5) 0 1px, rgba(5, 10, 15, .92) 1px);
+  --sw-ink: #eef7fb; --sw-head: #8cc4d6; --sw-a: #8cc4d6; --sw-b: #d39aaf; --sw-c: #dcc68e; --sw-d: #9ccbb0; --sw-ledge: linear-gradient(180deg, rgba(140, 196, 214, .5) 0 1px, rgba(5, 10, 15, .92) 1px);
 }
 .swatch[data-swatch="legend"] .sw-tab { border-radius: 0; clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 100%, 0 100%); }
 .swatch[data-swatch="legend"] .sw-board { border-width: 1px; border-radius: 0; clip-path: polygon(0 8px, 8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%); }
-.swatch[data-swatch="legend"] .sw-title { box-shadow: 0 0 6px #62e4ff; }
+.swatch[data-swatch="legend"] .sw-title { box-shadow: 0 0 6px #8cc4d6; }
 .swatch[data-swatch="legend"] .sw-ledge { margin: 2px -8px 0; border-radius: 0; }
