@@ -55,7 +55,6 @@ main { flex: 1; min-height: 0; overflow: auto; padding: 22px clamp(16px, 3vw, 40
   box-shadow: 0 6px 18px rgba(0, 0, 0, .25);
 }
 .panel h2 { margin: 0 0 10px; font-size: 16px; color: var(--accent); }
-.panel h3 { margin: 18px 0 6px; font-size: 14px; font-weight: 600; color: var(--chalk); }
 .panel p { margin: 6px 0; }
 
 /* ---------- overview ---------- */
@@ -129,8 +128,6 @@ main { flex: 1; min-height: 0; overflow: auto; padding: 22px clamp(16px, 3vw, 40
 .switch input:checked + span { background: var(--green); }
 .switch input:disabled + span { opacity: .35; }
 .switch:has(input:disabled) { cursor: default; }
-.per-agent { margin-top: 6px; }
-.per-agent td .switch bdi { font-size: 13px; }
 .switch input:checked + span::after { transform: translateX(17px); background: #1d3026; }
 .switch input:disabled + span { opacity: .4; }
 .switch input:focus-visible + span { outline: 2px dashed var(--accent); outline-offset: 2px; }
