@@ -1,6 +1,6 @@
 {
   "name": "handover-blackboard",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "private": true,
   "description": "Resident local service where agents keep a one-screen blackboard for handing work over to people.",
   "main": "desktop/main.js",
