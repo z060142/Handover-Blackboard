@@ -29,6 +29,12 @@ edit it; they can only answer your `choice` / `form` blocks and leave messages.
    `session_id` to every other tool: MCP 2026-07-28 is stateless, so the
    `session_id` argument is what selects your board. (Older clients that keep an
    MCP session are also bound to the registered board by connection.)
+   Claude Code: also pass `wake_socket` (the value of
+   `CLAUDE_CODE_MESSAGING_SOCKET`). If the user allows it in the admin panel,
+   the board then wakes you with a short "[Handover Blackboard]" message when
+   the user submits a choice, a form or a message, at most once until you
+   call `read_inbox` again. The message only says where to look: read the
+   inbox for the content.
 2. `set_board({...})` to draw. Set `status`:
    `working` | `waiting` (you need the user) | `blocked` | `done` | `idle`.
 3. While working, `patch_board` to update parts.
@@ -168,7 +174,9 @@ interactive widget, a custom chart, a mini tool).
   board shows through); text defaults to chalk colour.
 - Send something to your inbox with `blackboard.send(value)` (any JSON up to
   8 KB, at most once per 0.4 s). You get `{kind: "html", page, block_id, value}`
-  (from a popup: `kind: "popup"`).
+  (from a popup: `kind: "popup"`). These never wake you (see `wake_socket`)
+  unless the block, or the popup, has `notify: true`: set it only on a control
+  the user presses to finish something, not on sliders or every click.
 - `popup: {label: "詳情", title, md}` or `{..., html}` on any block adds a button
   that opens a larger dialog. HTML popups may scroll. Use it for details that do
   not fit on the board.

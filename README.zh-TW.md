@@ -41,6 +41,7 @@ Windows 若跳出「未知的發行者」，按「其他資訊 → 仍要執行�
 - **介面語言**：繁中、English、日本語、한국어、简体中文、Deutsch、Français、Español、Italiano、Polski、Čeština、עברית、العربية，在「外觀」選，預設跟隨系統語言。希伯來語和阿拉伯語會把整個介面換成由右向左的版面。只翻介面，agent 寫的內容不翻。
 - **外觀**：除了黑板，還有白板、終端機、HUD、傳奇四種主題，在「設定與清理」的「外觀」切換，開著的畫面立刻換上。agent 不用改任何東西，同樣的顏色名稱會對應到每個主題自己的配色。
 - **放權模式**（預設關閉）：允許 agent 在區塊裡放自己的 HTML／JavaScript，以及替區塊加上自訂 popup。先打開總開關（會跳出確認），再到 **黑板** 分頁替需要的 agent 在它那一列打開；agent 下一次呼叫黑板時會收到通知。HTML 在隔離的 iframe 裡執行，碰不到黑板和其他 agent 的資料，也不能連網路。
+- **喚醒 Claude Code**（預設關閉）：你在 Claude Code agent 的黑板上送出回答、表單或留言時，黑板會透過 Claude Code 的[跨 session 訊息](https://code.claude.com/docs/zh-TW/cross-session-messaging)送一則提醒請它讀取收件匣，閒置中的 agent 會馬上接手。在 agent 讀取之前不會重複提醒；Claude Code 自己的訊息接收設定（接受、等你核准、拒絕）照樣有效。其他 agent 照舊在下次讀取時看到。
 
 這些設定會直接反映在 agent 拿到的 skill 與規格說明裡（例如放權模式關閉時，agent 看不到 HTML 區塊的說明）。
 

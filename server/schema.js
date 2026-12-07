@@ -320,7 +320,7 @@ const NORMALIZERS = {
   // Trust mode only: agent HTML/JS, rendered in a sandboxed iframe (no access to the board).
   html(b, p, c) {
     if (!c.trust) { c.err(`${p}`, `type "html" ${TRUST_OFF}`); return {}; }
-    return { html: htmlStr(b.html, `${p}.html`, c, true) };
+    return { html: htmlStr(b.html, `${p}.html`, c, true), ...(b.notify ? { notify: true } : {}) };
   },
 };
 
@@ -343,7 +343,7 @@ function normalizePopup(v, p, c) {
   return {
     label: str(v.label, `${p}.label`, 20, c), // none: the UI shows "Details" in the user's language
     title: str(v.title, `${p}.title`, 80, c),
-    ...(html ? { html } : { md }),
+    ...(html ? { html, ...(v.notify ? { notify: true } : {}) } : { md }),
   };
 }
 

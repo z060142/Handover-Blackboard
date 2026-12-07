@@ -16,7 +16,7 @@ const INTERACTIVE_STORED = ['choice', 'form']; // html / popup sends are events 
 const LANGUAGES = ['zh-TW', 'en', 'ja', 'ko', 'zh-CN', 'de', 'fr', 'es', 'it', 'pl', 'cs', 'he', 'ar'];
 const validLanguage = (v) => v === 'auto' || LANGUAGES.includes(v);
 const THEMES = ['blackboard', 'whiteboard', 'terminal', 'hud', 'legend']; // looks of the viewer (public/themes.js)
-const DEFAULT_SETTINGS = { max_pages: 3, trust_mode: false, language: 'auto', theme: 'blackboard' };
+const DEFAULT_SETTINGS = { max_pages: 3, trust_mode: false, wake_agents: false, language: 'auto', theme: 'blackboard' };
 
 function fileKey(sid) {
   const safe = sid.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 40);
@@ -48,6 +48,7 @@ class Store extends EventEmitter {
     try { Object.assign(this.settings, JSON.parse(fs.readFileSync(this.settingsFile, 'utf8'))); } catch {}
     this.settings.max_pages = clampPages(this.settings.max_pages);
     this.settings.trust_mode = !!this.settings.trust_mode;
+    this.settings.wake_agents = !!this.settings.wake_agents;
     if (!validLanguage(this.settings.language)) this.settings.language = 'auto';
     if (!THEMES.includes(this.settings.theme)) this.settings.theme = DEFAULT_SETTINGS.theme;
     this.history = new Map(); // "<file_key>/<page>" -> versions (loaded on demand)
@@ -130,6 +131,7 @@ class Store extends EventEmitter {
   setSettings(patch) {
     if (patch.max_pages !== undefined) this.settings.max_pages = clampPages(patch.max_pages);
     if (patch.trust_mode !== undefined) this.settings.trust_mode = !!patch.trust_mode;
+    if (patch.wake_agents !== undefined) this.settings.wake_agents = !!patch.wake_agents;
     if (validLanguage(patch.language)) this.settings.language = patch.language;
     if (THEMES.includes(patch.theme)) this.settings.theme = patch.theme;
     fs.writeFileSync(this.settingsFile, JSON.stringify(this.settings, null, 1));
@@ -264,6 +266,7 @@ class Store extends EventEmitter {
       for (const m of b.thread) if (m.from === 'user' && !m.read_at) m.read_at = now;
       this.touch(b, 'read');
     }
+    this.emit('inbox-read', b.session_id);
     b.last_seen_at = now;
     return out;
   }

@@ -10,6 +10,7 @@ const { validateResponse, validateDoc, INTERACTIVE } = require('./schema');
 const { PAGE_CAP, LANGUAGES, validLanguage, THEMES } = require('./store');
 const integrations = require('./integrations');
 const { renderGuide } = require('./guide');
+const { makeWaker } = require('./wake');
 
 const ROOT = path.resolve(__dirname, '..');
 let PORT = 7790;
@@ -18,7 +19,7 @@ let DATA = path.join(ROOT, 'data');
 const PUBLIC = path.join(ROOT, 'public');
 const MAX_BODY = 16 * 1024 * 1024;
 
-let store, ops, mcp;
+let store, ops, mcp, waker;
 const clients = new Set();
 // The guide as a given agent (or, without one, any agent) should read it under the current settings.
 // Without a board (the shared skill) trust sections stay out: trust is per board, register/get_spec tell each agent.
@@ -44,6 +45,8 @@ for (const lvl of ['log', 'error', 'warn']) {
 store = new Store(DATA);
 ops = makeOps(store);
 mcp = makeMcp({ store, ops, spec, guideFor, baseUrl });
+waker = makeWaker(store, (m) => console.log(m));
+store.on('inbox-read', (sid) => waker.cleared(sid));
 store.on('change', (ev) => broadcast({ type: 'board', ...ev }));
 setInterval(() => { for (const res of clients) res.write(': ping\n\n'); }, 25000).unref();
 }
@@ -174,7 +177,7 @@ async function route(req, res) {
     const action = p.slice('/api/agent/'.length);
     if (action === 'register' && m === 'POST') {
       const b = await jsonBody(req);
-      const { result } = ops.register(b.session_id, b.name);
+      const { result } = ops.register(b.session_id, b.name, b.wake_socket);
       result.url = baseUrl() + result.url;
       return send(res, 200, result);
     }
@@ -229,13 +232,15 @@ async function route(req, res) {
       if (!target) throw new OpError(404, 'no such choice/form block', { code: 'no_such_block' });
       const r = validateResponse(target.type === 'popup' ? { type: 'html' } : target, value);
       if (r.error) throw new OpError(422, r.error, r.code ? { code: r.code, params: r.params } : undefined);
-      store.respond(board, pg, target, r.value);
+      const ev = store.respond(board, pg, target, r.value);
+      // Choices and forms are sent with a submit button; agent HTML wakes the agent only if it asked (notify).
+      waker.notify(board, ev, INTERACTIVE.includes(target.type) || (target.type === 'popup' ? !!block.popup.notify : !!block.notify));
       return send(res, 200, { ok: true });
     }
     if (action === 'messages' && m === 'POST') {
       const { text } = await jsonBody(req);
       if (typeof text !== 'string' || !text.trim()) throw new OpError(400, 'text is required', { code: 'text_required' });
-      store.userMessage(board, text.trim().slice(0, 4000));
+      waker.notify(board, store.userMessage(board, text.trim().slice(0, 4000)), true);
       return send(res, 200, { ok: true });
     }
     if (action === 'archive' && m === 'POST') {
