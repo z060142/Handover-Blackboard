@@ -265,7 +265,40 @@ function renderPerms() {
   if (!s) return;
   if (document.activeElement !== $('#opt-pages')) $('#opt-pages').value = s.max_pages;
   $('#opt-trust').checked = s.trust_mode;
+  renderPerAgent();
 }
+
+// ---------- per agent: page limit and trust mode ----------
+function renderPerAgent() {
+  const tb = $('#per-agent');
+  if (tb.contains(document.activeElement) && document.activeElement.tagName === 'SELECT') return; // don't close an open list
+  const s = state.status.settings;
+  const rows = state.boards.filter((b) => !b.archived);
+  const html = !rows.length ? `<tr class="empty-row"><td colspan="3">${esc(t('admin.boards.none'))}</td></tr>`
+    : rows.map((b) => `<tr data-sid="${esc(b.session_id)}">
+      <td class="who"><b>${esc(b.name)}</b><span>${esc(b.title)}</span></td>
+      <td><select class="sel" data-act="limit"><option value="">${esc(t('admin.hist.followGlobal', { n: s.max_pages }))}</option>${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}" ${b.max_pages_override === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></td>
+      <td><label class="switch" title="${s.trust_mode ? '' : esc(t('admin.perAgent.trustNeedsGlobal'))}"><input type="checkbox" data-act="trust" ${b.trust ? 'checked' : ''} ${s.trust_mode ? '' : 'disabled'}><span></span><bdi class="muted">${esc(s.trust_mode ? '' : t('admin.perAgent.trustNeedsGlobal'))}</bdi></label></td>
+    </tr>`).join('');
+  if (tb.dataset.html !== html) { tb.innerHTML = html; tb.dataset.html = html; }
+}
+$('#per-agent').addEventListener('change', async (e) => {
+  const tr = e.target.closest('tr[data-sid]');
+  if (!tr) return;
+  const sid = encodeURIComponent(tr.dataset.sid);
+  const b = state.boards.find((x) => x.session_id === tr.dataset.sid);
+  try {
+    if (e.target.dataset.act === 'limit') {
+      const r = await api(`/api/admin/boards/${sid}/max-pages`, { method: 'POST', body: { max_pages: e.target.value ? Number(e.target.value) : null } });
+      toast(t('admin.hist.limitSaved', { n: r.max_pages }));
+    } else if (e.target.dataset.act === 'trust') {
+      const on = e.target.checked;
+      await api(`/api/admin/boards/${sid}/trust`, { method: 'POST', body: { trust: on } });
+      const name = b ? b.name : '';
+      toast(on ? t('admin.perAgent.trustOn', { name }) : t('admin.perAgent.trustOff', { name }));
+    }
+  } catch (err) { toast(err.message, true); }
+});
 $('#btn-pages').addEventListener('click', async () => {
   const n = Math.round(Number($('#opt-pages').value));
   if (!(n >= 1 && n <= 10)) return toast(t('admin.perms.pagesRange'), true);

@@ -121,10 +121,16 @@
       <h2 data-i18n="admin.perms.title">agent 權限</h2>
       <p class="muted" data-i18n="admin.perms.desc">這些設定會改變每個 agent 拿到的 skill 與規格說明（get_spec），agent 下次讀取時生效。</p>
       <div class="row"><span data-i18n="admin.perms.pagesBefore">每個 agent 最多可用</span><input type="number" class="num-input" id="opt-pages" min="1" max="10"><span data-i18n="admin.perms.pagesAfter">個頁面</span>
-        <button type="button" class="btn" id="btn-pages" data-i18n="common.save">儲存</button><span class="muted" data-i18n="admin.perms.pagesHint">1 到 10，預設 3。個別 agent 可以在「黑板」分頁另外調整。</span></div>
+        <button type="button" class="btn" id="btn-pages" data-i18n="common.save">儲存</button><span class="muted" data-i18n="admin.perms.pagesHint">1 到 10，預設 3。個別 agent 可以在下方另外調整。</span></div>
       <!-- switch label text sits in <bdi>: ".switch span" in admin.css is the knob -->
       <div class="row"><label class="switch"><input type="checkbox" id="opt-trust"><span></span><bdi data-i18n="admin.perms.trust">放權模式：允許 agent 在區塊裡放自己的 HTML，以及替區塊加上自訂 popup</bdi></label></div>
       <p class="muted" data-i18n="admin.perms.trustDesc">agent 的 HTML 會在隔離的 iframe 裡執行：可以跑 JavaScript，但碰不到黑板、其他 agent 的資料，也不能連網路傳資料出去。關閉後這些區塊會改成提示文字，內容保留。</p>
+      <h3 data-i18n="admin.perAgent.title">個別 agent</h3>
+      <p class="muted" data-i18n="admin.perAgent.desc">每個 agent 自己的頁數上限和放權模式。放權模式要先打開上面的總開關，再替需要的 agent 逐一打開；agent 下一次呼叫黑板時就會收到通知。</p>
+      <table class="grid-table per-agent">
+        <thead><tr><th data-i18n="admin.perAgent.col.agent">Agent</th><th data-i18n="admin.hist.limit">頁數上限</th><th data-i18n="admin.perAgent.col.trust">放權模式</th></tr></thead>
+        <tbody id="per-agent"></tbody>
+      </table>
     </div>
     <div class="panel">
       <h2 data-i18n="admin.notify.title">通知</h2>

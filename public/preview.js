@@ -27,7 +27,7 @@ async function main() {
   applyTheme(st.settings?.theme);
   if (!v.doc) { board.innerHTML = `<div class="empty"><p>${esc(v.error ? apiError(v) : t('common.loadFailed'))}</p></div>`; return; }
   const doc = v.doc;
-  const ctx = { board: { thread: [] }, sid: 'preview', responses: {}, trust: !!st.settings?.trust_mode, drafts: new Map(), editing: new Set(), useAreas: !!(doc.layout && doc.layout.areas && doc.layout.areas.length) };
+  const ctx = { board: { thread: [] }, sid: 'preview', responses: {}, trust: !!v.trust, drafts: new Map(), editing: new Set(), useAreas: !!(doc.layout && doc.layout.areas && doc.layout.areas.length) };
   board.innerHTML = `
     <header class="board-head">
       <div class="bh-main"><h1 class="chalk-title">${inline(doc.title || '')}</h1>${doc.subtitle ? `<div class="bh-sub">${inline(doc.subtitle)}</div>` : ''}</div>

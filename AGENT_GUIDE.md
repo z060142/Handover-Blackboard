@@ -151,7 +151,7 @@ Block text is markdown-lite, rendered as chalk on a board, not as a document:
 <!-- trust -->
 ## Trust mode
 
-The user has turned on trust mode, so you may use `html` blocks and block `popup`s.
+The user has turned on trust mode for your board, so you may use `html` blocks and block `popup`s.
 Prefer the normal block types; use HTML only for what they cannot show (an
 interactive widget, a custom chart, a mini tool).
 

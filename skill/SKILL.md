@@ -37,7 +37,11 @@ edit it; they answer your `choice` / `form` blocks and leave messages.
   the default is your first page. One page is enough for most tasks.
 <!-- trust -->- **Trust mode is on:** `html` blocks (your own HTML/JS in a sandboxed cell)
   and block `popup`s are allowed. Read the Trust mode section of the guide first.
-<!-- /trust -->
+<!-- /trust --><!-- notrust -->- **Trust mode** (`html` blocks, block `popup`s) is off unless the user turns it
+  on for your board: `limits.trust_mode` in `register` / `get_board` tells you, a
+  `trust_notice` in a tool result tells you when it changes, and `get_spec` with
+  your session_id then explains these blocks.
+<!-- /notrust -->
 ## Minimal example
 
 ```json
