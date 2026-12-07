@@ -221,7 +221,15 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl }) {
     return b;
   }
 
-  async function callTool(sess, name, args) {
+  // Codex sends the calling thread's id in _meta.threadId of every tools/call; keep it so the
+  // board can queue a wake message to that thread (see wake.js). Not in Codex's docs; source:
+  // https://github.com/openai/codex/blob/main/codex-rs/core/src/mcp_tool_call.rs
+  function noteCodexThread(board, meta) {
+    const id = meta && meta.threadId;
+    if (typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) board.codex_thread = id;
+  }
+
+  async function callTool(sess, name, args, meta) {
     args = args || {};
     if (name === 'get_spec') {
       const key = (typeof args.session_id === 'string' && args.session_id.trim()) || (sess && sess.sid);
@@ -229,6 +237,7 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl }) {
     }
     if (name === 'register') {
       const { board, result } = ops.register(args.session_id, args.name, args.wake_socket);
+      noteCodexThread(board, meta);
       if (sess) sess.sid = board.session_id;
       recent.set(board.session_id, Date.now());
       delete result.token; // MCP callers identify by session_id / connection
@@ -239,6 +248,7 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl }) {
     const tool = TOOLS.find((t) => t.name === name);
     if (!tool) throw new RpcError(-32602, `Unknown tool: ${name}`);
     const board = boardFor(sess, args);
+    noteCodexThread(board, meta);
     recent.set(board.session_id, Date.now());
     const { session_id: _, ...rest } = args;
     switch (name) {
@@ -287,7 +297,7 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl }) {
       case 'tools/list': return { tools: TOOLS, ...CACHE };
       case 'tools/call': {
         try {
-          return await callTool(sess, params && params.name, params && params.arguments);
+          return await callTool(sess, params && params.name, params && params.arguments, params && params._meta);
         } catch (e) {
           if (e instanceof OpError) return fail(e.message, e.details);
           throw e;

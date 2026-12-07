@@ -17,6 +17,7 @@ edit it; they answer your `choice` / `form` blocks and leave messages.
    `wake_socket` = the value of `$CLAUDE_CODE_MESSAGING_SOCKET` (read it with your
    shell; omit it if empty): when the user answers or messages you, the board can
    then send you a "[Handover Blackboard]" message asking you to `read_inbox`.
+   (Codex needs nothing extra: the board finds your thread by itself.)
 2. Read the full reference once: `references/GUIDE.md` (or the `get_spec` tool).
 3. Draw with `set_board` (whole document) or `patch_board` (parts). Set `status`:
    `working`, `waiting` (you need the user), `blocked`, `done` or `idle`.
