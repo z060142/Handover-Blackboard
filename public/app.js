@@ -310,7 +310,8 @@ function renderLedge(b) {
 let fitRaf;
 function scheduleFit() { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(() => requestAnimationFrame(fitAll)); }
 
-function fitAll() {
+// live: a frame in the middle of a resize - fit, but leave the report to the agent for when it settles.
+function fitAll(live = false) {
   const b = state.boards.get(state.current);
   if (!b) return;
   const overflow = [];
@@ -337,14 +338,22 @@ function fitAll() {
       continue;
     }
     const body = blk.querySelector('.blk-body');
-    let k = 1;
-    let over = false;
-    for (const s of SCALES) {
-      k = s;
+    // The largest scale that fits. Start from the current one and step up or down: while the
+    // window is being resized this runs every frame, and the answer is usually one step away.
+    const overAt = (s) => {
       body.style.setProperty('--k', s);
-      over = body.scrollHeight > body.clientHeight + 2 || body.scrollWidth > body.clientWidth + 2;
-      if (!over) break;
+      return body.scrollHeight > body.clientHeight + 2 || body.scrollWidth > body.clientWidth + 2;
+    };
+    let i = SCALES.indexOf(Number(body.style.getPropertyValue('--k')));
+    if (i < 0) i = 0;
+    let over = overAt(SCALES[i]);
+    if (over) {
+      while (over && i < SCALES.length - 1) over = overAt(SCALES[++i]);
+    } else {
+      while (i > 0 && !overAt(SCALES[i - 1])) i--;
+      overAt(SCALES[i]);
     }
+    const k = SCALES[i];
     if (!over && blk.classList.contains('blk-thread') && !fitThread(blk)) over = true;
     blk.classList.toggle('cut', over && !blk.classList.contains('blk-thread'));
     if (over) overflow.push(blk.dataset.id);
@@ -352,7 +361,7 @@ function fitAll() {
   }
   const grid = $('#board .grid');
   if (grid && grid.scrollHeight > grid.clientHeight + 2) overflow.push('(layout: grid taller than screen - check "auto" rows)');
-  report(b, overflow, shrunk);
+  if (live !== true) report(b, overflow, shrunk);
 }
 
 // Inline thread: no scrolling. Show the newest messages that fit; older ones collapse into
@@ -412,8 +421,14 @@ function report(b, overflow, shrunk) {
   api(`/api/boards/${encodeURIComponent(b.session_id)}/render`, { method: 'POST', body: { page: pg.id, rev: pg.rev, viewport, overflow, shrunk } }).catch(() => {});
 }
 
-let resizeT;
-addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(scheduleFit, 150); });
+// Fit on every frame while the window is resized or moved between screens, and once more after it settles.
+let resizeT, resizeRaf;
+addEventListener('resize', () => {
+  cancelAnimationFrame(resizeRaf);
+  resizeRaf = requestAnimationFrame(() => fitAll(true));
+  clearTimeout(resizeT);
+  resizeT = setTimeout(scheduleFit, 150);
+});
 $('#board').addEventListener('load', (e) => { if (e.target.tagName === 'IMG') scheduleFit(); }, true);
 
 // ---------- interactions ----------
