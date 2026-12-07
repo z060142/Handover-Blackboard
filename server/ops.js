@@ -31,7 +31,7 @@ function makeOps(store) {
         token: board.token,
         url: `/#/b/${encodeURIComponent(board.session_id)}`,
         current: summarizeDoc(board),
-        limits: limits(board),
+        limits: limits(board, true),
         note: created
           ? 'New empty board. Call set_board to draw on it.'
           : 'Existing board re-attached; its content is unchanged. Review it with get_board before changing it.',
@@ -39,13 +39,29 @@ function makeOps(store) {
     };
   }
 
-  function limits(b) {
+  // told: the agent now knows the current trust state, so no trust_notice until it changes again.
+  function limits(b, told = false) {
+    const on = store.trust(b);
+    if (told) b.trust_told = on;
     return {
       max_pages: store.maxPages(b),
-      trust_mode: store.settings.trust_mode,
-      note: store.settings.trust_mode
-        ? 'Trust mode is on: "html" blocks and block "popup"s are allowed.'
-        : 'Trust mode is off: "html" blocks and "popup" are not available.',
+      trust_mode: on,
+      note: on
+        ? 'Trust mode is on for your board: "html" blocks and block "popup"s are allowed (get_spec with your session_id explains them).'
+        : 'Trust mode is off for your board: "html" blocks and "popup" are not available. Only the user can turn it on, in the admin panel.',
+    };
+  }
+
+  // Once per change of the board's trust state, tell the agent in its next tool result.
+  function trustNotice(b) {
+    const on = store.trust(b);
+    if (b.trust_told === undefined) { b.trust_told = on; return {}; }
+    if (b.trust_told === on) return {};
+    b.trust_told = on;
+    return {
+      trust_notice: on
+        ? 'The user turned on trust mode for your board: "html" blocks and block "popup"s are now allowed. Call get_spec with your session_id to read how to use them.'
+        : 'The user turned off trust mode for your board: "html" blocks and "popup"s are no longer available; existing ones show a placeholder.',
     };
   }
 
@@ -80,14 +96,14 @@ function makeOps(store) {
   }
 
   function commit(b, pg, input, { isNew = false, pageTitle } = {}) {
-    const { doc, errors, warnings } = validateDoc(input, { trust: store.settings.trust_mode });
+    const { doc, errors, warnings } = validateDoc(input, { trust: store.trust(b) });
     if (errors.length) {
       if (isNew) b.pages.splice(b.pages.indexOf(pg), 1);
       throw new OpError(422, 'Board document rejected; nothing was changed.', { errors, warnings });
     }
     if (pageTitle !== undefined) pg.title = pageTitle ? String(pageTitle).slice(0, 24) : null;
     store.setDoc(b, pg, doc);
-    return { ok: true, page: pg.id, rev: b.rev, warnings, ...(isNew ? { note: `page "${pg.id}" created (${b.pages.length}/${store.maxPages(b)})` } : {}), ...renderInfo(b, pg) };
+    return { ok: true, page: pg.id, rev: b.rev, warnings, ...(isNew ? { note: `page "${pg.id}" created (${b.pages.length}/${store.maxPages(b)})` } : {}), ...renderInfo(b, pg), ...trustNotice(b) };
   }
 
   function renderInfo(b, pg) {
@@ -149,7 +165,7 @@ function makeOps(store) {
     const pg = pageFor(b, page);
     return {
       session_id: b.session_id, name: b.name, rev: b.rev, archived: b.archived,
-      pages: pageList(b), limits: limits(b), page: pg.id,
+      pages: pageList(b), limits: limits(b, true), page: pg.id,
       doc: pg.doc, responses: pg.responses, thread: b.thread.slice(-20),
       pending_user_events: b.inbox.filter((e) => !e.read_at).length, ...renderInfo(b, pg),
     };
@@ -192,7 +208,7 @@ function makeOps(store) {
     wait = Math.max(0, Math.min(600, Number(wait) || 0));
     if (wait > 0 && !b.inbox.some((e) => !e.read_at)) await store.waitInbox(b.session_id, wait * 1000);
     const events = store.readInbox(b, { includeRead });
-    return { events, count: events.length, hint: events.length ? 'Update the board to acknowledge what the user asked for.' : 'No new user input.' };
+    return { events, count: events.length, hint: events.length ? 'Update the board to acknowledge what the user asked for.' : 'No new user input.', ...trustNotice(b) };
   }
 
   function reply(b, text) {

@@ -21,7 +21,8 @@ const MAX_BODY = 16 * 1024 * 1024;
 let store, ops, mcp;
 const clients = new Set();
 // The guide as a given agent (or, without one, any agent) should read it under the current settings.
-const guideFor = (text, b) => renderGuide(text, { trust: store.settings.trust_mode, maxPages: b ? store.maxPages(b) : store.settings.max_pages });
+// Without a board (the shared skill) trust sections stay out: trust is per board, register/get_spec tell each agent.
+const guideFor = (text, b) => renderGuide(text, { trust: store.trust(b), maxPages: b ? store.maxPages(b) : store.settings.max_pages });
 const spec = (b) => guideFor(fs.readFileSync(path.join(ROOT, 'AGENT_GUIDE.md'), 'utf8'), b);
 const baseUrl = () => `http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}`;
 
@@ -220,7 +221,7 @@ async function route(req, res) {
       const pg = page ? store.page(board, String(page)) : board.pages[0];
       if (!pg) throw new OpError(404, 'no such page', { code: 'no_such_page' });
       const block = pg.doc.blocks.find((x) => x.id === blockId);
-      const trust = store.settings.trust_mode;
+      const trust = store.trust(board);
       // From agent HTML: an html block, or the HTML popup of any block (trust mode only).
       const target = !block ? null
         : source === 'popup' ? (trust && block.popup && block.popup.html ? { ...block, type: 'popup' } : null)
@@ -349,7 +350,7 @@ async function admin(req, res, u, action, m) {
       blocks: b.pages.reduce((n, pg) => n + pg.doc.blocks.length, 0),
       block_types: [...new Set(b.pages.flatMap((pg) => pg.doc.blocks.map((x) => x.type)))],
       page_list: b.pages.map((pg) => ({ id: pg.id, title: pg.title || pg.doc.title, rev: pg.rev })),
-      max_pages: store.maxPages(b), max_pages_override: b.max_pages || null,
+      max_pages: store.maxPages(b), max_pages_override: b.max_pages || null, trust: !!b.trust,
       inbox_total: b.inbox.length, thread: b.thread.length,
       responses: b.pages.reduce((n, pg) => n + Object.keys(pg.responses).length, 0),
       bytes: boardFileSize(b) + dirSize(path.join(store.assetDir, b.file_key)),
@@ -386,13 +387,17 @@ async function admin(req, res, u, action, m) {
     const n = Math.max(10, Math.min(2000, Number(u.searchParams.get('lines')) || 300));
     return send(res, 200, { lines: tailFile(path.join(DATA, 'server.log'), n) });
   }
-  const rm = action.match(/^boards\/([^/]+)\/(raw|delete|archive|max-pages|history|restore)$/);
+  const rm = action.match(/^boards\/([^/]+)\/(raw|delete|archive|max-pages|trust|history|restore)$/);
   if (rm) {
     const sid = decodeURIComponent(rm[1]);
     const b = userBoard(sid);
     if (rm[2] === 'max-pages' && m === 'POST') {
       store.setMaxPages(b, (await jsonBody(req)).max_pages);
       return send(res, 200, { ok: true, max_pages: store.maxPages(b), max_pages_override: b.max_pages || null });
+    }
+    if (rm[2] === 'trust' && m === 'POST') {
+      store.setTrust(b, (await jsonBody(req)).trust);
+      return send(res, 200, { ok: true, trust: !!b.trust, effective: store.trust(b) });
     }
     if (rm[2] === 'history' && m === 'GET') {
       const pg = store.page(b, u.searchParams.get('page') || b.pages[0].id);
@@ -402,7 +407,7 @@ async function admin(req, res, u, action, m) {
       if (rev) {
         const v = list.find((x) => String(x.rev) === rev);
         if (!v) throw new OpError(404, 'that version is no longer kept', { code: 'version_gone' });
-        return send(res, 200, { page: pg.id, ...v, current: pg.rev === v.rev });
+        return send(res, 200, { page: pg.id, ...v, current: pg.rev === v.rev, trust: store.trust(b) });
       }
       return send(res, 200, {
         page: pg.id, current_rev: pg.rev,
@@ -415,7 +420,7 @@ async function admin(req, res, u, action, m) {
       if (!pg) throw new OpError(404, 'no such page', { code: 'no_such_page' });
       const v = store.readHistory(b, pg.id).find((x) => x.rev === Number(rev));
       if (!v) throw new OpError(404, 'that version is no longer kept', { code: 'version_gone' });
-      const { doc, errors } = validateDoc(v.doc, { trust: store.settings.trust_mode });
+      const { doc, errors } = validateDoc(v.doc, { trust: store.trust(b) });
       if (errors.length) throw new OpError(422, `this version cannot be restored under the current settings: ${errors[0]}`, { errors, code: 'restore_rejected', params: { detail: errors[0] } });
       store.setDoc(b, pg, doc, 'restore');
       store.pushEvent(b, { kind: 'restore', page: pg.id, value: { restored_rev: v.rev, note: `The user restored page "${pg.id}" to an earlier version (rev ${v.rev}) from the admin panel. Read it with get_board before changing that page.` } });

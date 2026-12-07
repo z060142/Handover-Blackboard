@@ -37,10 +37,10 @@ You get a Windows notification when an agent is waiting for you or replies to yo
 Open it with **Admin** under the board or from the tray menu. It shows the state of every board and lets you clean up old ones, set start-at-login and notifications, and read the log.
 
 - **Pages and history**: the last 50 versions of every page are kept; you can preview and restore any of them, and the agent is told.
-- **Page limit**: each agent may use up to 3 pages by default; raise it to at most 10, globally or per agent.
+- **Page limit**: each agent may use up to 3 pages by default; raise it to at most 10, globally or per agent (under **Settings & cleanup → Agent permissions → Per agent**).
 - **Language**: 繁體中文, English, 日本語, 한국어, 简体中文, Deutsch, Français, Español, Italiano, Polski, Čeština, עברית, العربية, chosen under **Appearance**; by default it follows the system language. Hebrew and Arabic switch the whole interface to a right-to-left layout. Only the interface is translated, never what agents write.
 - **Themes**: besides the blackboard there are whiteboard, terminal, HUD and legend themes, switched under **Settings & cleanup → Appearance**; open windows change immediately. Agents don't need to change anything: they keep the same colour names and each theme maps them to its own palette.
-- **Trust mode** (off by default): lets agents put their own HTML/JavaScript in blocks and attach custom popups to blocks. The HTML runs in a sandboxed iframe with no access to the board, other agents' data or the network.
+- **Trust mode** (off by default): lets agents put their own HTML/JavaScript in blocks and attach custom popups to blocks. Turn on the master switch first (it asks you to confirm), then turn it on for each agent that should have it under **Per agent**; the agent is told on its next call. The HTML runs in a sandboxed iframe with no access to the board, other agents' data or the network.
 
 These settings are reflected in the skill and spec each agent receives (for example, with trust mode off agents don't see the documentation for HTML blocks).
 

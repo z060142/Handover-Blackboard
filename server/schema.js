@@ -8,7 +8,7 @@ const TASK_STATES = ['todo', 'doing', 'done', 'blocked', 'skipped'];
 const FIELD_TYPES = ['text', 'textarea', 'number', 'select', 'radio', 'checkbox', 'date'];
 const BLOCK_TYPES = ['text', 'callout', 'stats', 'tasks', 'timeline', 'table', 'kv', 'image',
   'links', 'code', 'progress', 'choice', 'form', 'thread', 'svg', 'flow', 'html'];
-const TRUST_OFF = 'needs trust mode (放權模式), which the user has not turned on in the admin panel; use the other block types';
+const TRUST_OFF = 'needs trust mode (放權模式), which the user has not turned on for your board in the admin panel; use the other block types';
 const MAX_HTML = 200000;
 const INTERACTIVE = ['choice', 'form'];
 const GAPS = ['tight', 'normal', 'loose'];

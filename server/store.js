@@ -140,6 +140,14 @@ class Store extends EventEmitter {
 
   maxPages(b) { return b.max_pages ? clampPages(b.max_pages) : this.settings.max_pages; }
 
+  // Trust mode is two switches: the global one (with a warning) allows it, and each board turns it on for itself.
+  trust(b) { return !!(this.settings.trust_mode && b && b.trust); }
+
+  setTrust(b, on) {
+    b.trust = !!on;
+    this.touch(b, 'settings');
+  }
+
   setMaxPages(b, n) {
     b.max_pages = n === null || n === undefined || n === '' ? null : clampPages(n);
     this.touch(b, 'settings');
@@ -296,7 +304,7 @@ class Store extends EventEmitter {
       session_id: b.session_id, name: b.name, created_at: b.created_at, updated_at: b.updated_at,
       last_seen_at: b.last_seen_at || null, rev: b.rev, archived: b.archived,
       pages: b.pages.map((pg) => ({ id: pg.id, title: pg.title, rev: pg.rev, doc: pg.doc, responses: pg.responses })),
-      trust: this.settings.trust_mode, thread: b.thread.slice(-100),
+      trust: this.trust(b), thread: b.thread.slice(-100),
       unread_by_agent: b.inbox.filter((e) => !e.read_at).length,
     };
   }
