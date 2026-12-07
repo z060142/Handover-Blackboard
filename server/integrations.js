@@ -13,6 +13,9 @@ const NAME = 'blackboard';
 const HOME = () => process.env.BLACKBOARD_HOME_OVERRIDE || os.homedir();
 const APPDATA = () => process.env.BLACKBOARD_APPDATA_OVERRIDE || process.env.APPDATA || path.join(HOME(), 'AppData', 'Roaming');
 const exists = (p) => { try { fs.accessSync(p); return true; } catch { return false; } };
+// An agent's own "config dir" environment variable, ignored in test mode so tests never see the real one.
+const envDir = (name) => (!process.env.BLACKBOARD_HOME_OVERRIDE && process.env[name]) || null;
+const XDG_CONFIG = () => envDir('XDG_CONFIG_HOME') || path.join(HOME(), '.config');
 
 // ---------- JSON helpers ----------
 function stripJsonc(s) {
@@ -56,10 +59,14 @@ function writeAtomic(file, text) {
 }
 
 // Generic "object map of servers under some key path" agent.
-function jsonAgent({ id, name, file, detect, keyPath, entry, matches, note, verified = true, restart = true }) {
-  const getMap = (data, create) => {
+// keyPath may be a function of the parsed file (where to write); lookPaths lists every place an
+// existing entry may sit (read and removed from all of them).
+function jsonAgent({ id, name, file, detect, keyPath, lookPaths, entry, matches, note, verified = true, restart = true }) {
+  const writePath = (data) => (typeof keyPath === 'function' ? keyPath(data) : keyPath);
+  const paths = (data) => lookPaths || [writePath(data)];
+  const getMap = (data, create, kp) => {
     let o = data;
-    for (const k of keyPath) {
+    for (const k of kp) {
       if (!o[k] || typeof o[k] !== 'object') { if (!create) return null; o[k] = {}; }
       o = o[k];
     }
@@ -71,14 +78,14 @@ function jsonAgent({ id, name, file, detect, keyPath, entry, matches, note, veri
     detect,
     snippet: (url) => {
       let o = { [NAME]: entry(url) };
-      for (const k of [...keyPath].reverse()) o = { [k]: o };
+      for (const k of [...(lookPaths ? lookPaths[0] : writePath({}))].reverse()) o = { [k]: o };
       return JSON.stringify(o, null, 2);
     },
     status(url) {
       const f = file();
       const r = readJson(f);
       if (r.data === null) return { state: 'error', reason: r.reason, detail: r.detail };
-      const map = getMap(r.data, false);
+      const map = paths(r.data).map((kp) => getMap(r.data, false, kp)).find((m) => m && m[NAME]);
       const cur = map && map[NAME];
       if (!cur) return { state: 'absent', writable: r.writable, reason: r.reason };
       return { state: matches(cur, url) ? 'configured' : 'outdated', writable: r.writable, reason: r.reason, current: cur };
@@ -91,10 +98,13 @@ function jsonAgent({ id, name, file, detect, keyPath, entry, matches, note, veri
           ? Object.assign(new Error('the file has comments that an automatic rewrite would lose; paste the snippet by hand'), { code: 'integration_comments' })
           : Object.assign(new Error(`the file cannot be parsed: ${r.detail}; paste the snippet by hand`), { code: 'integration_unparsable', params: { detail: r.detail } });
       }
-      const map = getMap(r.data, add);
-      if (add) map[NAME] = entry(url);
-      else if (map) delete map[NAME];
-      else return { changed: false };
+      let found = false;
+      for (const kp of paths(r.data)) {
+        const m = getMap(r.data, false, kp);
+        if (m && m[NAME]) { delete m[NAME]; found = true; }
+      }
+      if (add) getMap(r.data, true, writePath(r.data))[NAME] = entry(url);
+      else if (!found) return { changed: false };
       const bak = writeAtomic(f, `${JSON.stringify(r.data, null, 2)}\n`);
       return { changed: true, backup: bak };
     },
@@ -117,10 +127,12 @@ function tomlSectionRange(lines) {
   return [start, end];
 }
 
+// https://developers.openai.com/codex/mcp - [mcp_servers.<name>] with url = streamable HTTP; CODEX_HOME moves ~/.codex
+const codexHome = () => envDir('CODEX_HOME') || path.join(HOME(), '.codex');
 const codex = {
   id: 'codex', name: 'OpenAI Codex CLI', verified: true, restart: true,
-  file: () => path.join(HOME(), '.codex', 'config.toml'),
-  detect: () => exists(path.join(HOME(), '.codex')),
+  file: () => path.join(codexHome(), 'config.toml'),
+  detect: () => exists(codexHome()),
   snippet: (url) => `[mcp_servers.${NAME}]\nurl = "${url}"`,
   status(url) {
     const f = this.file();
@@ -148,9 +160,10 @@ const codex = {
 };
 
 // ---------- Claude Code: prefer the `claude` CLI, fall back to ~/.claude.json ----------
+// https://code.claude.com/docs/en/mcp - user scope lives in ~/.claude.json (under CLAUDE_CONFIG_DIR when set)
 const claudeJson = jsonAgent({
   id: 'claude-code', name: 'Claude Code',
-  file: () => path.join(HOME(), '.claude.json'),
+  file: () => path.join(envDir('CLAUDE_CONFIG_DIR') || HOME(), '.claude.json'),
   detect: () => exists(path.join(HOME(), '.claude')) || exists(path.join(HOME(), '.claude.json')),
   keyPath: ['mcpServers'],
   entry: (url) => ({ type: 'http', url }),
@@ -180,64 +193,111 @@ const claudeCode = {
 };
 
 // ---------- agent list ----------
+// Every entry follows the agent's official documentation (source in the comment above it).
+const piDir = () => envDir('PI_CODING_AGENT_DIR') || path.join(HOME(), '.pi', 'agent');
+const opencodeDir = () => envDir('OPENCODE_CONFIG_DIR') || path.join(XDG_CONFIG(), 'opencode');
+const devinDir = () => (process.platform === 'win32' ? path.join(APPDATA(), 'devin') : path.join(XDG_CONFIG(), 'devin'));
+const windsurfLegacyDir = () => path.join(HOME(), '.codeium', 'windsurf');
+
+// Claude Desktop from the Microsoft Store keeps its config in the package's virtualised AppData.
+// Not in Anthropic's docs; reported in anthropics/claude-code issues #25579 and #26073.
+function claudeDesktopDir() {
+  const local = process.env.BLACKBOARD_HOME_OVERRIDE ? path.join(HOME(), 'AppData', 'Local') : (process.env.LOCALAPPDATA || path.join(HOME(), 'AppData', 'Local'));
+  try {
+    for (const d of fs.readdirSync(path.join(local, 'Packages'))) {
+      const p = path.join(local, 'Packages', d, 'LocalCache', 'Roaming', 'Claude');
+      if (/^Claude_/i.test(d) && exists(p)) return p;
+    }
+  } catch {}
+  return path.join(APPDATA(), 'Claude');
+}
+
 const AGENTS = [
   claudeCode,
   codex,
+  // https://antigravity.google/docs/mcp - ~/.gemini/config/mcp_config.json, serverUrl (url also accepted)
   jsonAgent({
     id: 'antigravity', name: 'Google Antigravity',
     file: () => path.join(HOME(), '.gemini', 'config', 'mcp_config.json'),
     detect: () => exists(path.join(HOME(), '.gemini', 'antigravity')) || exists(path.join(HOME(), '.gemini', 'config')),
     keyPath: ['mcpServers'], entry: (url) => ({ serverUrl: url }), matches: (c, u) => c.serverUrl === u || c.url === u,
   }),
+  // https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md - httpUrl = streamable HTTP.
+  // Newer sources prefer url + type:"http", but older releases read a bare url as SSE, so httpUrl stays.
   jsonAgent({
     id: 'gemini-cli', name: 'Gemini CLI',
     note: 'geminiCli',
     file: () => path.join(HOME(), '.gemini', 'settings.json'),
     detect: () => exists(path.join(HOME(), '.gemini', 'settings.json')),
-    keyPath: ['mcpServers'], entry: (url) => ({ httpUrl: url }), matches: urlIs('httpUrl'),
+    keyPath: ['mcpServers'], entry: (url) => ({ httpUrl: url }), matches: (c, u) => c.httpUrl === u || (c.type === 'http' && c.url === u),
   }),
+  // https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers
+  // https://code.visualstudio.com/docs/agents/reference/mcp-configuration - VS Code's Copilot agent reads this file too
   jsonAgent({
-    id: 'copilot-cli', name: 'GitHub Copilot CLI',
+    id: 'copilot-cli', name: 'GitHub Copilot (CLI, VS Code)',
+    note: 'copilot',
     file: () => path.join(process.env.COPILOT_HOME || path.join(HOME(), '.copilot'), 'mcp-config.json'),
-    detect: () => exists(process.env.COPILOT_HOME || path.join(HOME(), '.copilot')),
+    detect: () => exists(process.env.COPILOT_HOME || path.join(HOME(), '.copilot')) || exists(path.join(APPDATA(), 'Code', 'User')),
     keyPath: ['mcpServers'], entry: (url) => ({ type: 'http', url, tools: ['*'] }), matches: urlIs('url'),
   }),
+  // https://code.visualstudio.com/docs/agents/reference/mcp-configuration - profile mcp.json ("servers"), the
+  // deprecated Local harness (removed February 2027)
   jsonAgent({
-    id: 'vscode', name: 'VS Code (Copilot Chat)',
+    id: 'vscode', name: 'VS Code (local MCP)',
+    note: 'vscode',
     file: () => path.join(APPDATA(), 'Code', 'User', 'mcp.json'),
     detect: () => exists(path.join(APPDATA(), 'Code', 'User')),
-    keyPath: ['servers'], entry: (url) => ({ type: 'http', url }), matches: urlIs('url'), verified: false,
+    keyPath: ['servers'], entry: (url) => ({ type: 'http', url }), matches: urlIs('url'),
   }),
+  // https://cursor.com/docs/context/mcp - ~/.cursor/mcp.json, url alone selects streamable HTTP
   jsonAgent({
     id: 'cursor', name: 'Cursor',
     file: () => path.join(HOME(), '.cursor', 'mcp.json'),
     detect: () => exists(path.join(HOME(), '.cursor')),
-    keyPath: ['mcpServers'], entry: (url) => ({ url }), matches: urlIs('url'), verified: false,
+    keyPath: ['mcpServers'], entry: (url) => ({ url }), matches: urlIs('url'),
   }),
+  // https://docs.windsurf.com/windsurf/cascade/mcp - Cascade reads %APPDATA%\devin\mcp_config.json
+  // (~/.config/devin elsewhere); builds from before that folder used ~/.codeium/windsurf/mcp_config.json
   jsonAgent({
     id: 'windsurf', name: 'Windsurf',
-    file: () => path.join(HOME(), '.codeium', 'windsurf', 'mcp_config.json'),
-    detect: () => exists(path.join(HOME(), '.codeium', 'windsurf')),
-    keyPath: ['mcpServers'], entry: (url) => ({ serverUrl: url }), matches: (c, u) => c.serverUrl === u || c.url === u, verified: false,
+    note: 'windsurf',
+    file: () => path.join(exists(devinDir()) || !exists(windsurfLegacyDir()) ? devinDir() : windsurfLegacyDir(), 'mcp_config.json'),
+    detect: () => exists(devinDir()) || exists(windsurfLegacyDir()),
+    keyPath: ['mcpServers'], entry: (url) => ({ serverUrl: url }), matches: (c, u) => c.serverUrl === u || c.url === u,
   }),
+  // https://opencode.ai/docs/mcp-servers/ - v2 lists servers under mcp.servers; v1 put them directly under mcp
+  // (v2 still reads and migrates that form). Write v2's form only when the file already uses it, so v1 keeps working.
   jsonAgent({
     id: 'opencode', name: 'OpenCode',
+    note: 'opencode',
     file: () => {
-      const dir = path.join(HOME(), '.config', 'opencode');
-      return exists(path.join(dir, 'opencode.jsonc')) ? path.join(dir, 'opencode.jsonc') : path.join(dir, 'opencode.json');
+      const dir = opencodeDir();
+      return !exists(path.join(dir, 'opencode.json')) && exists(path.join(dir, 'opencode.jsonc')) ? path.join(dir, 'opencode.jsonc') : path.join(dir, 'opencode.json');
     },
-    detect: () => exists(path.join(HOME(), '.config', 'opencode')),
-    keyPath: ['mcp', 'servers'], entry: (url) => ({ type: 'remote', url, oauth: false }), matches: urlIs('url'),
+    detect: () => exists(opencodeDir()),
+    keyPath: (data) => (data.mcp && data.mcp.servers && typeof data.mcp.servers === 'object' && !data.mcp.servers.type ? ['mcp', 'servers'] : ['mcp']),
+    lookPaths: [['mcp', 'servers'], ['mcp']],
+    entry: (url) => ({ type: 'remote', url, oauth: false }), matches: urlIs('url'),
   }),
+  // https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/mcp.md - ~/.pi/agent/mcp.json,
+  // url selects streamable HTTP (built in since Pi 0.99; pi-mcp-adapter imports the same file)
+  jsonAgent({
+    id: 'pi', name: 'Pi',
+    note: 'pi',
+    file: () => path.join(piDir(), 'mcp.json'),
+    detect: () => exists(piDir()),
+    keyPath: ['mcpServers'], entry: (url) => ({ url }), matches: urlIs('url'),
+  }),
+  // https://modelcontextprotocol.io/docs/develop/connect-local-servers - the config file runs local (stdio) commands
+  // only, and custom connectors must be reachable from the public internet, so mcp-remote bridges to the local URL.
   jsonAgent({
     id: 'claude-desktop', name: 'Claude Desktop',
     note: 'claudeDesktop',
-    file: () => path.join(APPDATA(), 'Claude', 'claude_desktop_config.json'),
-    detect: () => exists(path.join(APPDATA(), 'Claude')),
+    file: () => path.join(claudeDesktopDir(), 'claude_desktop_config.json'),
+    detect: () => exists(claudeDesktopDir()),
     keyPath: ['mcpServers'],
     entry: (url) => ({ command: 'npx', args: ['-y', 'mcp-remote', url] }),
     matches: (c, u) => Array.isArray(c.args) && c.args.includes(u),
-    verified: false,
   }),
 ];
 

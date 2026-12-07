@@ -17,7 +17,7 @@ If Windows warns about an unknown publisher, choose "More info → Run anyway".
 ## Connect your agents
 
 On first launch the **Agent setup** page opens. Click **Add** next to the agents you use (or **Add to all installed agents**), then restart those agents.
-Supported: Claude Code, Codex CLI, Antigravity, Copilot CLI, VS Code, Cursor, Windsurf, OpenCode, Claude Desktop and more.
+Supported: Claude Code, Codex CLI, Google Antigravity, Gemini CLI, GitHub Copilot (CLI and VS Code), Cursor, Windsurf, OpenCode, Pi and Claude Desktop. Each config format follows that agent's official documentation.
 You can add or remove agents later under **Agent setup** in the admin panel.
 
 ## Everyday use

@@ -17,7 +17,7 @@ Windows 若跳出「未知的發行者」，按「其他資訊 → 仍要執行�
 ## 讓 agent 用上黑板
 
 第一次開啟時會出現「Agent 整合」頁，在你用的 agent 上按「加入」（或一次「加入所有已安裝的 agent」），再重新啟動那些 agent 就好。
-支援 Claude Code、Codex CLI、Antigravity、Copilot CLI、VS Code、Cursor、Windsurf、OpenCode、Claude Desktop 等。
+支援 Claude Code、Codex CLI、Google Antigravity、Gemini CLI、GitHub Copilot（CLI 和 VS Code）、Cursor、Windsurf、OpenCode、Pi 和 Claude Desktop，每一種的設定格式都依照該代理的官方文件。
 之後隨時可以從管理面板的「Agent 整合」再加或移除。
 
 ## 日常使用
