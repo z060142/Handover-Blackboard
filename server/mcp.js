@@ -91,6 +91,7 @@ const TOOLS = [
       properties: {
         session_id: { type: 'string', description: 'Your own agent session id (unique and stable for this session).' },
         name: { type: 'string', description: 'Short display name for you, e.g. "Claude - api refactor".' },
+        wake_socket: { type: 'string', description: 'Claude Code only: the value of the CLAUDE_CODE_MESSAGING_SOCKET environment variable (read it with your shell). Lets the board wake you when the user answers or messages you. Omit if it is not set.' },
       },
       required: ['session_id', 'name'],
     },
@@ -227,7 +228,7 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl }) {
       return text(spec(key ? store.get(key) : null));
     }
     if (name === 'register') {
-      const { board, result } = ops.register(args.session_id, args.name);
+      const { board, result } = ops.register(args.session_id, args.name, args.wake_socket);
       if (sess) sess.sid = board.session_id;
       recent.set(board.session_id, Date.now());
       delete result.token; // MCP callers identify by session_id / connection

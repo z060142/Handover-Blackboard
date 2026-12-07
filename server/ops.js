@@ -14,7 +14,7 @@ const IMAGE_EXT = { '.png': 'png', '.jpg': 'jpg', '.jpeg': 'jpg', '.gif': 'gif',
 const MAX_ASSET = 10 * 1024 * 1024;
 
 function makeOps(store) {
-  function register(sessionId, name) {
+  function register(sessionId, name, wakeSocket) {
     if (typeof sessionId !== 'string' || !sessionId.trim() || sessionId.length > 128) {
       throw new OpError(400, 'session_id must be a non-empty string of at most 128 chars');
     }
@@ -22,6 +22,8 @@ function makeOps(store) {
       throw new OpError(400, 'name must be a non-empty string of at most 60 chars');
     }
     const { board, created } = store.register(sessionId.trim(), name.trim());
+    // Claude Code only: its inbox socket, so the board can wake it when the user answers (see wake.js).
+    if (typeof wakeSocket === 'string' && wakeSocket.length <= 300 && (/^\\\\\.\\pipe\\/.test(wakeSocket) || path.isAbsolute(wakeSocket))) board.wake_socket = wakeSocket;
     return {
       board,
       result: {

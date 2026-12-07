@@ -1,0 +1,79 @@
+'use strict';
+// Wakes a Claude Code agent when the user acts on its board, through the session's inbox socket.
+// Docs: https://code.claude.com/docs/en/cross-session-messaging (inbox socket, auth line, inbound controls).
+// The agent passes its CLAUDE_CODE_MESSAGING_SOCKET at register. We only connect to a socket that a live
+// Claude Code session lists in its record (~/.claude/sessions/<pid>.json, field messagingSocketPath), and
+// authenticate as an ordinary peer with the key that session publishes for peers (<pid>.<hash>.key, peerToken),
+// so the user's own inbound setting (accept / hold / refuse) still applies.
+// The message line ({type:"user", message:{role, content}}) is the shape the Claude Code CLI's own recipe uses.
+// At most one wake per board until the agent reads its inbox; everything in between waits in the inbox.
+const fs = require('fs');
+const os = require('os');
+const net = require('net');
+const path = require('path');
+
+function sessionDirs() {
+  const dirs = [];
+  if (process.env.CLAUDE_CONFIG_DIR) dirs.push(path.join(process.env.CLAUDE_CONFIG_DIR, 'sessions'));
+  dirs.push(path.join(process.env.BLACKBOARD_HOME_OVERRIDE || os.homedir(), '.claude', 'sessions'));
+  return [...new Set(dirs)];
+}
+
+function readJson(f) { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } }
+
+// The peer key of the live session that owns this socket, or null.
+function findPeer(socket) {
+  for (const dir of sessionDirs()) {
+    let files;
+    try { files = fs.readdirSync(dir); } catch { continue; }
+    for (const f of files) {
+      const m = f.match(/^(\d+)\.json$/);
+      if (!m) continue;
+      const rec = readJson(path.join(dir, f));
+      if (!rec || rec.messagingSocketPath !== socket) continue;
+      const keyFile = files.find((k) => new RegExp(`^${m[1]}\\.[0-9a-f]{64}\\.key$`).test(k));
+      const key = keyFile && readJson(path.join(dir, keyFile));
+      if (key && /^[0-9a-f]{32}$/.test(key.peerToken || '')) return { socket, token: key.peerToken };
+    }
+  }
+  return null;
+}
+
+function send(peer, text) {
+  return new Promise((resolve) => {
+    const c = net.connect(peer.socket, () => {
+      c.end(`${JSON.stringify({ type: 'auth', token: peer.token })}\n${JSON.stringify({ type: 'user', message: { role: 'user', content: text } })}\n`);
+    });
+    const done = (ok) => { clearTimeout(t); c.destroy(); resolve(ok); };
+    const t = setTimeout(() => done(false), 5000);
+    c.on('close', () => done(true));
+    c.on('error', () => done(false));
+  });
+}
+
+function makeWaker(store, log = () => {}) {
+  const pending = new Set(); // session ids woken and not yet read
+
+  function describe(b, ev) {
+    const where = ev.kind === 'message' ? 'sent you a message'
+      : `answered "${ev.block_title || ev.block_id}"${b.pages.length > 1 ? ` on page "${ev.page}"` : ''}`;
+    return `[Handover Blackboard] The user ${where} on your board "${b.name}". `
+      + `Call read_inbox with session_id "${b.session_id}" to read it, then update the board.`;
+  }
+
+  // ev: the inbox event just pushed. wake: whether this kind of event may wake the agent.
+  async function notify(b, ev, wake) {
+    if (!wake || !store.settings.wake_agents || !b.wake_socket || pending.has(b.session_id)) return;
+    const peer = findPeer(b.wake_socket);
+    if (!peer) return log(`[wake] ${b.name}: no live Claude Code session at ${b.wake_socket}`);
+    pending.add(b.session_id);
+    const ok = await send(peer, describe(b, ev));
+    if (!ok) { pending.delete(b.session_id); log(`[wake] ${b.name}: could not reach the session`); }
+  }
+
+  function cleared(sid) { pending.delete(sid); }
+
+  return { notify, cleared };
+}
+
+module.exports = { makeWaker };

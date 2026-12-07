@@ -287,6 +287,7 @@ function renderPerms() {
   if (!s) return;
   if (document.activeElement !== $('#opt-pages')) $('#opt-pages').value = s.max_pages;
   $('#opt-trust').checked = s.trust_mode;
+  $('#opt-wake').checked = !!s.wake_agents;
 }
 
 
@@ -304,6 +305,14 @@ $('#opt-trust').addEventListener('change', async (e) => {
   try {
     await api('/api/admin/settings', { method: 'POST', body: { trust_mode: on } });
     toast(on ? t('admin.perms.trustOn') : t('admin.perms.trustOff'));
+  } catch (err) { toast(err.message, true); e.target.checked = !on; }
+});
+
+$('#opt-wake').addEventListener('change', async (e) => {
+  const on = e.target.checked;
+  try {
+    await api('/api/admin/settings', { method: 'POST', body: { wake_agents: on } });
+    toast(on ? t('admin.perms.wakeOn') : t('admin.perms.wakeOff'));
   } catch (err) { toast(err.message, true); e.target.checked = !on; }
 });
 
