@@ -125,8 +125,8 @@
       <!-- switch label text sits in <bdi>: ".switch span" in admin.css is the knob -->
       <div class="row"><label class="switch"><input type="checkbox" id="opt-trust"><span></span><bdi data-i18n="admin.perms.trust">放權模式：允許 agent 在區塊裡放自己的 HTML，以及替區塊加上自訂 popup</bdi></label></div>
       <p class="muted" data-i18n="admin.perms.trustDesc">agent 的 HTML 會在隔離的 iframe 裡執行：可以跑 JavaScript，但碰不到黑板、其他 agent 的資料，也不能連網路傳資料出去。關閉後這些區塊會改成提示文字，內容保留。</p>
-      <div class="row"><label class="switch"><input type="checkbox" id="opt-wake"><span></span><bdi data-i18n="admin.perms.wake">你在黑板上送出回答或留言時，喚醒正在等待的 Claude Code</bdi></label></div>
-      <p class="muted" data-i18n="admin.perms.wakeDesc">透過 Claude Code 的跨 session 訊息送一則提醒，請 agent 讀取收件匣；在 agent 讀取之前不會重複提醒。其他 agent 照舊在下次讀取時看到。</p>
+      <div class="row"><label class="switch"><input type="checkbox" id="opt-wake"><span></span><bdi data-i18n="admin.perms.wake">你在黑板上送出回答或留言時，喚醒正在等待的 Claude Code 或 Codex</bdi></label></div>
+      <p class="muted" data-i18n="admin.perms.wakeDesc">Claude Code 透過它的跨 session 訊息、Codex 透過它的訊息佇列（codex queue）收到一則提醒，請 agent 讀取收件匣；在 agent 讀取之前不會重複提醒。其他 agent 照舊在下次讀取時看到。</p>
     </div>
     <div class="panel">
       <h2 data-i18n="admin.notify.title">通知</h2>

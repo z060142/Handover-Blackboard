@@ -6,11 +6,16 @@
 // authenticate as an ordinary peer with the key that session publishes for peers (<pid>.<hash>.key, peerToken),
 // so the user's own inbound setting (accept / hold / refuse) still applies.
 // The message line ({type:"user", message:{role, content}}) is the shape the Claude Code CLI's own recipe uses.
+// Codex: the board keeps the thread id Codex sends in MCP _meta.threadId and runs the documented
+// `codex queue --thread <id> --message <text>` (https://developers.openai.com/codex/cli/reference).
+// Codex starts the queued message as a new turn in whichever Codex process has that thread open,
+// once the thread is idle, under that session's own approval settings.
 // At most one wake per board until the agent reads its inbox; everything in between waits in the inbox.
 const fs = require('fs');
 const os = require('os');
 const net = require('net');
 const path = require('path');
+const { execFile } = require('child_process');
 
 function sessionDirs() {
   const dirs = [];
@@ -51,6 +56,35 @@ function send(peer, text) {
   });
 }
 
+// The codex binary itself: execFile cannot run the npm .cmd wrapper on Windows without a shell.
+function findCodex() {
+  const dirs = (process.env.PATH || '').split(path.delimiter).filter(Boolean);
+  if (process.platform !== 'win32') return dirs.map((d) => path.join(d, 'codex')).find((p) => fs.existsSync(p)) || null;
+  for (const d of dirs) {
+    const exe = path.join(d, 'codex.exe');
+    if (fs.existsSync(exe)) return exe;
+    // npm install -g @openai/codex: <prefix>\codex.cmd -> node_modules\@openai\codex\...\vendor\<triple>\bin\codex.exe
+    const pkg = path.join(d, 'node_modules', '@openai', 'codex', 'node_modules', '@openai', `codex-win32-${process.arch}`, 'vendor');
+    let triples = [];
+    try { triples = fs.readdirSync(pkg); } catch { continue; }
+    for (const t of triples) {
+      const p = path.join(pkg, t, 'bin', 'codex.exe');
+      if (fs.existsSync(p)) return p;
+    }
+  }
+  return null;
+}
+
+function queueCodex(thread, text) {
+  const exe = findCodex();
+  if (!exe) return Promise.resolve('codex not found on PATH');
+  return new Promise((resolve) => {
+    execFile(exe, ['queue', '--thread', thread, '--message', text], { timeout: 30000, windowsHide: true }, (err, _out, errOut) => {
+      resolve(err ? (String(errOut || '').trim().split('\n').pop() || err.message) : null);
+    });
+  });
+}
+
 function makeWaker(store, log = () => {}) {
   const pending = new Set(); // session ids woken and not yet read
 
@@ -63,7 +97,14 @@ function makeWaker(store, log = () => {}) {
 
   // ev: the inbox event just pushed. wake: whether this kind of event may wake the agent.
   async function notify(b, ev, wake) {
-    if (!wake || !store.settings.wake_agents || !b.wake_socket || pending.has(b.session_id)) return;
+    if (!wake || !store.settings.wake_agents || pending.has(b.session_id)) return;
+    if (!b.wake_socket && b.codex_thread) {
+      pending.add(b.session_id);
+      const err = await queueCodex(b.codex_thread, describe(b, ev));
+      if (err) { pending.delete(b.session_id); log(`[wake] ${b.name}: codex queue failed: ${err}`); }
+      return;
+    }
+    if (!b.wake_socket) return;
     const peer = findPeer(b.wake_socket);
     if (!peer) return log(`[wake] ${b.name}: no live Claude Code session at ${b.wake_socket}`);
     pending.add(b.session_id);

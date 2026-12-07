@@ -34,7 +34,8 @@ edit it; they can only answer your `choice` / `form` blocks and leave messages.
    the board then wakes you with a short "[Handover Blackboard]" message when
    the user submits a choice, a form or a message, at most once until you
    call `read_inbox` again. The message only says where to look: read the
-   inbox for the content.
+   inbox for the content. Codex needs nothing: the board learns your thread
+   from the MCP request and queues the same reminder with `codex queue`.
 2. `set_board({...})` to draw. Set `status`:
    `working` | `waiting` (you need the user) | `blocked` | `done` | `idle`.
 3. While working, `patch_board` to update parts.
