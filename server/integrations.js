@@ -300,8 +300,9 @@ const AGENTS = [
     keyPath: ['mcpServers'], entry: (url) => ({ serverUrl: url }), matches: (c, u) => c.serverUrl === u || c.url === u,
   }),
   // https://opencode.ai/docs/mcp-servers/ - v2 lists servers under mcp.servers; v1 put them directly under mcp
-  // (v2 still reads and migrates that form). Write v2's form only when the file already uses it for another
-  // server, so v1 keeps working: v1 rejects mcp.servers, and our own entry there alone proves nothing.
+  // (not in v2's docs, but tested: OpenCode 2.4.6 reads that form too). v1 (npm opencode-ai, last 1.19.6) and v2
+  // (npm @opencode/cli) share this config dir, so the v1 form serves both. Write v2's form only when the file
+  // already uses it for another server: v1 rejects mcp.servers, and our own entry there alone proves nothing.
   withPlugin(jsonAgent({
     id: 'opencode', name: 'OpenCode',
     note: 'opencode',
