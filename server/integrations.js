@@ -85,10 +85,12 @@ function jsonAgent({ id, name, file, detect, keyPath, lookPaths, entry, matches,
       const f = file();
       const r = readJson(f);
       if (r.data === null) return { state: 'error', reason: r.reason, detail: r.detail };
-      const map = paths(r.data).map((kp) => getMap(r.data, false, kp)).find((m) => m && m[NAME]);
-      const cur = map && map[NAME];
+      const at = paths(r.data).find((kp) => { const m = getMap(r.data, false, kp); return m && m[NAME]; });
+      const cur = at && getMap(r.data, false, at)[NAME];
       if (!cur) return { state: 'absent', writable: r.writable, reason: r.reason };
-      return { state: matches(cur, url) ? 'configured' : 'outdated', writable: r.writable, reason: r.reason, current: cur };
+      // In the wrong place for this file (e.g. OpenCode's v2 form in a v1 file): updating moves it.
+      const ok = matches(cur, url) && at.join('.') === writePath(r.data).join('.');
+      return { state: ok ? 'configured' : 'outdated', writable: r.writable, reason: r.reason, current: cur };
     },
     apply(url, add) {
       const f = file();
@@ -99,9 +101,14 @@ function jsonAgent({ id, name, file, detect, keyPath, lookPaths, entry, matches,
           : Object.assign(new Error(`the file cannot be parsed: ${r.detail}; paste the snippet by hand`), { code: 'integration_unparsable', params: { detail: r.detail } });
       }
       let found = false;
+      const target = writePath(r.data);
       for (const kp of paths(r.data)) {
         const m = getMap(r.data, false, kp);
-        if (m && m[NAME]) { delete m[NAME]; found = true; }
+        if (!m || !m[NAME]) continue;
+        delete m[NAME];
+        found = true;
+        // Do not leave an empty map behind where the agent does not expect one (OpenCode v1 rejects mcp.servers: {}).
+        if (kp.length > 1 && kp.join('.') !== target.join('.') && !Object.keys(m).length) delete getMap(r.data, false, kp.slice(0, -1))[kp[kp.length - 1]];
       }
       if (add) getMap(r.data, true, writePath(r.data))[NAME] = entry(url);
       else if (!found) return { changed: false };
@@ -212,6 +219,33 @@ function claudeDesktopDir() {
   return path.join(APPDATA(), 'Claude');
 }
 
+// The board's wake plugin (server/plugins, see wake.js), installed and removed with the MCP entry.
+// OpenCode loads {plugin,plugins}/*.{ts,js} from its config dir (https://opencode.ai/docs/plugins/);
+// Pi loads ~/.pi/agent/extensions/*.{ts,js} (packages/coding-agent/docs/extensions.md).
+function withPlugin(agent, dest, template) {
+  const text = (url) => fs.readFileSync(path.join(__dirname, 'plugins', template), 'utf8').replace('__BOARD_URL__', new URL(url).origin);
+  const current = (url) => { try { return fs.readFileSync(dest(), 'utf8') === text(url); } catch { return false; } };
+  return {
+    ...agent,
+    status(url) {
+      const st = agent.status(url);
+      return st.state === 'configured' && !current(url) ? { ...st, state: 'outdated' } : st;
+    },
+    apply(url, add) {
+      const r = agent.apply(url, add);
+      if (add) {
+        if (current(url)) return r;
+        fs.mkdirSync(path.dirname(dest()), { recursive: true });
+        fs.writeFileSync(dest(), text(url));
+        return { ...r, changed: true };
+      }
+      if (!exists(dest())) return r;
+      fs.rmSync(dest(), { force: true });
+      return { ...r, changed: true };
+    },
+  };
+}
+
 const AGENTS = [
   claudeCode,
   codex,
@@ -266,8 +300,9 @@ const AGENTS = [
     keyPath: ['mcpServers'], entry: (url) => ({ serverUrl: url }), matches: (c, u) => c.serverUrl === u || c.url === u,
   }),
   // https://opencode.ai/docs/mcp-servers/ - v2 lists servers under mcp.servers; v1 put them directly under mcp
-  // (v2 still reads and migrates that form). Write v2's form only when the file already uses it, so v1 keeps working.
-  jsonAgent({
+  // (v2 still reads and migrates that form). Write v2's form only when the file already uses it for another
+  // server, so v1 keeps working: v1 rejects mcp.servers, and our own entry there alone proves nothing.
+  withPlugin(jsonAgent({
     id: 'opencode', name: 'OpenCode',
     note: 'opencode',
     file: () => {
@@ -275,19 +310,23 @@ const AGENTS = [
       return !exists(path.join(dir, 'opencode.json')) && exists(path.join(dir, 'opencode.jsonc')) ? path.join(dir, 'opencode.jsonc') : path.join(dir, 'opencode.json');
     },
     detect: () => exists(opencodeDir()),
-    keyPath: (data) => (data.mcp && data.mcp.servers && typeof data.mcp.servers === 'object' && !data.mcp.servers.type ? ['mcp', 'servers'] : ['mcp']),
+    keyPath: (data) => {
+      const s = data.mcp && data.mcp.servers;
+      const v2 = s && typeof s === 'object' && !s.type && Object.keys(s).some((k) => k !== NAME && s[k] && typeof s[k] === 'object' && s[k].type);
+      return v2 ? ['mcp', 'servers'] : ['mcp'];
+    },
     lookPaths: [['mcp', 'servers'], ['mcp']],
     entry: (url) => ({ type: 'remote', url, oauth: false }), matches: urlIs('url'),
-  }),
+  }), () => path.join(opencodeDir(), 'plugins', 'handover-blackboard-wake.js'), 'opencode.js'),
   // https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/mcp.md - ~/.pi/agent/mcp.json,
   // url selects streamable HTTP (built in since Pi 0.99; pi-mcp-adapter imports the same file)
-  jsonAgent({
+  withPlugin(jsonAgent({
     id: 'pi', name: 'Pi',
     note: 'pi',
     file: () => path.join(piDir(), 'mcp.json'),
     detect: () => exists(piDir()),
     keyPath: ['mcpServers'], entry: (url) => ({ url }), matches: urlIs('url'),
-  }),
+  }), () => path.join(piDir(), 'extensions', 'handover-blackboard-wake.js'), 'pi.js'),
   // https://modelcontextprotocol.io/docs/develop/connect-local-servers - the config file runs local (stdio) commands
   // only, and custom connectors must be reachable from the public internet, so mcp-remote bridges to the local URL.
   jsonAgent({

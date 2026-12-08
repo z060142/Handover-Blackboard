@@ -172,6 +172,14 @@ async function route(req, res) {
     return;
   }
 
+  // --- wake plugins (OpenCode, Pi): long poll for reminders to the boards their session uses (see wake.js) ---
+  if (p === '/api/wake/listen' && m === 'GET') {
+    const sids = [...new Set(u.searchParams.getAll('sid'))].filter((s) => s && s.length <= 128).slice(0, 50);
+    const events = await waker.listen(sids, (drop) => res.on('close', drop));
+    if (!res.writableEnded && !res.destroyed) send(res, 200, { events });
+    return;
+  }
+
   // --- agent API (token scoped) ---
   if (p.startsWith('/api/agent/')) {
     const action = p.slice('/api/agent/'.length);
