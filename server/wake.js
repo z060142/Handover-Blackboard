@@ -27,7 +27,12 @@ function sessionDirs() {
 function readJson(f) { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } }
 
 // The peer key of the live session that owns this socket, or null.
-function findPeer(socket) {
+// Without a socket, the session whose record names this board's session id (its sessionId, or the
+// bridgeSessionId of a session opened from claude.ai), so agents that never passed wake_socket, or
+// registered before the board could keep it, are still found.
+// A resumed session can leave several records with the same id: the most recently updated one wins.
+function findPeer(socket, sessionId) {
+  let best = null;
   for (const dir of sessionDirs()) {
     let files;
     try { files = fs.readdirSync(dir); } catch { continue; }
@@ -35,13 +40,16 @@ function findPeer(socket) {
       const m = f.match(/^(\d+)\.json$/);
       if (!m) continue;
       const rec = readJson(path.join(dir, f));
-      if (!rec || rec.messagingSocketPath !== socket) continue;
+      if (!rec || !rec.messagingSocketPath) continue;
+      if (socket ? rec.messagingSocketPath !== socket : (rec.sessionId !== sessionId && rec.bridgeSessionId !== sessionId)) continue;
       const keyFile = files.find((k) => new RegExp(`^${m[1]}\\.[0-9a-f]{64}\\.key$`).test(k));
       const key = keyFile && readJson(path.join(dir, keyFile));
-      if (key && /^[0-9a-f]{32}$/.test(key.peerToken || '')) return { socket, token: key.peerToken };
+      if (!key || !/^[0-9a-f]{32}$/.test(key.peerToken || '')) continue;
+      const at = Number(rec.updatedAt) || 0;
+      if (!best || at > best.at) best = { socket: rec.messagingSocketPath, token: key.peerToken, at };
     }
   }
-  return null;
+  return best;
 }
 
 function send(peer, text) {
@@ -86,7 +94,8 @@ function queueCodex(thread, text) {
 }
 
 function makeWaker(store, log = () => {}) {
-  const pending = new Set(); // session ids woken and not yet read
+  const pending = new Map(); // session id -> when it was woken, until it reads its inbox
+  const REWAKE_MS = 5 * 60 * 1000; // a wake the agent never acted on stops blocking the next one after this
 
   function describe(b, ev) {
     const where = ev.kind === 'message' ? 'sent you a message'
@@ -97,17 +106,17 @@ function makeWaker(store, log = () => {}) {
 
   // ev: the inbox event just pushed. wake: whether this kind of event may wake the agent.
   async function notify(b, ev, wake) {
-    if (!wake || !store.settings.wake_agents || pending.has(b.session_id)) return;
-    if (!b.wake_socket && b.codex_thread) {
-      pending.add(b.session_id);
+    if (!wake || !store.settings.wake_agents) return;
+    if (Date.now() - (pending.get(b.session_id) || 0) < REWAKE_MS) return;
+    const peer = (b.wake_socket && findPeer(b.wake_socket)) || findPeer(null, b.session_id);
+    if (!peer && b.codex_thread) {
+      pending.set(b.session_id, Date.now());
       const err = await queueCodex(b.codex_thread, describe(b, ev));
       if (err) { pending.delete(b.session_id); log(`[wake] ${b.name}: codex queue failed: ${err}`); }
       return;
     }
-    if (!b.wake_socket) return;
-    const peer = findPeer(b.wake_socket);
-    if (!peer) return log(`[wake] ${b.name}: no live Claude Code session at ${b.wake_socket}`);
-    pending.add(b.session_id);
+    if (!peer) return log(`[wake] ${b.name}: no live Claude Code session for this board`);
+    pending.set(b.session_id, Date.now());
     const ok = await send(peer, describe(b, ev));
     if (!ok) { pending.delete(b.session_id); log(`[wake] ${b.name}: could not reach the session`); }
   }
