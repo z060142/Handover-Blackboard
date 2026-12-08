@@ -10,6 +10,9 @@
 // `codex queue --thread <id> --message <text>` (https://developers.openai.com/codex/cli/reference).
 // Codex starts the queued message as a new turn in whichever Codex process has that thread open,
 // once the thread is idle, under that session's own approval settings.
+// OpenCode and Pi: the board's own plugin, installed with the MCP entry (server/plugins), notes the board
+// session ids its session passes to blackboard tools and long-polls GET /api/wake/listen for them; it then
+// sends the reminder into its own session (OpenCode session.promptAsync, Pi sendUserMessage).
 // At most one wake per board until the agent reads its inbox; everything in between waits in the inbox.
 const fs = require('fs');
 const os = require('os');
@@ -96,6 +99,11 @@ function queueCodex(thread, text) {
 function makeWaker(store, log = () => {}) {
   const pending = new Map(); // session id -> when it was woken, until it reads its inbox
   const REWAKE_MS = 5 * 60 * 1000; // a wake the agent never acted on stops blocking the next one after this
+  const LISTEN_MS = 25 * 1000; // how long one listen request waits
+  const SEEN_MS = 90 * 1000; // a plugin that listened for a board this recently gets its wakes
+  const seen = new Map(); // board session id -> when a plugin last listened for it
+  const mail = new Map(); // board session id -> reminders not yet picked up by its plugin
+  const waiting = new Set(); // open listen requests: { sids, wake }
 
   function describe(b, ev) {
     const where = ev.kind === 'message' ? 'sent you a message'
@@ -108,6 +116,12 @@ function makeWaker(store, log = () => {}) {
   async function notify(b, ev, wake) {
     if (!wake || !store.settings.wake_agents) return;
     if (Date.now() - (pending.get(b.session_id) || 0) < REWAKE_MS) return;
+    if (Date.now() - (seen.get(b.session_id) || 0) < SEEN_MS) {
+      pending.set(b.session_id, Date.now());
+      mail.set(b.session_id, [...(mail.get(b.session_id) || []), describe(b, ev)]);
+      for (const w of waiting) if (w.sids.includes(b.session_id)) w.wake();
+      return;
+    }
     const peer = (b.wake_socket && findPeer(b.wake_socket)) || findPeer(null, b.session_id);
     if (!peer && b.codex_thread) {
       pending.set(b.session_id, Date.now());
@@ -123,7 +137,36 @@ function makeWaker(store, log = () => {}) {
 
   function cleared(sid) { pending.delete(sid); }
 
-  return { notify, cleared };
+  function take(sids) {
+    const events = [];
+    for (const sid of sids) {
+      for (const text of mail.get(sid) || []) events.push({ session_id: sid, text });
+      mail.delete(sid);
+    }
+    return events;
+  }
+
+  // A plugin's long poll: the reminders for these boards, as soon as there are any, or [] after LISTEN_MS.
+  // onClose: lets the caller drop the request when the plugin goes away, so no reminder is lost to it.
+  function listen(sids, onClose) {
+    for (const sid of sids) seen.set(sid, Date.now());
+    const now = take(sids);
+    if (now.length) return Promise.resolve(now);
+    return new Promise((resolve) => {
+      const w = { sids, wake: () => finish(take(sids)) };
+      const t = setTimeout(() => finish([]), LISTEN_MS);
+      function finish(events) {
+        clearTimeout(t);
+        waiting.delete(w);
+        for (const sid of sids) seen.set(sid, Date.now());
+        resolve(events);
+      }
+      waiting.add(w);
+      onClose(() => { clearTimeout(t); waiting.delete(w); });
+    });
+  }
+
+  return { notify, cleared, listen };
 }
 
 module.exports = { makeWaker };
