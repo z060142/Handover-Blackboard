@@ -16,7 +16,7 @@ const INTERACTIVE_STORED = ['choice', 'form']; // html / popup sends are events 
 const LANGUAGES = ['zh-TW', 'en', 'ja', 'ko', 'zh-CN', 'de', 'fr', 'es', 'it', 'pl', 'cs', 'he', 'ar'];
 const validLanguage = (v) => v === 'auto' || LANGUAGES.includes(v);
 const THEMES = ['blackboard', 'whiteboard', 'terminal', 'hud', 'legend']; // looks of the viewer (public/themes.js)
-const DEFAULT_SETTINGS = { max_pages: 3, trust_mode: false, wake_agents: false, language: 'auto', theme: 'blackboard' };
+const DEFAULT_SETTINGS = { max_pages: 3, trust_mode: false, wake_agents: true, language: 'auto', theme: 'blackboard' };
 
 function fileKey(sid) {
   const safe = sid.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 40);
