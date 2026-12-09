@@ -161,6 +161,60 @@
   .popup, .modal-inner .blk { background: linear-gradient(180deg, #fbfcfc, #f1f3f4); box-shadow: 0 12px 30px rgba(20, 28, 40, .4), 0 0 0 1px rgba(0, 0, 0, .14); }
   .modal-inner .blk::before { display: none; }
 
+  /* ---------- monitor ---------- */
+  /* Drawn with the same streaky marker as blocks and flows: no chalk grain, no glow (ink does not shine),
+     and nothing white-on-dark. Tone colours and zones stay as they are in the base rules. */
+  .mon-badge { border-width: 2px; font-weight: 600; }
+  .mon-ico { stroke-width: 1.9; }
+  /* (not on the gauge needle: a straight line has an empty bounding box, so a filter would erase it) */
+  .mon .ink, .r-fill, .th-fill, .th-bulb { filter: url(#hb-marker); }
+  /* "waiting" / "stopped updating": a sticky note stuck on the corner of the block (pink when stale) */
+  .mon-tag {
+    border: 0; border-radius: 0 0 2px 8px / 0 0 2px 5px; padding: 1px 8px 2px;
+    background: #ffe873; color: #1c232e; font-weight: 500;
+    box-shadow: 0 2px 3px -1px rgba(30, 40, 55, .35); transform: rotate(2deg);
+  }
+  .mon.stale > .mon-tag { background: #ffb9d6; }
+
+  /* gauge: zones are highlighter swipes under the black marker arc */
+  .g-arc { stroke: var(--chalk); stroke-width: 2.8; }
+  .g-ticks line { stroke: var(--chalk); }
+  .g-zone { opacity: .42; }
+
+  /* meter: outlined in marker, filled in with the side of it like the progress bars */
+  .mt-track::before { border-width: 2.2px; border-color: var(--chalk); filter: url(#hb-marker); }
+  .mt-zones span { opacity: .2; }
+  .mt-track i { background: repeating-linear-gradient(-58deg, var(--mt) 0 5px, color-mix(in srgb, var(--mt) 58%, transparent) 5px 7px); opacity: .92; }
+  .th-glass, .th-ticks line { stroke: var(--chalk); }
+  .th-fill, .th-bulb { opacity: .92; }
+
+  /* charts: the whole drawing gets the marker filter (on the line alone it would stretch with the viewBox);
+     lines that cross darken like real ink */
+  .sp-svg, .ln-svg { filter: url(#hb-marker); }
+  .sp-line, .ln-line { stroke-width: 2.4; mix-blend-mode: multiply; }
+  .sp-area { opacity: .14; }
+  .ln-axis { stroke: var(--chalk); }
+  .ln-key i { height: 3.5px; }
+
+  /* lamps: a ball coloured in with marker; lit = solid ink with strokes around it, off = an empty outline.
+     The highlight is a gap left in the ink (white), the halo a faint highlighter wash instead of chalk dust */
+  .b-halo { filter: none; }
+  .bulb.on .b-halo { opacity: .4; }
+  .b-rays, .b-ring, .b-fill { filter: url(#hb-marker); }
+  .b-rays { stroke-width: 3.6; }
+  .b-fill { opacity: .1; }
+  .b-ring { stroke-width: 3.2; opacity: .6; }
+  .bulb.on .b-fill { opacity: .95; }
+  .bulb.on .b-rays { opacity: 1; }
+  .b-hi { stroke: #fff; stroke-width: 4; filter: none; }
+  .bulb.on .b-hi { opacity: .85; }
+
+  /* stages: dots drawn on the white board; the current one is circled with yellow highlighter */
+  .stg-dot { background: #fbfcfc; border-width: 2.2px; filter: url(#hb-marker); }
+  .stg.done .stg-dot { background: color-mix(in srgb, var(--green) 14%, #fbfcfc); }
+  .stg.failed .stg-dot { background: color-mix(in srgb, var(--red) 14%, #fbfcfc); }
+  .stg.active .stg-dot { border-width: 2.6px; box-shadow: 0 0 0 .24em var(--mark-bg); }
+
   /* ---------- desktop window ---------- */
   &.desktop #plates::before { color: rgba(42, 50, 61, .6); }
 
