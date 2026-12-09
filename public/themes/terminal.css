@@ -261,4 +261,85 @@
   #confirm { background: rgba(1, 4, 9, .7); }
   #toast { border-radius: 6px; background: var(--ed-raise); }
   .hero { border: 1px solid var(--ed-border); border-radius: 8px; }
+
+  /* ---------- monitor ---------- */
+  /* A TUI dashboard (htop, btop): flat strokes, square ends, bars made of cells, lamps like the
+     ( ) (*) radio marks above. No chalk filters anywhere. */
+  .mon-badge { padding: 0 .6em; border-width: 1px; border-radius: 3px; background: color-mix(in srgb, var(--blue) 12%, transparent); font-size: .78em; }
+  .mon-ico { stroke-width: 1.5; stroke-linecap: butt; }
+  .mon .ink, .mt-track::before { filter: none; }
+  .mon-label { color: var(--ed-dim); }
+
+  /* state tags: a flat label; stale is a warning, waiting has a blinking cursor */
+  .mon-tag { padding: 0 .55em; border: 1px solid var(--ed-border); border-radius: 3px; background: var(--ed-chrome); color: var(--ed-dim); font-size: 11px; line-height: 1.6; }
+  .mon.stale > .mon-tag { border-color: color-mix(in srgb, var(--orange) 70%, transparent); color: var(--orange); background: color-mix(in srgb, var(--orange) 10%, var(--ed-chrome)); }
+  .mon.stale > .mon-tag::before { content: '! '; font-weight: 700; }
+  .mon.waiting > .mon-tag::after { content: '_'; animation: hb-term-blink 1.1s steps(1) infinite; }
+
+  /* metric, timer */
+  .mm-unit, .mt-num small, .sp-num small, .g-unit, .r-unit { color: var(--ed-dim); fill: var(--ed-dim); }
+  .mm-delta { color: var(--ed-faint); }
+
+  /* gauge: a thin scale with the zones as a row of segments */
+  .g-arc { stroke: var(--ed-border); stroke-width: 2; stroke-linecap: butt; }
+  .g-zone { stroke-width: 7; stroke-dasharray: 4 1.6; opacity: .75; }
+  .g-ticks line { stroke: var(--ed-faint); stroke-width: 1.5; stroke-linecap: butt; }
+  .g-needle path { stroke-width: 2.5; stroke-linecap: butt; }
+  .g-needle.off { opacity: .15; }
+  .g-hub { stroke: var(--ed-bg); stroke-width: 2; }
+  .g-label, .r-label { fill: var(--ed-dim); }
+  .g-end { fill: var(--ed-faint); }
+
+  /* meter: block cells like the progress bar; the mask cuts the track, zones and fill alike */
+  .mt-track { --cell: repeating-linear-gradient(90deg, #000 0 .5em, transparent .5em .64em); padding: 0; height: clamp(.8em, 18cqh, 1.4em); -webkit-mask: var(--cell); mask: var(--cell); }
+  .mt-track::before { border: 0; border-radius: 0; background: rgba(110, 118, 129, .28); }
+  .mt-zones { inset: auto 0 0; height: 30%; }
+  .mt-zones span { opacity: .8; }
+  .mt-track i { border-radius: 0; background: var(--mt); }
+  .mt-scale { color: var(--ed-faint); }
+  .mt.v .mt-track { --cell: repeating-linear-gradient(0deg, #000 0 .34em, transparent .34em .48em); height: auto; }
+  .mt.v .mt-zones { inset: 0 auto 0 0; width: 22%; height: auto; }
+  .mt.v .mt-track i { left: 0; right: 0; bottom: 0; height: calc(var(--f) * 100%); }
+  /* thermometer: a crisp outline, a solid column */
+  .th-glass { stroke: var(--ed-faint); stroke-width: 1.5; }
+  .th-fill, .th-bulb { opacity: 1; }
+  .th-fill { rx: 0; }
+  .th-ticks line { stroke: var(--ed-faint); stroke-width: 1; }
+  .th-zone { stroke-width: 3; opacity: .85; }
+
+  /* ring: flat ends on a thin track */
+  .r-track { stroke: var(--ed-border); stroke-width: 6; }
+  .r-fill { stroke-width: 6; stroke-linecap: butt; }
+  .r-val { fill: var(--strong); }
+
+  /* lamps: off is a hollow ( ), on is a filled (*) that glows a little like an LED */
+  .b-halo, .b-rays, .b-hi { display: none; }
+  .b-ring { stroke: var(--ed-faint); stroke-width: 3; opacity: 1; filter: none; }
+  .b-fill { r: 14px; filter: none; opacity: 0; }
+  .bulb.on .b-ring { stroke: var(--lt); }
+  .bulb.on .b-fill { opacity: 1; filter: drop-shadow(0 0 5px var(--lt)); }
+  .bulb.blink .b-fill { animation: hb-term-blink 1s steps(1) infinite; }
+  .bulb.blink.on .b-fill { animation-name: mon-blink; }
+  .lp-val { color: var(--mt); }
+  .lps-val { color: var(--ed-faint); }
+
+  /* stages: [x] boxes on a 1px line; the current one has a blinking cursor */
+  .stg + .stg::before { top: calc(var(--d) / 2); border-top: 1px dashed var(--ed-border); }
+  .stg.done::before, .stg.active::before, .stg.failed::before { border-top-style: solid; border-color: color-mix(in srgb, var(--green) 60%, transparent); }
+  .stg-dot { border: 1px solid var(--ed-faint); border-radius: 3px; background: var(--ed-chrome); color: var(--ed-faint); font-weight: 400; filter: none; }
+  .stg.done .stg-dot { border-color: var(--green); background: color-mix(in srgb, var(--green) 14%, var(--ed-chrome)); }
+  .stg.failed .stg-dot { border-color: var(--red); background: color-mix(in srgb, var(--red) 14%, var(--ed-chrome)); }
+  .stg.active .stg-dot { border-color: var(--yellow); background: color-mix(in srgb, var(--yellow) 10%, var(--ed-chrome)); box-shadow: none; animation: none; }
+  .stg.active .stg-dot::after { content: ''; width: 34%; height: 46%; background: var(--yellow); animation: hb-term-blink 1.1s steps(1) infinite; }
+  .stg-label { color: var(--ed-dim); }
+  .stg.todo .stg-label { color: var(--ed-faint); }
+
+  /* charts: a plain plot with a dotted grid */
+  .sp-line, .ln-line { stroke-width: 1.5; stroke-linejoin: miter; }
+  .sp-area { opacity: .14; }
+  .ln-key i { width: .7em; height: .7em; border-radius: 0; vertical-align: -.05em; }
+  .ln-grid { stroke: var(--ed-border-2); stroke-dasharray: 1 3; }
+  .ln-axis { stroke: var(--ed-border); stroke-width: 1; }
+  .ln-band { opacity: .07; }
+  .ln-y, .ln-x { color: var(--ed-faint); }
 }
