@@ -43,6 +43,13 @@
   "viewer.ledge.admin": "الإدارة",
   "viewer.readonly": "للعرض فقط",
   "viewer.readonlyTitle": "هذه النافذة للعرض فقط: الرد والرسائل والإعدادات تعمل فقط في تطبيق Handover Blackboard (أو عبر رابط الدخول الذي طبعه الخادم عند التشغيل)",
+  "monitor.badge": "مراقبة مباشرة",
+  "monitor.badgeTitle": "تُحدِّث سكربتات الـ agent هذه الصفحة مباشرة. لا شيء هنا يُرسَل إليها: لتغيير ما تفعله، اطلب ذلك من الـ agent.",
+  "monitor.stale": "لا يتحدّث",
+  "monitor.staleTitle": "لا قيمة جديدة منذ مدة: ربما توقّف السكربت. اسأل الـ agent.",
+  "monitor.waiting": "بانتظار البيانات",
+  "monitor.timeUp": "انتهى الوقت",
+  "monitor.now": "الآن",
   "viewer.ledge.archiveTitle": "أرشفة هذه اللوحة",
   "viewer.ledge.lastSeen": "آخر نشاط للوكيل {when}",
   "viewer.ledge.unread": {

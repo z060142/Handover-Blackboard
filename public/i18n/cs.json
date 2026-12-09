@@ -43,6 +43,13 @@
   "viewer.ledge.admin": "Správa",
   "viewer.readonly": "Jen ke čtení",
   "viewer.readonlyTitle": "Toto okno je jen ke čtení: odpovědi, zprávy a nastavení fungují jen v aplikaci Handover Blackboard (nebo přes přihlašovací odkaz, který server vypsal při spuštění)",
+  "monitor.badge": "Živý monitor",
+  "monitor.badgeTitle": "Tuto stránku živě aktualizují skripty agenta. Nic odsud se k nim nevrací: chcete-li změnit, co dělají, požádejte agenta.",
+  "monitor.stale": "Neaktualizuje se",
+  "monitor.staleTitle": "Delší dobu žádná nová hodnota: skript se možná zastavil. Zeptejte se agenta.",
+  "monitor.waiting": "Čeká se na data",
+  "monitor.timeUp": "Čas vypršel",
+  "monitor.now": "teď",
   "viewer.ledge.archiveTitle": "Archivovat tuto tabuli",
   "viewer.ledge.lastSeen": "Agent naposledy aktivní {when}",
   "viewer.ledge.unread": {

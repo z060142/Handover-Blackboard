@@ -43,6 +43,13 @@
   "viewer.ledge.admin": "ניהול",
   "viewer.readonly": "צפייה בלבד",
   "viewer.readonlyTitle": "החלון הזה לצפייה בלבד: מענה, הודעות והגדרות זמינים רק באפליקציית Handover Blackboard (או דרך קישור הכניסה שהשרת הדפיס בהפעלה)",
+  "monitor.badge": "ניטור חי",
+  "monitor.badgeTitle": "הדף הזה מתעדכן בזמן אמת על ידי הסקריפטים של ה-agent. שום דבר כאן לא נשלח אליהם: כדי לשנות את מה שהם עושים, בקשו מה-agent.",
+  "monitor.stale": "לא מתעדכן",
+  "monitor.staleTitle": "כבר זמן מה אין ערך חדש: ייתכן שהסקריפט נעצר. שאלו את ה-agent.",
+  "monitor.waiting": "ממתין לנתונים",
+  "monitor.timeUp": "הזמן נגמר",
+  "monitor.now": "עכשיו",
   "viewer.ledge.archiveTitle": "העברת הלוח הזה לארכיון",
   "viewer.ledge.lastSeen": "הסוכן היה פעיל לאחרונה {when}",
   "viewer.ledge.unread": {

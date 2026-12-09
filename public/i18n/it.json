@@ -43,6 +43,13 @@
   "viewer.ledge.admin": "Amministrazione",
   "viewer.readonly": "Sola lettura",
   "viewer.readonlyTitle": "Questa finestra è in sola lettura: risposte, messaggi e impostazioni funzionano solo nell’app Handover Blackboard (o tramite il link di accesso stampato dal server all’avvio)",
+  "monitor.badge": "Monitor live",
+  "monitor.badgeTitle": "Questa pagina è aggiornata dal vivo dagli script dell’agent. Da qui non arriva nulla agli script: per cambiare ciò che fanno, chiedi all’agent.",
+  "monitor.stale": "Non aggiornato",
+  "monitor.staleTitle": "Nessun nuovo valore da un po’: lo script potrebbe essersi fermato. Chiedi all’agent.",
+  "monitor.waiting": "In attesa di dati",
+  "monitor.timeUp": "Tempo scaduto",
+  "monitor.now": "ora",
   "viewer.ledge.archiveTitle": "Archivia questa lavagna",
   "viewer.ledge.lastSeen": "Agente attivo {when}",
   "viewer.ledge.unread": {

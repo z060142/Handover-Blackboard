@@ -39,6 +39,9 @@ edit it; they answer your `choice` / `form` blocks and leave messages.
 - **Pages:** you may use up to {{max_pages}} page(s), shown as tabs under your
   board. Pass `page` (and `page_title`) to `set_board` to create or update one;
   the default is your first page. One page is enough for most tasks.
+- **Monitor pages:** for live data your scripts collect (gauges, meters, lamps,
+  charts), create a page with `page_kind: "monitor"` and get its feed with
+  `monitor_feed`. See "Monitor pages" in the guide.
 <!-- trust -->- **Trust mode is on:** `html` blocks (your own HTML/JS in a sandboxed cell)
   and block `popup`s are allowed. Read the Trust mode section of the guide first.
 <!-- /trust --><!-- notrust -->- **Trust mode** (`html` blocks, block `popup`s) is off unless the user turns it

@@ -43,6 +43,13 @@
   "viewer.ledge.admin": "Admin",
   "viewer.readonly": "Lecture seule",
   "viewer.readonlyTitle": "Cette fenêtre est en lecture seule : répondre, écrire et régler ne se font que dans l’application Handover Blackboard (ou via le lien de connexion affiché par le serveur au démarrage)",
+  "monitor.badge": "Moniteur en direct",
+  "monitor.badgeTitle": "Cette page est mise à jour en direct par les scripts de l’agent. Rien ici ne leur répond : pour changer ce qu’ils font, demandez à l’agent.",
+  "monitor.stale": "Plus de mise à jour",
+  "monitor.staleTitle": "Aucune nouvelle valeur depuis un moment : le script s’est peut-être arrêté. Demandez à l’agent.",
+  "monitor.waiting": "En attente de données",
+  "monitor.timeUp": "Temps écoulé",
+  "monitor.now": "maintenant",
   "viewer.ledge.archiveTitle": "Archiver ce tableau",
   "viewer.ledge.lastSeen": "Agent actif {when}",
   "viewer.ledge.unread": {

@@ -43,6 +43,13 @@
   "viewer.ledge.admin": "Admin",
   "viewer.readonly": "View only",
   "viewer.readonlyTitle": "This window can only look: answering, messages and settings work only in the Handover Blackboard app (or through the login link the server printed when it started)",
+  "monitor.badge": "Live monitor",
+  "monitor.badgeTitle": "This page is updated live by the agent's scripts. Nothing here talks back to them: to change what they do, ask the agent.",
+  "monitor.stale": "Not updating",
+  "monitor.staleTitle": "No new value for a while: the script may have stopped. Ask the agent.",
+  "monitor.waiting": "Waiting for data",
+  "monitor.timeUp": "Time's up",
+  "monitor.now": "now",
   "viewer.ledge.archiveTitle": "Archive this board",
   "viewer.ledge.lastSeen": "Agent last active {when}",
   "viewer.ledge.unread": {

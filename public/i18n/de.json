@@ -43,6 +43,13 @@
   "viewer.ledge.admin": "Verwaltung",
   "viewer.readonly": "Nur ansehen",
   "viewer.readonlyTitle": "Dieses Fenster kann nur ansehen: Antworten, Nachrichten und Einstellungen gehen nur in der Handover-Blackboard-App (oder über den Anmeldelink, den der Server beim Start ausgegeben hat)",
+  "monitor.badge": "Live-Monitor",
+  "monitor.badgeTitle": "Diese Seite wird live von den Skripten des Agents aktualisiert. Von hier geht nichts an sie zurück: Um zu ändern, was sie tun, frag den Agent.",
+  "monitor.stale": "Keine Updates",
+  "monitor.staleTitle": "Seit einer Weile kein neuer Wert: Das Skript ist vielleicht gestoppt. Frag den Agent.",
+  "monitor.waiting": "Warte auf Daten",
+  "monitor.timeUp": "Zeit abgelaufen",
+  "monitor.now": "jetzt",
   "viewer.ledge.archiveTitle": "Diese Tafel archivieren",
   "viewer.ledge.lastSeen": "Agent zuletzt aktiv: {when}",
   "viewer.ledge.unread": {
