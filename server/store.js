@@ -51,6 +51,7 @@ class Store extends EventEmitter {
     this.settings.wake_agents = !!this.settings.wake_agents;
     if (!validLanguage(this.settings.language)) this.settings.language = 'auto';
     if (!THEMES.includes(this.settings.theme)) this.settings.theme = DEFAULT_SETTINGS.theme;
+    this.settings.board_order = Array.isArray(this.settings.board_order) ? this.settings.board_order.filter((x) => typeof x === 'string') : [];
     this.history = new Map(); // "<file_key>/<page>" -> versions (loaded on demand)
     this.boards = new Map(); // sid -> board
     this.byToken = new Map(); // token -> sid
@@ -138,6 +139,20 @@ class Store extends EventEmitter {
     // Open viewers switch theme from this event, without a reload.
     this.emit('change', { sid: null, rev: 0, kind: 'settings', theme: this.settings.theme });
     return this.settings;
+  }
+
+  // The board tabs in the order the user dragged them; boards not placed yet follow, oldest first.
+  ordered() {
+    const pos = new Map(this.settings.board_order.map((sid, i) => [sid, i]));
+    const at = (b) => (pos.has(b.session_id) ? pos.get(b.session_id) : Infinity);
+    return [...this.boards.values()].sort((a, b) => at(a) - at(b) || (a.created_at || '').localeCompare(b.created_at || ''));
+  }
+
+  setBoardOrder(list) {
+    if (!Array.isArray(list)) return;
+    this.settings.board_order = [...new Set(list.map(String))].filter((sid) => this.boards.has(sid));
+    fs.writeFileSync(this.settingsFile, JSON.stringify(this.settings, null, 1));
+    this.emit('change', { sid: null, rev: 0, kind: 'order' });
   }
 
   maxPages(b) { return b.max_pages ? clampPages(b.max_pages) : this.settings.max_pages; }

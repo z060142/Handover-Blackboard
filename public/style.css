@@ -79,6 +79,7 @@ a:hover { color: var(--link-hover); }
   opacity: .82; transition: opacity .15s, transform .15s;
 }
 .plate:hover { opacity: 1; }
+#plates .plate.dragging { opacity: .35; } /* id: above the themes' .plate rules */
 .plate.active {
   opacity: 1; transform: translateY(2px);
   background: linear-gradient(180deg, var(--wood-hi), var(--wood));

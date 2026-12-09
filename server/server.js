@@ -234,9 +234,13 @@ async function route(req, res) {
 
   // --- user API (browser) ---
   if (p === '/api/boards' && m === 'GET') {
-    const all = [...store.boards.values()].map((b) => store.summary(b))
-      .sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
+    const all = store.ordered().map((b) => store.summary(b));
     return send(res, 200, { boards: all, theme: store.settings.theme, user: isUser(req) });
+  }
+  if (p === '/api/board-order' && m === 'POST') {
+    needUser(req);
+    store.setBoardOrder((await jsonBody(req)).order);
+    return send(res, 200, { ok: true });
   }
   const bm = p.match(/^\/api\/boards\/([^/]+)(?:\/([a-z-]+))?$/);
   if (bm) {

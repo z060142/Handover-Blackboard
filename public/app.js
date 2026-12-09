@@ -39,6 +39,7 @@ async function loadList() {
   const r = await api('/api/boards');
   state.list = r.boards;
   // Without the user's key (a plain browser) the board can only be looked at; see server.js.
+  state.user = !!r.user;
   $('#readonly').hidden = !!r.user;
   $('#btn-admin').hidden = !r.user;
   setTheme(r.theme);
@@ -195,7 +196,7 @@ function renderPlates() {
     el.innerHTML = vis.map((b) => {
       const st = STATUS[b.status] || STATUS.idle;
       const unseen = b.session_id !== state.current && (state.seen[b.session_id] ?? -1) < b.rev;
-      return `<button type="button" class="plate ${st.cls}${b.session_id === state.current ? ' active' : ''}" data-sid="${esc(b.session_id)}" title="${esc(b.title || b.name)} · ${st.label}">
+      return `<button type="button" class="plate ${st.cls}${b.session_id === state.current ? ' active' : ''}" data-sid="${esc(b.session_id)}"${state.user ? ' draggable="true"' : ''} title="${esc(b.title || b.name)} · ${st.label}">
         <span class="dot"></span><span class="plate-name">${esc(b.name)}</span>${unseen ? `<span class="new">${esc(t('viewer.badge.new'))}</span>` : ''}</button>`;
     }).join('');
   }
@@ -206,6 +207,42 @@ function renderPlates() {
 $('#plates').addEventListener('click', (e) => {
   const p = e.target.closest('.plate');
   if (p) select(p.dataset.sid);
+});
+
+// Drag the board tabs to reorder them. The tabs move live while dragging; on drop the new order
+// is saved on the server (boards hidden in the other view, archived or not, keep their places).
+let dragged = null;
+$('#plates').addEventListener('dragstart', (e) => {
+  dragged = e.target.closest('.plate');
+  if (!dragged) return;
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', dragged.dataset.sid);
+  requestAnimationFrame(() => dragged && dragged.classList.add('dragging'));
+});
+$('#plates').addEventListener('dragover', (e) => {
+  if (!dragged) return;
+  e.preventDefault();
+  const over = e.target.closest('.plate');
+  if (!over || over === dragged) return;
+  const r = over.getBoundingClientRect();
+  const rtl = getComputedStyle(over).direction === 'rtl';
+  const before = (e.clientX < r.left + r.width / 2) !== rtl;
+  over.parentNode.insertBefore(dragged, before ? over : over.nextSibling);
+});
+$('#plates').addEventListener('drop', (e) => e.preventDefault());
+$('#plates').addEventListener('dragend', async () => {
+  if (!dragged) return;
+  dragged.classList.remove('dragging');
+  dragged = null;
+  const moved = [...$('#plates').querySelectorAll('.plate')].map((p) => p.dataset.sid);
+  const vis = new Set(moved);
+  let i = 0;
+  const order = state.list.map((b) => (vis.has(b.session_id) ? moved[i++] : b.session_id));
+  if (order.every((sid, k) => sid === state.list[k].session_id)) return;
+  const by = new Map(state.list.map((b) => [b.session_id, b]));
+  state.list = order.map((sid) => by.get(sid));
+  try { await api('/api/board-order', { method: 'POST', body: { order } }); }
+  catch (err) { toast(err.message); loadList(); }
 });
 
 // ---------- board ----------
