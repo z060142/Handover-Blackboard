@@ -431,7 +431,15 @@ function fitAll(live = false) {
   const overflow = [];
   const shrunk = [];
   for (const blk of document.querySelectorAll('#board .blk')) {
-    if (blk.classList.contains('blk-image') || blk.classList.contains('blk-svg') || blk.classList.contains('blk-mon')) continue;
+    if (blk.classList.contains('blk-image') || blk.classList.contains('blk-svg')) continue;
+    if (blk.classList.contains('blk-mon')) {
+      // Monitor components scale themselves to the cell; report one whose content still spills over
+      // (labels cut off, a lamp panel with too many lights), so the agent gives it more room.
+      // Content past the body's few-px safe zone shows up in its scroll size (inner boxes do not clip).
+      const body = blk.querySelector('.blk-body');
+      if (body && (body.scrollHeight > body.clientHeight + 2 || body.scrollWidth > body.clientWidth + 2)) overflow.push(blk.dataset.id);
+      continue;
+    }
     if (blk.classList.contains('blk-html')) {
       const f = blk.querySelector('iframe.html-frame');
       const over = f && f.dataset.over === '1';

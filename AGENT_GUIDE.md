@@ -222,6 +222,8 @@ Rules:
 - A component whose key has not been pushed for `stale_after` seconds (default
   30, 0 = never) greys out and says it is not updating; without any value yet it
   says it is waiting for data.
+- Components scale to their cell. One that is still too cramped (labels cut
+  off, too many lamps) is listed in `last_render.overflow`: give it more room.
 - HTTP API: `POST /api/agent/monitor-feed {"page", "action"}`; `page_kind` in the
   PUT body.
 
