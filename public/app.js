@@ -13,7 +13,8 @@ const state = {
   list: [],
   boards: new Map(), // sid -> full board
   current: null,
-  page: new Map(), // sid -> selected page id
+  // Kept across reloads (the admin panel links back to "/"), so you return to the board and page you left.
+  page: new Map(Object.entries(JSON.parse(localStorage.getItem('hb.pages') || '{}'))), // sid -> selected page id
   showArchived: false,
   drafts: new Map(),
   editing: new Set(),
@@ -41,8 +42,12 @@ async function loadList() {
   const visible = visibleList();
   if (!state.current || !state.list.some((b) => b.session_id === state.current)) {
     const fromHash = sidFromHash();
-    const pick = (fromHash && state.list.find((b) => b.session_id === fromHash)) || visible[0];
+    const last = localStorage.getItem('hb.current');
+    const pick = (fromHash && state.list.find((b) => b.session_id === fromHash))
+      || visible.find((b) => b.session_id === last) || visible[0];
     state.current = pick ? pick.session_id : null;
+    if (pick) localStorage.setItem('hb.current', pick.session_id);
+    if (pick && !fromHash) history.replaceState(null, '', `#/b/${encodeURIComponent(pick.session_id)}`);
   }
   renderPlates();
   if (state.current) await loadBoard(state.current); else renderBoard();
@@ -50,10 +55,28 @@ async function loadList() {
 
 async function loadBoard(sid) {
   try {
-    state.boards.set(sid, await api(`/api/boards/${encodeURIComponent(sid)}`));
+    const nb = await api(`/api/boards/${encodeURIComponent(sid)}`);
+    forgetChanged(state.boards.get(sid), nb);
+    state.boards.set(sid, nb);
   } catch { state.boards.delete(sid); }
   if (sid === state.current) { markSeen(sid); renderBoard(); }
   renderPlates();
+}
+
+// A block the agent rewrote is a new question: drop what you had started on it (the server drops the stored answer).
+function forgetChanged(old, nb) {
+  if (!old) return;
+  for (const pg of nb.pages) {
+    const before = old.pages.find((x) => x.id === pg.id);
+    if (!before) continue;
+    for (const blk of pg.doc.blocks) {
+      const prev = before.doc.blocks.find((x) => x.id === blk.id);
+      if (!prev || JSON.stringify(prev) === JSON.stringify(blk)) continue;
+      const key = `${nb.session_id}#${pg.id}|${blk.id}`;
+      state.editing.delete(key);
+      for (const k of [...state.drafts.keys()]) if (k.startsWith(`${key}|`)) state.drafts.delete(k);
+    }
+  }
 }
 
 // The page shown for a board: the one picked last, else the first.
@@ -89,6 +112,7 @@ function setTheme(name) {
 function select(sid) {
   if (sid === state.current) return;
   state.current = sid;
+  localStorage.setItem('hb.current', sid);
   history.replaceState(null, '', `#/b/${encodeURIComponent(sid)}`);
   closeDrawer();
   renderPlates();
@@ -284,6 +308,7 @@ function selectPage(id) {
   const b = state.boards.get(state.current);
   if (!b || curPage(b).id === id) return;
   state.page.set(b.session_id, id);
+  localStorage.setItem('hb.pages', JSON.stringify(Object.fromEntries(state.page)));
   markSeen(b.session_id);
   renderBoard();
 }

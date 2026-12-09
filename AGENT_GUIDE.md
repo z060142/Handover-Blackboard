@@ -134,8 +134,10 @@ The user can always message you from the board's toolbar even without a
 ### Responses
 
 - The latest answer to each `choice`/`form` is kept on the board and shown to
-  the user, until you remove the block, change its type, call
-  `clear_response(block_id)`, or patch with `reset_responses: [ids]`.
+  the user, until you change the block in any way (or remove it), call
+  `clear_response(block_id)`, or patch with `reset_responses: [ids]`. Sending
+  the block unchanged keeps the answer; a changed block shows as unanswered
+  again, and the result lists it in `responses_cleared`.
 - To ask a *new* question, use a new block id (e.g. `ask2`).
 - `read_inbox` returns events `{seq, kind: choice|form|message, block_id, value, at}`
   and marks them read; the user sees that you have read them.
