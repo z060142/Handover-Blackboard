@@ -48,11 +48,12 @@ for (const lvl of ['log', 'error', 'warn']) {
 }
 
 store = new Store(DATA);
-ops = makeOps(store);
+ops = makeOps(store, { baseUrl });
 mcp = makeMcp({ store, ops, spec, guideFor, baseUrl });
 waker = makeWaker(store, (m) => console.log(m));
 store.on('inbox-read', (sid) => waker.cleared(sid));
 store.on('change', (ev) => broadcast({ type: 'board', ...ev }));
+store.on('feed', queueFeed);
 setInterval(() => { for (const res of clients) res.write(': ping\n\n'); }, 25000).unref();
 }
 
@@ -60,6 +61,34 @@ setInterval(() => { for (const res of clients) res.write(': ping\n\n'); }, 25000
 function broadcast(ev) {
   const data = `data: ${JSON.stringify(ev)}\n\n`;
   for (const res of clients) res.write(data);
+}
+
+// Monitor feed updates reach viewers merged, a few times a second at most.
+const feedQueue = new Map(); // "<sid>\n<page>" -> { sid, page, values }
+let feedTimer = null;
+function queueFeed({ sid, page, values }) {
+  const k = `${sid}\n${page}`;
+  const q = feedQueue.get(k) || { sid, page, values: {} };
+  Object.assign(q.values, values);
+  feedQueue.set(k, q);
+  if (!feedTimer) feedTimer = setTimeout(() => {
+    feedTimer = null;
+    for (const q of feedQueue.values()) broadcast({ type: 'feed', ...q });
+    feedQueue.clear();
+  }, 200);
+}
+
+// About 10 pushes a second per feed, with short bursts allowed.
+const feedRate = new Map(); // feed id -> { tokens, at }
+function feedAllowed(id) {
+  const now = Date.now();
+  const r = feedRate.get(id) || { tokens: 20, at: now };
+  r.tokens = Math.min(20, r.tokens + ((now - r.at) / 1000) * 10);
+  r.at = now;
+  feedRate.set(id, r);
+  if (r.tokens < 1) return false;
+  r.tokens -= 1;
+  return true;
 }
 
 // ---------- helpers ----------
@@ -202,6 +231,24 @@ async function route(req, res) {
     return;
   }
 
+  // --- monitor feeds: scripts push values to one monitor page with that page's feed token ---
+  const fm = p.match(/^\/api\/feed\/([a-f0-9]{18})$/);
+  if (fm) {
+    if (m !== 'POST') throw new OpError(405, 'POST a JSON object of values');
+    const target = store.feedTarget(fm[1]);
+    const auth = String(req.headers.authorization || '');
+    const given = Buffer.from(auth.startsWith('Bearer ') ? auth.slice(7).trim() : '');
+    const want = Buffer.from(target ? target.pg.feed.token : '');
+    if (!target || given.length !== want.length || !crypto.timingSafeEqual(given, want)) throw new OpError(401, 'unknown feed or wrong token (the agent gets both from monitor_feed)');
+    if (!feedAllowed(fm[1])) throw new OpError(429, 'too many pushes: about 10 per second per page');
+    const raw = await readBody(req);
+    if (raw.length > 16384) throw new OpError(413, 'body is larger than 16 KB');
+    let body;
+    try { body = JSON.parse(raw); } catch { throw new OpError(400, 'invalid JSON body'); }
+    store.pushFeed(target.b, target.pg, ops.checkFeed(target.pg, body));
+    return send(res, 200, { ok: true });
+  }
+
   // --- agent API (token scoped) ---
   if (p.startsWith('/api/agent/')) {
     const action = p.slice('/api/agent/'.length);
@@ -226,6 +273,7 @@ async function route(req, res) {
     if (action === 'attach' && m === 'POST') return send(res, 200, ops.attachFile(board, await jsonBody(req)));
     if (action === 'clear-response' && m === 'POST') { const j = await jsonBody(req); return send(res, 200, ops.clearResponse(board, j.block_id, j.page)); }
     if (action === 'remove-page' && m === 'POST') return send(res, 200, ops.removePage(board, (await jsonBody(req)).page));
+    if (action === 'monitor-feed' && m === 'POST') return send(res, 200, ops.monitorFeed(board, await jsonBody(req)));
     throw new OpError(404, 'unknown agent endpoint');
   }
 
@@ -460,7 +508,7 @@ async function admin(req, res, u, action, m) {
       if (!pg) throw new OpError(404, 'no such page', { code: 'no_such_page' });
       const v = store.readHistory(b, pg.id).find((x) => x.rev === Number(rev));
       if (!v) throw new OpError(404, 'that version is no longer kept', { code: 'version_gone' });
-      const { doc, errors } = validateDoc(v.doc, { trust: store.trust(b) });
+      const { doc, errors } = validateDoc(v.doc, { trust: store.trust(b), monitor: pg.kind === 'monitor' });
       if (errors.length) throw new OpError(422, `this version cannot be restored under the current settings: ${errors[0]}`, { errors, code: 'restore_rejected', params: { detail: errors[0] } });
       store.setDoc(b, pg, doc, 'restore');
       store.pushEvent(b, { kind: 'restore', page: pg.id, value: { restored_rev: v.rev, note: `The user restored page "${pg.id}" to an earlier version (rev ${v.rev}) from the admin panel. Read it with get_board before changing that page.` } });
@@ -468,7 +516,8 @@ async function admin(req, res, u, action, m) {
       return send(res, 200, { ok: true, rev: b.rev });
     }
     if (rm[2] === 'raw' && m === 'GET') {
-      const { token, ...rest } = b; // never expose the agent token
+      const { token, ...rest } = b; // never expose the agent token, nor the feed tokens
+      rest.pages = b.pages.map((pg) => (pg.feed ? { ...pg, feed: { ...pg.feed, token: undefined } } : pg));
       return send(res, 200, rest);
     }
     if (rm[2] === 'delete' && m === 'POST') { store.remove(sid); return send(res, 200, { ok: true }); }

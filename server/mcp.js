@@ -80,6 +80,7 @@ const layoutSchema = {
 const statusSchema = { type: 'string', enum: ['working', 'waiting', 'blocked', 'done', 'idle'] };
 const pageArg = { type: 'string', description: 'Page id (letters, digits, - _). Omit for your first page. Pages show as tabs under your board; see limits in register / get_board.' };
 const pageTitleArg = { type: 'string', description: 'Short tab label for the page (<= 24 chars). Defaults to the document title.' };
+const pageKindArg = { type: 'string', enum: ['normal', 'monitor'], description: 'Page kind. "monitor": a page whose components (gauges, meters, lamps, charts...) your scripts update live through monitor_feed; name it so the user sees what it is (e.g. "CPU Monitor"). Only set_board can change a page\'s kind. Default: the page\'s current kind, "normal" for a new page.' };
 
 const TOOLS = [
   {
@@ -110,7 +111,7 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        session_id: sid, page: pageArg, page_title: pageTitleArg, title: { type: 'string' }, subtitle: { type: 'string' }, status: statusSchema,
+        session_id: sid, page: pageArg, page_title: pageTitleArg, page_kind: pageKindArg, title: { type: 'string' }, subtitle: { type: 'string' }, status: statusSchema,
         layout: layoutSchema, blocks: { type: 'array', items: blockItems },
       },
       required: ['title', 'blocks'],
@@ -175,6 +176,19 @@ const TOOLS = [
     title: 'Clear an answer',
     description: 'Clear the stored user answer of one choice/form block so the user can answer it fresh.',
     inputSchema: { type: 'object', properties: { session_id: sid, block_id: { type: 'string' }, page: pageArg }, required: ['block_id'] },
+  },
+  {
+    name: 'monitor_feed',
+    title: 'Monitor feed',
+    description: 'For a monitor page: "create" returns the URL and token your scripts POST values to (e.g. {"cpu": 42}), with ready-to-run examples; "rotate" gives a new token, "revoke" stops the feed, "status" shows the latest values. The token can only write values to that page.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        session_id: sid, page: { type: 'string', description: 'The monitor page id.' },
+        action: { type: 'string', enum: ['create', 'rotate', 'revoke', 'status'], description: 'Default "create" (returns the existing feed if there is one).' },
+      },
+      required: ['page'],
+    },
   },
   {
     name: 'remove_page',
@@ -260,6 +274,7 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl }) {
       case 'reply': return text(ops.reply(board, rest.text));
       case 'attach_file': return text(ops.attachFile(board, rest));
       case 'clear_response': return text(ops.clearResponse(board, rest.block_id, rest.page));
+      case 'monitor_feed': return text(ops.monitorFeed(board, rest));
       default: throw new RpcError(-32602, `Unknown tool: ${name}`);
     }
   }

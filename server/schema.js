@@ -8,6 +8,10 @@ const TASK_STATES = ['todo', 'doing', 'done', 'blocked', 'skipped'];
 const FIELD_TYPES = ['text', 'textarea', 'number', 'select', 'radio', 'checkbox', 'date'];
 const BLOCK_TYPES = ['text', 'callout', 'stats', 'tasks', 'timeline', 'table', 'kv', 'image',
   'links', 'code', 'progress', 'choice', 'form', 'thread', 'svg', 'flow', 'html'];
+// Monitor components: only on monitor pages; scripts feed their values (see store.js, feed).
+const MONITOR_TYPES = ['metric', 'gauge', 'meter', 'ring', 'lamp', 'lamps', 'stages', 'timer', 'spark', 'line'];
+const KEY_RE = /^[A-Za-z_][A-Za-z0-9_.-]{0,63}$/;
+const MONITOR_OFF = 'is a monitor component; it only works on a monitor page (create the page with page_kind "monitor")';
 const TRUST_OFF = 'needs trust mode (放權模式), which the user has not turned on for your board in the admin panel; use the other block types';
 const MAX_HTML = 200000;
 const INTERACTIVE = ['choice', 'form'];
@@ -18,7 +22,7 @@ const MAX_BLOCKS = 24;
 const MAX_GRID = 12;
 
 class Ctx {
-  constructor(opts = {}) { this.errors = []; this.warnings = []; this.trust = !!opts.trust; }
+  constructor(opts = {}) { this.errors = []; this.warnings = []; this.trust = !!opts.trust; this.monitor = !!opts.monitor; }
   err(p, m) { this.errors.push(`${p}: ${m}`); }
   warn(p, m) { this.warnings.push(`${p}: ${m}`); }
 }
@@ -324,6 +328,144 @@ const NORMALIZERS = {
   },
 };
 
+// ---------- monitor components ----------
+// A feed value: number, short string, boolean or null (what a script may push).
+function feedValue(v, p, c) {
+  if (v === undefined) return undefined;
+  if (v === null || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))) return v;
+  if (typeof v === 'string') return v.slice(0, 200);
+  c.err(p, 'must be a number, a string, true/false or null');
+  return undefined;
+}
+
+function feedKey(v, p, c, required) {
+  if (v === undefined || v === null || v === '') { if (required) c.err(p, 'is required (the feed key to show)'); return undefined; }
+  if (typeof v !== 'string' || !KEY_RE.test(v)) { c.err(p, 'must match /^[A-Za-z_][A-Za-z0-9_.-]{0,63}$/'); return undefined; }
+  return v;
+}
+
+function zones(v, p, c) {
+  if (v === undefined || v === null) return undefined;
+  const out = list(v, p, 8, c).map((z, i) => {
+    const q = `${p}[${i}]`;
+    if (!obj(z, q, c)) return null;
+    return { to: num(z.to, `${q}.to`, c), tone: enm(z.tone, `${q}.tone`, TONES, c, 'default') };
+  }).filter(Boolean);
+  for (let i = 1; i < out.length; i++) {
+    if (out[i].to !== undefined && out[i - 1].to !== undefined && out[i].to < out[i - 1].to) c.err(p, '"to" values must go up');
+  }
+  return out.length ? out : undefined;
+}
+
+// How a lamp shows a value: [{when, tone, label?, blink?}], matched by equal value; numbers may use zones.
+function lampMap(v, p, c) {
+  if (v === undefined || v === null) return undefined;
+  return list(v, p, 12, c).map((m, i) => {
+    const q = `${p}[${i}]`;
+    if (!obj(m, q, c)) return null;
+    return {
+      when: feedValue(m.when, `${q}.when`, c) ?? null,
+      tone: enm(m.tone, `${q}.tone`, TONES, c, 'green'),
+      label: str(m.label, `${q}.label`, 40, c),
+      ...(m.blink ? { blink: true } : {}),
+    };
+  }).filter(Boolean);
+}
+
+// Fields every monitor component shares.
+function monitorBase(b, p, c, { needBind = true } = {}) {
+  const min = num(b.min, `${p}.min`, c, 0);
+  const max = num(b.max, `${p}.max`, c, 100);
+  if (max <= min) c.err(`${p}.max`, 'must be greater than min');
+  const out = {
+    bind: feedKey(b.bind, `${p}.bind`, c, false),
+    value: feedValue(b.value, `${p}.value`, c),
+    label: str(b.label, `${p}.label`, 60, c),
+    unit: str(b.unit, `${p}.unit`, 12, c),
+    min, max,
+    zones: zones(b.zones, `${p}.zones`, c),
+    decimals: b.decimals === undefined ? undefined : Math.max(0, Math.min(6, Math.round(num(b.decimals, `${p}.decimals`, c, 0)))),
+    stale_after: Math.max(0, Math.min(86400, num(b.stale_after, `${p}.stale_after`, c, 30))),
+  };
+  if (needBind && out.bind === undefined && out.value === undefined) c.err(p, 'needs bind (a feed key) or value');
+  return out;
+}
+
+const MONITOR = {
+  metric: (b, p, c) => monitorBase(b, p, c),
+  gauge: (b, p, c) => monitorBase(b, p, c),
+  ring: (b, p, c) => monitorBase(b, p, c),
+  meter: (b, p, c) => ({ ...monitorBase(b, p, c), orient: enm(b.orient, `${p}.orient`, ['h', 'v'], c, 'h'), style: enm(b.style, `${p}.style`, ['bar', 'thermo'], c, 'bar') }),
+  lamp: (b, p, c) => ({ ...monitorBase(b, p, c), map: lampMap(b.map, `${p}.map`, c) }),
+  lamps(b, p, c) {
+    const base = monitorBase(b, p, c, { needBind: false });
+    const items = list(b.items, `${p}.items`, 24, c, { required: true, min: 1 }).map((it, i) => {
+      const q = `${p}.items[${i}]`;
+      if (!obj(it, q, c)) return null;
+      const bind = feedKey(it.bind, `${q}.bind`, c, false);
+      const value = feedValue(it.value, `${q}.value`, c);
+      if (bind === undefined && value === undefined) c.err(q, 'needs bind or value');
+      return { bind, value, label: str(it.label, `${q}.label`, 40, c, { def: bind || '' }), map: lampMap(it.map, `${q}.map`, c) };
+    }).filter(Boolean);
+    return { stale_after: base.stale_after, zones: base.zones, map: lampMap(b.map, `${p}.map`, c), items };
+  },
+  stages(b, p, c) {
+    const seen = new Set();
+    const stages = list(b.stages, `${p}.stages`, 10, c, { required: true, min: 2 }).map((s, i) => {
+      const q = `${p}.stages[${i}]`;
+      if (typeof s === 'string') s = { id: s, label: s };
+      if (!obj(s, q, c)) return null;
+      const id = str(s.id, `${q}.id`, 32, c, { required: true, def: `s${i + 1}` });
+      if (seen.has(id)) c.err(`${q}.id`, `duplicate stage id "${id}"`);
+      seen.add(id);
+      return { id, label: str(s.label, `${q}.label`, 40, c, { def: id }) };
+    }).filter(Boolean);
+    const { bind, value, label, stale_after } = monitorBase(b, p, c);
+    return { bind, value, label, stale_after, stages };
+  },
+  timer(b, p, c) {
+    const { bind, value, label, stale_after } = monitorBase(b, p, c);
+    return { bind, value, label, stale_after: b.stale_after === undefined ? 0 : stale_after, mode: enm(b.mode, `${p}.mode`, ['auto', 'countdown', 'elapsed'], c, 'auto') };
+  },
+  spark(b, p, c) {
+    const base = monitorBase(b, p, c);
+    if (base.bind === undefined) c.err(`${p}.bind`, 'is required: a chart draws the history of a feed key');
+    return { ...base, min: b.min === undefined ? undefined : base.min, max: b.max === undefined ? undefined : base.max, window: Math.max(10, Math.min(86400, num(b.window, `${p}.window`, c, 300))), show_value: b.show_value !== false };
+  },
+  line(b, p, c) {
+    const base = monitorBase(b, p, c, { needBind: false });
+    const series = list(b.series, `${p}.series`, 6, c, { required: true, min: 1 }).map((s, i) => {
+      const q = `${p}.series[${i}]`;
+      if (typeof s === 'string') s = { bind: s };
+      if (!obj(s, q, c)) return null;
+      const bind = feedKey(s.bind, `${q}.bind`, c, true);
+      return bind ? { bind, label: str(s.label, `${q}.label`, 40, c, { def: bind }), tone: enm(s.tone, `${q}.tone`, TONES, c) } : null;
+    }).filter(Boolean);
+    return {
+      series, unit: base.unit, decimals: base.decimals, stale_after: base.stale_after, zones: base.zones,
+      min: b.min === undefined ? undefined : base.min, max: b.max === undefined ? undefined : base.max,
+      window: Math.max(10, Math.min(86400, num(b.window, `${p}.window`, c, 300))),
+    };
+  },
+};
+for (const t of MONITOR_TYPES) {
+  NORMALIZERS[t] = (b, p, c) => {
+    if (!c.monitor) { c.err(`${p}.type`, `"${t}" ${MONITOR_OFF}`); return {}; }
+    return MONITOR[t](b, p, c);
+  };
+}
+
+// The feed keys a page's components show (for get_board and the monitor_feed example).
+function boundKeys(doc) {
+  const keys = new Set();
+  for (const b of doc.blocks) {
+    if (b.bind) keys.add(b.bind);
+    for (const it of b.items || []) if (it && it.bind) keys.add(it.bind);
+    for (const s of b.series || []) if (s && s.bind) keys.add(s.bind);
+  }
+  return [...keys];
+}
+
 function htmlStr(v, p, c, required) {
   if (v === undefined || v === null || v === '') { if (required) c.err(p, 'is required'); return undefined; }
   if (typeof v !== 'string') { c.err(p, 'must be a string'); return undefined; }
@@ -355,8 +497,8 @@ function normalizeBlock(b, p, ctx) {
     return null;
   }
   p = `blocks.${id}`;
-  if (!BLOCK_TYPES.includes(b.type)) {
-    ctx.err(`${p}.type`, `must be one of ${BLOCK_TYPES.join('|')}`);
+  if (!BLOCK_TYPES.includes(b.type) && !MONITOR_TYPES.includes(b.type)) {
+    ctx.err(`${p}.type`, `must be one of ${BLOCK_TYPES.join('|')}${ctx.monitor ? `|${MONITOR_TYPES.join('|')}` : ''}`);
     return null;
   }
   const base = {
@@ -488,6 +630,6 @@ function validateResponse(block, value) {
 }
 
 module.exports = {
-  validateDoc, validateResponse, safeUrl,
-  BLOCK_TYPES, INTERACTIVE, TONES, STATUSES, ID_RE, MAX_HTML,
+  validateDoc, validateResponse, safeUrl, boundKeys,
+  BLOCK_TYPES, MONITOR_TYPES, KEY_RE, INTERACTIVE, TONES, STATUSES, ID_RE, MAX_HTML,
 };
