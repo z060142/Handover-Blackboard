@@ -10,7 +10,8 @@
     "app:debug": "node scripts/run-debug.mjs",
     "demo": "node scripts/demo.mjs",
     "icons": "electron desktop/make-icons.js",
-    "dist": "electron-builder --win nsis"
+    "dist": "electron-builder --win nsis",
+    "dist:server": "node scripts/pack-server.mjs"
   },
   "engines": {
     "node": ">=18"
