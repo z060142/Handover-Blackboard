@@ -179,17 +179,25 @@ class Store extends EventEmitter {
     return true;
   }
 
+  // Returns the ids of blocks whose stored answer was dropped.
   setDoc(b, pg, doc, source = 'agent') {
-    // Drop stored responses whose block disappeared or changed type.
+    // Drop stored responses whose block disappeared, changed type, or was changed at all: a block the
+    // agent rewrote is a new question, so the user sees it unanswered again.
+    const cleared = [];
     for (const id of Object.keys(pg.responses)) {
       const nb = doc.blocks.find((x) => x.id === id);
-      if (!nb || nb.type !== (pg.responses[id].type || nb.type)) delete pg.responses[id];
+      const old = pg.doc && pg.doc.blocks.find((x) => x.id === id);
+      if (!nb || nb.type !== (pg.responses[id].type || nb.type) || (old && JSON.stringify(old) !== JSON.stringify(nb))) {
+        delete pg.responses[id];
+        cleared.push(id);
+      }
     }
     pg.doc = doc;
     pg.rev = (b.rev || 0) + 1;
     if (source === 'agent') b.last_seen_at = new Date().toISOString();
     this.pushHistory(b, pg, source);
     this.touch(b, 'doc');
+    return cleared;
   }
 
   // ---------- history ----------

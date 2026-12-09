@@ -104,8 +104,8 @@ function makeOps(store) {
       throw new OpError(422, 'Board document rejected; nothing was changed.', { errors, warnings });
     }
     if (pageTitle !== undefined) pg.title = pageTitle ? String(pageTitle).slice(0, 24) : null;
-    store.setDoc(b, pg, doc);
-    return { ok: true, page: pg.id, rev: b.rev, warnings, ...(isNew ? { note: `page "${pg.id}" created (${b.pages.length}/${store.maxPages(b)})` } : {}), ...renderInfo(b, pg), ...trustNotice(b) };
+    const cleared = store.setDoc(b, pg, doc);
+    return { ok: true, page: pg.id, rev: b.rev, warnings, ...(cleared.length ? { responses_cleared: cleared } : {}), ...(isNew ? { note: `page "${pg.id}" created (${b.pages.length}/${store.maxPages(b)})` } : {}), ...renderInfo(b, pg), ...trustNotice(b) };
   }
 
   function renderInfo(b, pg) {
