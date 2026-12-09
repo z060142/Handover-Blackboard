@@ -410,4 +410,113 @@
   .ln-axis { stroke: var(--hud); stroke-width: 1; opacity: .7; }
   .ln-band { opacity: .1; }
   .ln-y, .ln-x { font-size: .66em; }
+
+  /* ---------- monitor, batch 2 ---------- */
+  /* Same instrument language as above: hairline housings, segmented lit fills, mono numerals,
+     drop-shadow glow, every chalk filter off. Filters stay off the direct children of .mon, so
+     the stale state's grayscale (set there by the base look) is never overridden. */
+  :is(.tk-val, .bl-of, .br-val, .dn-total, .lg-row b, .lg-row small, .lt td, .rd-val) { font-family: var(--mono); font-variant-numeric: tabular-nums slashed-zero; }
+  :is(.dg-unit, .dn-center) { font-family: var(--hand); letter-spacing: .14em; text-transform: uppercase; }
+
+  /* tank: a hairline vessel with tick marks; the liquid is a stack of lit cells under a glowing surface */
+  .tk-shell { stroke: var(--hud); stroke-width: 1.2; rx: 3px; opacity: .8; }
+  .tk-nub { fill: var(--hud); stroke: none; rx: 1px; }
+  .tk-ticks line { stroke: var(--hud); stroke-width: 1; }
+  .tk-fill { rx: 0; opacity: 1; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--mt) 65%, transparent)); -webkit-mask: repeating-linear-gradient(0deg, #000 0 8px, transparent 8px 11px); mask: repeating-linear-gradient(0deg, #000 0 8px, transparent 8px 11px); }
+  .tk-wave { stroke: var(--strong); stroke-width: 1.2; opacity: .85; filter: drop-shadow(0 0 3px var(--mt)); }
+  /* battery: cells side by side, the reading over them on a dark outline */
+  .tk.battery .tk-fill { -webkit-mask: repeating-linear-gradient(90deg, #000 0 12px, transparent 12px 15px); mask: repeating-linear-gradient(90deg, #000 0 12px, transparent 12px 15px); }
+  .tk-val { font-size: 21px; font-weight: 600; letter-spacing: -.02em; stroke: rgba(2, 10, 16, .9); stroke-width: 6px; stroke-linejoin: round; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--mt) 70%, transparent)); }
+
+  /* bullet: a hairline baseline over the zone bands, a segmented lit bar, the target as a bright
+     line held between two chevrons */
+  .bl-of { color: var(--chalk-dim); text-shadow: none; }
+  .bl-track::before { border-bottom: 1px solid var(--hud); filter: none; background: var(--hud-faint); }
+  .bl-zones span { opacity: 1; background: color-mix(in srgb, var(--zt) 13%, transparent); box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--zt) 80%, transparent); }
+  .bl-bar { border-radius: 0; background: repeating-linear-gradient(90deg, var(--mt) 0 6px, transparent 6px 8px); filter: drop-shadow(0 0 4px color-mix(in srgb, var(--mt) 70%, transparent)); }
+  .bl-target { width: 2px; margin-inline-start: -1px; border-radius: 0; filter: none; box-shadow: 0 0 6px var(--strong); }
+  .bl-target::before, .bl-target::after { content: ''; position: absolute; left: 50%; width: 9px; height: 5px; margin-left: -4.5px; background: var(--strong); }
+  .bl-target::before { top: -5px; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+  .bl-target::after { bottom: -5px; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+
+  /* digits: unlit segments stay faintly printed, lit ones glow in two layers */
+  .sg { opacity: .1; }
+  .sg.on { opacity: 1; filter: drop-shadow(0 0 2px var(--mt)) drop-shadow(0 0 7px color-mix(in srgb, var(--mt) 45%, transparent)); }
+  .dg-unit { color: var(--chalk-dim); }
+  /* flip: chamfered display cells with a hairline split, the digit lit inside */
+  .dg-card {
+    padding: .08em .1em; border: 0; border-radius: 0; font-weight: 600; text-shadow: 0 0 .22em color-mix(in srgb, var(--mt) 70%, transparent);
+    clip-path: polygon(.16em 0, 100% 0, 100% calc(100% - .16em), calc(100% - .16em) 100%, 0 100%, 0 .16em);
+    background:
+      linear-gradient(transparent calc(50% - .5px), color-mix(in srgb, var(--mt) 45%, transparent) calc(50% - .5px) calc(50% + .5px), transparent calc(50% + .5px)),
+      linear-gradient(135deg, var(--mt) 0 .11em, transparent .11em),
+      linear-gradient(-45deg, var(--mt) 0 .11em, transparent .11em),
+      linear-gradient(180deg, color-mix(in srgb, var(--mt) 13%, transparent), color-mix(in srgb, var(--mt) 4%, transparent)),
+      rgba(2, 10, 16, .72);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mt) 42%, transparent);
+  }
+  .dg-sep { font-weight: 600; text-shadow: 0 0 .22em color-mix(in srgb, var(--mt) 70%, transparent); }
+
+  /* area: thin translucent fills under the lit traces */
+  .ln-fill { opacity: .16; }
+
+  /* bars: an empty hairline column (or row) with a segmented lit bar in it */
+  .br.v .br-slot { width: min(56%, 2.4em); border-bottom: 1px solid var(--hud); background: linear-gradient(180deg, rgba(86, 228, 255, .07), rgba(86, 228, 255, .02)); box-shadow: inset 1px 0 0 var(--hud-faint), inset -1px 0 0 var(--hud-faint); }
+  .br-slot i { border: 0; border-radius: 0; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--bc) 65%, transparent)); }
+  .br.v .br-slot i { background: linear-gradient(var(--bc), var(--bc)) top / 100% 2px no-repeat, repeating-linear-gradient(0deg, color-mix(in srgb, var(--bc) 80%, transparent) 0 5px, transparent 5px 7px); }
+  .br.h .br-slot { border-inline-start: 1px solid var(--hud); background: linear-gradient(90deg, rgba(86, 228, 255, .07), rgba(86, 228, 255, .02)); box-shadow: inset 0 1px 0 var(--hud-faint), inset 0 -1px 0 var(--hud-faint); }
+  .br.h .br-slot i { background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--bc) 85%, transparent) 0 6px, transparent 6px 8px); }
+  .br-val { font-weight: 600; text-shadow: 0 0 8px color-mix(in srgb, var(--bc) 60%, transparent); }
+  .br-val small { font-family: var(--hand); text-shadow: none; }
+  .br-label { color: var(--chalk-dim); letter-spacing: .1em; text-transform: uppercase; }
+
+  /* heatstrip: crisp lit cells with a highlight on top; an empty bucket is just a hairline socket */
+  .hs-cell { border-radius: 0; filter: none; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 0 6px color-mix(in srgb, var(--hc) 45%, transparent); }
+  .hs-cell.empty { border: 0; background: rgba(86, 228, 255, .03); box-shadow: inset 0 0 0 1px var(--hud-faint); }
+
+  /* donut: a ring of tick marks (as the ring above) with the shares as a thinner lit band inside it */
+  .dn-track { stroke: var(--hud-line); stroke-width: 16; stroke-dasharray: 1 2.979; } /* 60 ticks round r = 38 */
+  /* each share has its own colour (inline stroke) that drop-shadow cannot follow: a neutral light glow */
+  .dn-seg { stroke-width: 8; filter: drop-shadow(0 0 3px rgba(223, 246, 255, .35)); }
+  .dn-total { font-size: 16px; font-weight: 600; letter-spacing: -.02em; filter: drop-shadow(0 0 5px rgba(86, 228, 255, .5)); }
+  .dn-center { fill: var(--chalk-dim); font-size: 7.5px; }
+  /* legends (donut, stack): a lit diamond per series, mono figures */
+  .lg-row i { width: .5em; height: .5em; margin-inline: .1em; border-radius: 0; transform: rotate(45deg); box-shadow: 0 0 6px var(--sc); }
+  .lg-name { letter-spacing: .04em; }
+  .lg-row b { font-weight: 600; text-shadow: 0 0 8px color-mix(in srgb, var(--sc) 60%, transparent); }
+  .lg-row small { font-size: .78em; }
+  .lg-row.stale { filter: grayscale(1); }
+
+  /* stack: a hairline track with end caps (as the meter), filled with segmented lit shares */
+  .sk-bar::before { border: 1px solid var(--hud-line); border-inline: 2px solid var(--hud); border-radius: 0; filter: none; background: var(--hud-faint); }
+  .sk-bar i { opacity: 1; background: repeating-linear-gradient(90deg, var(--sc) 0 6px, transparent 6px 8px); filter: drop-shadow(0 0 4px color-mix(in srgb, var(--sc) 60%, transparent)); }
+  .sk-bar i + i { box-shadow: none; }
+
+  /* histogram: outlined translucent columns over a faint grid, the current value as a lit marker */
+  .hg-svg { background: linear-gradient(var(--hud-faint) 1px, transparent 1px) 0 0 / 100% 25%; }
+  .hg-bar { opacity: 1; fill-opacity: .22; stroke: var(--mt); stroke-width: 1; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--mt) 50%, transparent)); }
+  .hg-now { stroke-width: 1.5; stroke-dasharray: 4 3; filter: drop-shadow(0 0 3px var(--strong)); }
+
+  /* livetable: a readout grid with hairline rules, the values lit in their zone colour */
+  .lt th, .lt td { border-bottom: 1px solid var(--hud-faint); }
+  .lt thead th { font-size: .78em; letter-spacing: .14em; text-transform: uppercase; border-bottom: 1px solid var(--hud); }
+  .lt tbody th { letter-spacing: .04em; }
+  .lt td { font-weight: 600; text-shadow: 0 0 8px color-mix(in srgb, var(--cc, var(--hud)) 50%, transparent); }
+  .lt td small { font-family: var(--hand); }
+  .lt td.stale { filter: grayscale(1); text-shadow: none; }
+  .lt td.waiting { text-shadow: none; }
+
+  /* ticker: the newest event is locked on (an edge mark and a fading band), older ones dim out */
+  .tc-ev { padding: 0 .5em; border-inline-start: 2px solid transparent; letter-spacing: .03em; }
+  .tc-ev.new { font-weight: 600; border-inline-start-color: var(--mt); background: linear-gradient(90deg, color-mix(in srgb, var(--mt) 16%, transparent), transparent 80%); text-shadow: 0 0 8px color-mix(in srgb, var(--mt) 55%, transparent); }
+  [dir="rtl"] .tc-ev.new { background: linear-gradient(-90deg, color-mix(in srgb, var(--mt) 16%, transparent), transparent 80%); }
+  .tc-ev:nth-child(n + 3) { opacity: .75; }
+
+  /* radar: a hairline web, the outer ring brighter, the shape a translucent lit polygon */
+  .rd-ring { stroke: var(--hud-faint); stroke-width: 1; }
+  .rd-ring:nth-child(4) { stroke: var(--hud-line); }
+  .rd-spoke { stroke: var(--hud-line); stroke-width: 1; stroke-dasharray: 3 3; }
+  .rd-shape { fill-opacity: .16; stroke-width: 1.5; filter: drop-shadow(0 0 4px var(--mt)); }
+  .rd-label { font-family: var(--hand); fill: var(--chalk-dim); letter-spacing: .12em; }
+  .rd-val { font-weight: 600; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--mt) 60%, transparent)); }
 }
