@@ -267,8 +267,11 @@ function range(sets, min, max) {
   if (min === undefined || max === undefined) { const pad = (hi - lo) * 0.08; if (min === undefined) lo -= pad; if (max === undefined) hi += pad; }
   return [lo, hi];
 }
+// A gap in the data (the script stopped for a while) breaks the line instead of bridging it.
 function path(pts, from, windowS, lo, hi, W, H) {
-  return pts.map(([tm, v], i) => `${i ? 'L' : 'M'}${((tm - from) / (windowS * 1000) * W).toFixed(2)} ${(H - (v - lo) / (hi - lo) * H).toFixed(2)}`).join(' ');
+  const dts = pts.slice(1).map(([tm], i) => tm - pts[i][0]).sort((a, b) => a - b);
+  const gap = Math.max(5000, 4 * (dts[dts.length >> 1] || 0));
+  return pts.map(([tm, v], i) => `${i && tm - pts[i - 1][0] <= gap ? 'L' : 'M'}${((tm - from) / (windowS * 1000) * W).toFixed(2)} ${(H - (v - lo) / (hi - lo) * H).toFixed(2)}`).join(' ');
 }
 
 function spark(b, ctx) {
@@ -279,7 +282,9 @@ function spark(b, ctx) {
   const span = pts.length > 1 ? Math.min(b.window, (ctx.now - pts[0][0]) / 1000) : b.window;
   const from = ctx.now - span * 1000;
   const tone = zoneTone(st.v, b.zones);
-  const svg = `<svg class="sp-svg" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path class="sp-area" d="${pts.length ? `${path(pts, from, span, lo, hi, 100, 30)} V30 H${((pts[0][0] - from) / (span * 1000) * 100).toFixed(2)} Z` : ''}"/><path class="sp-line" d="${path(pts, from, span, lo, hi, 100, 30)}"/></svg>`;
+  const d = path(pts, from, span, lo, hi, 100, 30);
+  const area = pts.length && d.lastIndexOf('M') === 0 ? `${d} V30 H${((pts[0][0] - from) / (span * 1000) * 100).toFixed(2)} Z` : ''; // no fill across gaps
+  const svg = `<svg class="sp-svg" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path class="sp-area" d="${area}"/><path class="sp-line" d="${d}"/></svg>`;
   const side = b.show_value ? `<div class="sp-side"><span class="sp-num">${esc(fmt(st.v, b.decimals))}${b.unit ? `<small>${esc(b.unit)}</small>` : ''}</span>${b.label ? `<span class="mon-label">${esc(b.label)}</span>` : ''}</div>` : '';
   return shell('spark', st, `<div class="sp">${svg}${side}</div>`, tone);
 }
