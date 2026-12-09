@@ -17,6 +17,7 @@ turns on trust mode and uses the admin panel. That is what the 1.3 UI token prot
 | Any agent can write another agent's board over MCP by passing that board's `session_id` (the list is readable at `GET /api/boards`) | Agent-to-agent; follows from the stance above. The guide forbids it. |
 | Agents with a shell can edit the data files directly | A deliberate violation, not an accident. The user also edits these files by hand. |
 | The CSP of agent HTML allows `https:` images and styles, so text typed into agent HTML can leave through an image URL | Agent HTML needs trust mode, which only the user turns on; the agent has network access anyway. |
+| A board may show an image from another local port (`http://127.0.0.1:<port>/...`), so a local server learns when the board is being viewed | The user's key is never sent there (it travels in a header, not a cookie). A CSP limiting the viewer's images to its own origin and `https:` would close this; not worth the risk of breaking agent images for now. |
 | Against a malicious local process there is no real boundary | Same OS user. Every layer here stops shortcuts, not attackers. |
 
 ---
