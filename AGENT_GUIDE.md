@@ -229,7 +229,9 @@ Fields every component accepts: `bind` (feed key), `value` (shown until the key
 has data; also lets you drive a component with `patch_board` and no script),
 `label`, `unit`, `min` (0) / `max` (100), `zones`, `decimals`, `stale_after`.
 `zones: [{to: 60, tone: "green"}, {to: 85, tone: "yellow"}, {tone: "red"}]`
-colours a value by threshold (each zone up to and including `to`).
+colours a value by threshold (each zone up to and including `to`). Without
+`zones`, the block's `tone` colours the component too (needle, number, fill),
+not only its frame: `{type: "gauge", tone: "blue", ...}`.
 
 | type | shows | extra fields |
 |------|-------|--------------|

@@ -31,7 +31,8 @@ function fmt(v, decimals) {
   return String(Math.round(n * 100) / 100);
 }
 
-// Zones: [{to, tone}], each up to and including `to`; the last may leave `to` out.
+// Zones: [{to, tone}], each up to and including `to`; the last may leave `to` out. Without zones
+// (or outside them) a component takes the block's own tone as its colour.
 function zoneTone(v, zones) {
   const n = toNum(v);
   if (n === null || !zones) return null;
@@ -63,7 +64,7 @@ function shell(kind, st, inner, tone) {
 // ---------- metric ----------
 function metric(b, ctx) {
   const st = read(ctx, b.bind, b.value, b.stale_after);
-  const tone = zoneTone(st.v, b.zones);
+  const tone = zoneTone(st.v, b.zones) || b.tone;
   let arrow = '';
   const h = b.bind && ctx.feed && ctx.feed.history[b.bind];
   if (h && h.length > 1) {
@@ -93,7 +94,7 @@ function gauge(b, ctx) {
   const st = read(ctx, b.bind, b.value, b.stale_after);
   const n = toNum(st.v);
   const f = n === null ? 0 : frac(n, b.min, b.max);
-  const tone = zoneTone(n, b.zones);
+  const tone = zoneTone(n, b.zones) || b.tone;
   const zonesSvg = zoneRanges(b.zones, b.min, b.max).map((z) =>
     `<path d="${arc(gdeg(frac(z.from, b.min, b.max)), gdeg(frac(z.to, b.min, b.max)), GC.r - 7)}" class="g-zone" style="stroke:${toneVar(z.tone)}"/>`).join('');
   const ticks = Array.from({ length: 11 }, (_, i) => {
@@ -119,7 +120,7 @@ function meter(b, ctx) {
   const st = read(ctx, b.bind, b.value, b.stale_after);
   const n = toNum(st.v);
   const f = n === null ? 0 : frac(n, b.min, b.max);
-  const tone = zoneTone(n, b.zones);
+  const tone = zoneTone(n, b.zones) || b.tone;
   const value = `<span class="mt-num">${esc(fmt(st.v, b.decimals))}${b.unit ? `<small>${esc(b.unit)}</small>` : ''}</span>`;
   if (b.style === 'thermo') {
     const top = 12, bottom = 150, h = bottom - top;
@@ -151,7 +152,7 @@ function ring(b, ctx) {
   const st = read(ctx, b.bind, b.value, b.stale_after);
   const n = toNum(st.v);
   const f = n === null ? 0 : frac(n, b.min, b.max);
-  const tone = zoneTone(n, b.zones);
+  const tone = zoneTone(n, b.zones) || b.tone;
   const C = 2 * Math.PI * 40;
   const unit = b.unit ?? (b.min === 0 && b.max === 100 ? '%' : '');
   const svg = `<svg class="mon-svg" viewBox="0 0 100 100" aria-hidden="true">
@@ -254,7 +255,7 @@ function clock(ms) {
 function timer(b, ctx) {
   const st = read(ctx, b.bind, b.value, b.stale_after);
   const at = when(st.v);
-  let text = '--:--:--', up = false, tone = null;
+  let text = '--:--:--', up = false, tone = b.tone;
   if (at !== null) {
     const diff = at - ctx.now;
     const mode = b.mode === 'auto' ? (diff > 0 ? 'countdown' : 'elapsed') : b.mode;
@@ -292,7 +293,7 @@ function spark(b, ctx) {
   // A spark has no time axis: until the window fills up, the points it has use the whole width.
   const span = pts.length > 1 ? Math.min(b.window, (ctx.now - pts[0][0]) / 1000) : b.window;
   const from = ctx.now - span * 1000;
-  const tone = zoneTone(st.v, b.zones);
+  const tone = zoneTone(st.v, b.zones) || b.tone;
   const d = path(pts, from, span, lo, hi, 100, 30);
   const area = pts.length && d.lastIndexOf('M') === 0 ? `${d} V30 H${((pts[0][0] - from) / (span * 1000) * 100).toFixed(2)} Z` : ''; // no fill across gaps
   const svg = `<svg class="sp-svg" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path class="sp-area" d="${area}"/><path class="sp-line" d="${d}"/></svg>`;
