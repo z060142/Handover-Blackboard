@@ -9,7 +9,8 @@ const MAX_INBOX = 500;
 const MAX_THREAD = 300;
 const PAGE_CAP = 10;        // hard limit on pages per agent, whatever the settings say
 const HISTORY_KEEP = 50;    // versions kept per page
-const FEED_POINTS = 600;    // recent points kept per feed key, for the charts (memory only)
+const FEED_POINTS = 600;    // recent points kept per number key, for the charts (memory only)
+const FEED_TEXT_POINTS = 20; // recent values kept per text / true-false key, for tickers
 const PAGE_RE = /^[A-Za-z][A-Za-z0-9_-]{0,23}$/;
 const STATUS_RANK = ['waiting', 'blocked', 'working', 'done', 'idle'];
 const INTERACTIVE_STORED = ['choice', 'form']; // html / popup sends are events only
@@ -268,11 +269,11 @@ class Store extends EventEmitter {
     for (const [k, v] of Object.entries(values)) {
       f.values[k] = { v, t };
       out[k] = { v, t };
-      if (typeof v !== 'number') continue; // only numbers are charted
       if (!hist.has(k)) hist.set(k, []);
       const h = hist.get(k);
       h.push([t, v]);
-      if (h.length > FEED_POINTS) h.splice(0, h.length - FEED_POINTS);
+      const keep = typeof v === 'number' ? FEED_POINTS : FEED_TEXT_POINTS;
+      if (h.length > keep) h.splice(0, h.length - keep);
     }
     f.pushes += 1;
     f.last_push_at = new Date(t).toISOString();

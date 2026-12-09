@@ -377,10 +377,10 @@ function onFeed(ev) {
   pg.feed = pg.feed || { values: {}, history: {} };
   for (const [k, x] of Object.entries(ev.values)) {
     pg.feed.values[k] = x;
-    if (typeof x.v !== 'number') continue; // only numbers are charted
     const h = pg.feed.history[k] || (pg.feed.history[k] = []);
     h.push([x.t, x.v]);
-    if (h.length > FEED_POINTS) h.splice(0, h.length - FEED_POINTS);
+    const keep = typeof x.v === 'number' ? FEED_POINTS : 20; // text: a short list for tickers (as on the server)
+    if (h.length > keep) h.splice(0, h.length - keep);
   }
   if (ev.sid === state.current) renderMonitor();
 }

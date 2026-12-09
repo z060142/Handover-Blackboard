@@ -9,7 +9,8 @@ const FIELD_TYPES = ['text', 'textarea', 'number', 'select', 'radio', 'checkbox'
 const BLOCK_TYPES = ['text', 'callout', 'stats', 'tasks', 'timeline', 'table', 'kv', 'image',
   'links', 'code', 'progress', 'choice', 'form', 'thread', 'svg', 'flow', 'html'];
 // Monitor components: only on monitor pages; scripts feed their values (see store.js, feed).
-const MONITOR_TYPES = ['metric', 'gauge', 'meter', 'ring', 'lamp', 'lamps', 'stages', 'timer', 'spark', 'line'];
+const MONITOR_TYPES = ['metric', 'gauge', 'meter', 'ring', 'lamp', 'lamps', 'stages', 'timer', 'spark', 'line',
+  'tank', 'bullet', 'digits', 'area', 'bars', 'heatstrip', 'donut', 'stack', 'histogram', 'livetable', 'ticker', 'radar'];
 const KEY_RE = /^[A-Za-z_][A-Za-z0-9_.-]{0,63}$/;
 // Names every JS object already has (constructor, toString, __proto__...) would clash with lookups.
 const RESERVED_KEYS = new Set(Object.getOwnPropertyNames(Object.prototype));
@@ -394,6 +395,23 @@ function monitorBase(b, p, c, { needBind = true } = {}) {
   return out;
 }
 
+// A list of shown values: [{bind | value, label?, tone?}] (or key strings).
+function valueItems(v, p, c, max, min = 1) {
+  return list(v, p, max, c, { required: true, min }).map((it, i) => {
+    const q = `${p}[${i}]`;
+    if (typeof it === 'string') it = { bind: it };
+    if (!obj(it, q, c)) return null;
+    const bind = feedKey(it.bind, `${q}.bind`, c, false);
+    const value = feedValue(it.value, `${q}.value`, c);
+    if (bind === undefined && value === undefined) c.err(q, 'needs bind or value');
+    return { bind, value, label: str(it.label, `${q}.label`, 40, c, { def: bind || '' }), tone: enm(it.tone, `${q}.tone`, TONES, c) };
+  }).filter(Boolean);
+}
+const optRange = (b, base) => ({ min: b.min === undefined ? undefined : base.min, max: b.max === undefined ? undefined : base.max });
+const windowOf = (b, p, c, d) => Math.max(10, Math.min(86400, num(b.window, `${p}.window`, c, d)));
+const intIn = (v, p, c, lo, hi, d) => Math.max(lo, Math.min(hi, Math.round(num(v, p, c, d))));
+const needBind = (base, p, c, what) => { if (base.bind === undefined) c.err(`${p}.bind`, `is required: ${what}`); };
+
 const MONITOR = {
   metric: (b, p, c) => monitorBase(b, p, c),
   gauge: (b, p, c) => monitorBase(b, p, c),
@@ -450,6 +468,82 @@ const MONITOR = {
       window: Math.max(10, Math.min(86400, num(b.window, `${p}.window`, c, 300))),
     };
   },
+  // ---------- batch 2 ----------
+  tank: (b, p, c) => ({ ...monitorBase(b, p, c), shape: enm(b.shape, `${p}.shape`, ['tank', 'battery'], c, 'tank') }),
+  bullet(b, p, c) {
+    const base = monitorBase(b, p, c);
+    return { ...base, target: num(b.target, `${p}.target`, c), target_bind: feedKey(b.target_bind, `${p}.target_bind`, c, false) };
+  },
+  digits(b, p, c) {
+    const base = monitorBase(b, p, c);
+    return { ...base, style: enm(b.style, `${p}.style`, ['seg', 'flip'], c, 'seg'), pad: b.pad === undefined ? undefined : intIn(b.pad, `${p}.pad`, c, 1, 12, 1) };
+  },
+  area: (b, p, c) => ({ ...MONITOR.line(b, p, c), stacked: !!b.stacked }),
+  bars(b, p, c) {
+    const base = monitorBase(b, p, c, { needBind: false });
+    return {
+      items: valueItems(b.items, `${p}.items`, c, 12), orient: enm(b.orient, `${p}.orient`, ['v', 'h'], c, 'v'),
+      min: base.min, max: b.max === undefined ? undefined : base.max, zones: base.zones, unit: base.unit, decimals: base.decimals, stale_after: base.stale_after,
+    };
+  },
+  heatstrip(b, p, c) {
+    const base = monitorBase(b, p, c);
+    needBind(base, p, c, 'a heat strip draws the history of a feed key');
+    return {
+      ...base, ...optRange(b, base), window: windowOf(b, p, c, 600), buckets: intIn(b.buckets, `${p}.buckets`, c, 5, 120, 30),
+      agg: enm(b.agg, `${p}.agg`, ['avg', 'max', 'min', 'sum', 'count'], c, 'avg'),
+    };
+  },
+  donut(b, p, c) {
+    const base = monitorBase(b, p, c, { needBind: false });
+    return { items: valueItems(b.items, `${p}.items`, c, 8), center: str(b.center, `${p}.center`, 30, c), unit: base.unit, decimals: base.decimals, stale_after: base.stale_after };
+  },
+  stack(b, p, c) {
+    const base = monitorBase(b, p, c, { needBind: false });
+    return { items: valueItems(b.items, `${p}.items`, c, 8), max: b.max === undefined ? undefined : base.max, unit: base.unit, decimals: base.decimals, stale_after: base.stale_after };
+  },
+  histogram(b, p, c) {
+    const base = monitorBase(b, p, c);
+    needBind(base, p, c, 'a histogram counts the recent values of a feed key');
+    return { ...base, ...optRange(b, base), window: windowOf(b, p, c, 600), bins: intIn(b.bins, `${p}.bins`, c, 3, 40, 12) };
+  },
+  livetable(b, p, c) {
+    const base = monitorBase(b, p, c, { needBind: false });
+    const columns = list(b.columns, `${p}.columns`, 6, c, { required: true, min: 2 }).map((x, i) => str(x, `${p}.columns[${i}]`, 30, c, { def: '' }));
+    const rows = list(b.rows, `${p}.rows`, 12, c, { required: true, min: 1 }).map((r, i) => {
+      const q = `${p}.rows[${i}]`;
+      if (!obj(r, q, c)) return null;
+      const cells = list(r.cells, `${q}.cells`, Math.max(1, columns.length - 1), c, { required: true, min: 1 }).map((x, j) => {
+        const cq = `${q}.cells[${j}]`;
+        if (typeof x === 'string') x = { bind: x };
+        if (!obj(x, cq, c)) return null;
+        const bind = feedKey(x.bind, `${cq}.bind`, c, false);
+        const value = feedValue(x.value, `${cq}.value`, c);
+        if (bind === undefined && value === undefined) c.err(cq, 'needs bind or value');
+        return { bind, value, unit: str(x.unit, `${cq}.unit`, 12, c), zones: zones(x.zones, `${cq}.zones`, c), decimals: x.decimals === undefined ? undefined : intIn(x.decimals, `${cq}.decimals`, c, 0, 6, 0) };
+      }).filter(Boolean);
+      return { label: str(r.label, `${q}.label`, 40, c, { def: '' }), cells };
+    }).filter(Boolean);
+    return { columns, rows, zones: base.zones, unit: base.unit, decimals: base.decimals, stale_after: base.stale_after };
+  },
+  ticker(b, p, c) {
+    const base = monitorBase(b, p, c);
+    needBind(base, p, c, 'a ticker lists the recent values of a feed key');
+    return { bind: base.bind, label: base.label, unit: base.unit, decimals: base.decimals, stale_after: b.stale_after === undefined ? 0 : base.stale_after, count: intIn(b.count, `${p}.count`, c, 1, 8, 4) };
+  },
+  radar(b, p, c) {
+    const base = monitorBase(b, p, c, { needBind: false });
+    const axes = list(b.axes, `${p}.axes`, 8, c, { required: true, min: 3 }).map((a, i) => {
+      const q = `${p}.axes[${i}]`;
+      if (typeof a === 'string') a = { bind: a };
+      if (!obj(a, q, c)) return null;
+      const bind = feedKey(a.bind, `${q}.bind`, c, false);
+      const value = feedValue(a.value, `${q}.value`, c);
+      if (bind === undefined && value === undefined) c.err(q, 'needs bind or value');
+      return { bind, value, label: str(a.label, `${q}.label`, 30, c, { def: bind || '' }), max: a.max === undefined ? undefined : num(a.max, `${q}.max`, c) };
+    }).filter(Boolean);
+    return { axes, min: base.min, max: base.max, decimals: base.decimals, stale_after: base.stale_after };
+  },
 };
 for (const t of MONITOR_TYPES) {
   NORMALIZERS[t] = (b, p, c) => {
@@ -463,8 +557,10 @@ function boundKeys(doc) {
   const keys = new Set();
   for (const b of doc.blocks) {
     if (b.bind) keys.add(b.bind);
-    for (const it of b.items || []) if (it && it.bind) keys.add(it.bind);
-    for (const s of b.series || []) if (s && s.bind) keys.add(s.bind);
+    if (b.target_bind) keys.add(b.target_bind);
+    for (const it of [...(b.items || []), ...(b.series || []), ...(b.axes || []), ...(b.rows || []).flatMap((r) => (r && r.cells) || [])]) {
+      if (it && it.bind) keys.add(it.bind);
+    }
   }
   return [...keys];
 }

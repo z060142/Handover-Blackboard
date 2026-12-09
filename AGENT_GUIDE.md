@@ -247,6 +247,20 @@ not only its frame: `{type: "gauge", tone: "blue", ...}`.
 | `timer` | a countdown or elapsed clock, ticking by itself | value = a time (ISO string or epoch seconds/ms); `mode: auto\|countdown\|elapsed` (auto: future counts down, past counts up). Push it once |
 | `spark` | a small line of recent values with the latest number | `window` seconds (300), `show_value` (true); `min`/`max` optional (auto) |
 | `line` | a rolling chart of up to 6 keys | `series: [{bind, label?, tone?}]`, `window` seconds (300), `min`/`max` optional; `zones` draw bands when both are set |
+| `area` | like `line`, filled | the `line` fields, `stacked` (true: the series add up) |
+| `tank` | a liquid level, or a battery | `shape: tank\|battery` |
+| `bullet` | a bar against a target mark, over shaded `zones` | `target` (a number) or `target_bind` (a key) |
+| `digits` | a seven-segment display or flip cards | `style: seg\|flip`, `pad` (minimum digits, zero-filled). `seg` shows digits, `-`, `.`, `:`; `flip` any text |
+| `bars` | one bar per value | `items: [{bind \| value, label?, tone?}]` (up to 12), `orient: v\|h`, `max` optional (auto) |
+| `donut` | how a total splits up, with a legend | `items` (up to 8), `center` (text under the total) |
+| `stack` | one bar split by share, with a legend | `items` (up to 8), `max` (the whole, e.g. disk size; default the total) |
+| `heatstrip` | a key's recent history as a row of cells, stronger = higher | `window` seconds (600), `buckets` (30), `agg: avg\|max\|min\|sum\|count`, `min`/`max` optional |
+| `histogram` | how a key's recent values are spread | `window` seconds (600), `bins` (12), `min`/`max` optional |
+| `livetable` | a table of feed values | `columns: ["Host", "CPU", ...]` (2-6, the first is the row label), `rows: [{label, cells: [{bind \| value, unit?, zones?, decimals?}]}]` (up to 12) |
+| `ticker` | the last few values of a key (text or numbers), newest first, with their age | `count` (4, up to 8). Text keys keep their last 20 values |
+| `radar` | several values on spokes, as one shape | `axes: [{bind \| value, label?, max?}]` (3-8), `min`/`max` for all axes |
+
+In `items`, `axes` and `cells`, a plain string is a key: `items: ["north", "south"]`.
 
 Compose them: a `metric` above a `spark` of the same key, a `gauge` beside a
 `lamps` panel, `stages` as a wide strip. Keep a monitor page to one screen like
