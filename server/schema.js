@@ -11,6 +11,9 @@ const BLOCK_TYPES = ['text', 'callout', 'stats', 'tasks', 'timeline', 'table', '
 // Monitor components: only on monitor pages; scripts feed their values (see store.js, feed).
 const MONITOR_TYPES = ['metric', 'gauge', 'meter', 'ring', 'lamp', 'lamps', 'stages', 'timer', 'spark', 'line'];
 const KEY_RE = /^[A-Za-z_][A-Za-z0-9_.-]{0,63}$/;
+// Names every JS object already has (constructor, toString, __proto__...) would clash with lookups.
+const RESERVED_KEYS = new Set(Object.getOwnPropertyNames(Object.prototype));
+const validKey = (k) => typeof k === 'string' && KEY_RE.test(k) && !RESERVED_KEYS.has(k);
 const MONITOR_OFF = 'is a monitor component; it only works on a monitor page (create the page with page_kind "monitor")';
 const TRUST_OFF = 'needs trust mode (放權模式), which the user has not turned on for your board in the admin panel; use the other block types';
 const MAX_HTML = 200000;
@@ -340,7 +343,7 @@ function feedValue(v, p, c) {
 
 function feedKey(v, p, c, required) {
   if (v === undefined || v === null || v === '') { if (required) c.err(p, 'is required (the feed key to show)'); return undefined; }
-  if (typeof v !== 'string' || !KEY_RE.test(v)) { c.err(p, 'must match /^[A-Za-z_][A-Za-z0-9_.-]{0,63}$/'); return undefined; }
+  if (!validKey(v)) { c.err(p, 'must match /^[A-Za-z_][A-Za-z0-9_.-]{0,63}$/ and not be a built-in name such as "constructor"'); return undefined; }
   return v;
 }
 
@@ -631,5 +634,5 @@ function validateResponse(block, value) {
 
 module.exports = {
   validateDoc, validateResponse, safeUrl, boundKeys,
-  BLOCK_TYPES, MONITOR_TYPES, KEY_RE, INTERACTIVE, TONES, STATUSES, ID_RE, MAX_HTML,
+  BLOCK_TYPES, MONITOR_TYPES, validKey, INTERACTIVE, TONES, STATUSES, ID_RE, MAX_HTML,
 };

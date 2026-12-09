@@ -268,6 +268,7 @@ class Store extends EventEmitter {
     for (const [k, v] of Object.entries(values)) {
       f.values[k] = { v, t };
       out[k] = { v, t };
+      if (typeof v !== 'number') continue; // only numbers are charted
       if (!hist.has(k)) hist.set(k, []);
       const h = hist.get(k);
       h.push([t, v]);

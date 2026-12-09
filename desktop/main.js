@@ -188,8 +188,14 @@ app.whenReady().then(async () => {
     const r = await require('../server/server.js').start({ port: PORT, dataDir });
     serviceUrl = r.url;
     if (r.attached) console.log(`[desktop] using the service already running at ${r.url}; it was not started here, so the window is read-only`);
-    // The user's key (see server.js): only this window gets it, as a cookie the page cannot read.
-    else await session.defaultSession.cookies.set({ url: serviceUrl, name: r.uiCookie, value: r.uiKey, httpOnly: true, sameSite: 'strict' });
+    // The user's key (see server.js): added here to the page's own API calls (fetch) to this service only,
+    // never to other ports, images or agent frames, and never visible to the page.
+    else {
+      session.defaultSession.webRequest.onBeforeSendHeaders({ urls: [`${serviceUrl}/api/*`] }, (d, done) => {
+        const top = !d.frame || !d.frame.parent;
+        done({ requestHeaders: d.resourceType === 'xhr' && top ? { ...d.requestHeaders, 'X-HB-Key': r.uiKey } : d.requestHeaders });
+      });
+    }
   } catch (e) {
     const why = e.code === 'EADDRINUSE' ? t('desktop.error.portInUse', { port: PORT }) : e.message;
     dialog.showErrorBox('Handover Blackboard', t('desktop.error.start', { error: why }));

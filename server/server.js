@@ -22,8 +22,10 @@ const MAX_BODY = 16 * 1024 * 1024;
 
 let store, ops, mcp, waker;
 // The user's key: made at each start and kept in memory only, so agents cannot read it from disk.
-// The desktop app sets it as a cookie; the server edition prints a one-time login link. Without it
-// the UI is read-only: only the user answers, uses the admin panel and turns on trust mode.
+// It travels in the X-HB-Key header, never in a cookie (cookies are sent to every port of 127.0.0.1,
+// so an agent's own server could collect one). The desktop app adds the header to the page's API
+// requests; the server edition prints a login link with the key after # (see public/key.js).
+// Without it the UI is read-only: only the user answers, uses the admin panel and turns on trust mode.
 const UI_KEY = crypto.randomBytes(24).toString('hex');
 const clients = new Set();
 // The guide as a given agent (or, without one, any agent) should read it under the current settings.
@@ -161,12 +163,8 @@ function crossSite(req) {
   try { return new URL(o).host !== req.headers.host; } catch { return true; }
 }
 
-const uiCookie = () => `hb_ui_${PORT}`; // per port: cookies are shared across ports of one host
 const sameKey = (v) => { const a = Buffer.from(String(v || '')); const k = Buffer.from(UI_KEY); return a.length === k.length && crypto.timingSafeEqual(a, k); };
-function isUser(req) {
-  const c = String(req.headers.cookie || '').split(/;\s*/).find((x) => x.startsWith(`${uiCookie()}=`));
-  return !!c && sameKey(c.slice(uiCookie().length + 1));
-}
+const isUser = (req) => sameKey(req.headers['x-hb-key']);
 function needUser(req) {
   if (!isUser(req)) throw new OpError(401, 'read-only: only the user (the desktop app, or the login link the server printed at start) can do this', { code: 'read_only' });
 }
@@ -200,13 +198,6 @@ async function route(req, res) {
     }
   }
 
-  // --- the user's login link (server edition): sets the key cookie, then opens the board ---
-  if (p === '/login' && m === 'GET') {
-    if (!sameKey(u.searchParams.get('key'))) throw new OpError(403, 'invalid or outdated login link; use the one the server printed at its last start');
-    res.writeHead(302, { Location: '/', 'Set-Cookie': `${uiCookie()}=${UI_KEY}; Path=/; HttpOnly; SameSite=Strict`, 'Cache-Control': 'no-store' });
-    return res.end();
-  }
-
   // --- general ---
   if (p === '/api/health') return send(res, 200, { ok: true, service: 'handover-blackboard', boards: store.boards.size });
   if (p === '/api/spec') {
@@ -235,16 +226,22 @@ async function route(req, res) {
   const fm = p.match(/^\/api\/feed\/([a-f0-9]{18})$/);
   if (fm) {
     if (m !== 'POST') throw new OpError(405, 'POST a JSON object of values');
-    const target = store.feedTarget(fm[1]);
+    // Checked again after the body arrives: the feed may have been revoked or rotated meanwhile.
     const auth = String(req.headers.authorization || '');
     const given = Buffer.from(auth.startsWith('Bearer ') ? auth.slice(7).trim() : '');
-    const want = Buffer.from(target ? target.pg.feed.token : '');
-    if (!target || given.length !== want.length || !crypto.timingSafeEqual(given, want)) throw new OpError(401, 'unknown feed or wrong token (the agent gets both from monitor_feed)');
+    const feedFor = () => {
+      const t = store.feedTarget(fm[1]);
+      const want = Buffer.from(t ? t.pg.feed.token : '');
+      if (!t || given.length !== want.length || !crypto.timingSafeEqual(given, want)) throw new OpError(401, 'unknown feed or wrong token (the agent gets both from monitor_feed)');
+      return t;
+    };
+    feedFor();
     if (!feedAllowed(fm[1])) throw new OpError(429, 'too many pushes: about 10 per second per page');
     const raw = await readBody(req);
     if (raw.length > 16384) throw new OpError(413, 'body is larger than 16 KB');
     let body;
     try { body = JSON.parse(raw); } catch { throw new OpError(400, 'invalid JSON body'); }
+    const target = feedFor();
     store.pushFeed(target.b, target.pg, ops.checkFeed(target.pg, body));
     return send(res, 200, { ok: true });
   }
@@ -283,7 +280,7 @@ async function route(req, res) {
   // --- user API (browser) ---
   if (p === '/api/boards' && m === 'GET') {
     const all = store.ordered().map((b) => store.summary(b));
-    return send(res, 200, { boards: all, theme: store.settings.theme, user: isUser(req) });
+    return send(res, 200, { boards: all, theme: store.settings.theme, language: store.settings.language, user: isUser(req) });
   }
   if (p === '/api/board-order' && m === 'POST') {
     needUser(req);
@@ -567,7 +564,7 @@ function start(opts = {}) {
     server.listen(PORT, HOST, () => {
       init();
       console.log(`[server] Handover Blackboard on ${baseUrl()}  (MCP: ${baseUrl()}/mcp, data: ${DATA})`);
-      resolve({ url: baseUrl(), attached: false, dataDir: DATA, uiKey: UI_KEY, uiCookie: uiCookie() });
+      resolve({ url: baseUrl(), attached: false, dataDir: DATA, uiKey: UI_KEY });
     });
   });
 }
@@ -584,7 +581,7 @@ if (require.main === module) {
   }).then((r) => {
     if (r.attached) { console.log(`[server] already running on ${r.url}; exiting.`); process.exit(0); }
     // Straight to the terminal, not through console (which also writes server.log, readable by agents).
-    process.stdout.write(`\n  Open the board with this link (it lets this browser answer and change settings; keep it to yourself):\n  ${r.url}/login?key=${r.uiKey}\n\n`);
+    process.stdout.write(`\n  Open the board with this link (it lets this browser answer and change settings; keep it to yourself):\n  ${r.url}/#key=${r.uiKey}\n\n`);
   }).catch((e) => { console.error(`[server] ${e.message}`); process.exit(1); });
   const shutdown = () => { stop(); process.exit(0); };
   process.on('SIGINT', shutdown);

@@ -1,5 +1,6 @@
 import { blockHtml, threadHtml, inline, esc, md, htmlDoc, gridStyle } from './render.js';
 import { MONITOR_TYPES, morph } from './monitor.js';
+import { keyHeader } from './key.js';
 import { openViewer, openSvgElement } from './zoom.js';
 import { t, relTime, apiError, onLangChange, syncLang } from './i18n.js';
 import { applyTheme, themeWord } from './themes.js';
@@ -28,7 +29,7 @@ const state = {
 async function api(path, opt = {}) {
   const r = await fetch(path, {
     ...opt,
-    headers: { 'Content-Type': 'application/json', ...(opt.headers || {}) },
+    headers: { 'Content-Type': 'application/json', ...keyHeader(), ...(opt.headers || {}) },
     body: opt.body ? JSON.stringify(opt.body) : undefined,
   }).catch(() => { throw new Error(t('error.network')); });
   const data = await r.json().catch(() => ({}));
@@ -188,6 +189,7 @@ if ('Notification' in window && Notification.permission === 'default') {
 
 // ---------- plates (tabs) ----------
 function renderPlates() {
+  if (dragged) return; // redrawn when the drag ends (it would pull the tab out from under the pointer)
   const el = $('#plates');
   const vis = visibleList();
   const waiting = state.list.filter((b) => !b.archived && b.status === 'waiting').length;
@@ -232,17 +234,20 @@ $('#plates').addEventListener('dragover', (e) => {
   over.parentNode.insertBefore(dragged, before ? over : over.nextSibling);
 });
 $('#plates').addEventListener('drop', (e) => e.preventDefault());
-$('#plates').addEventListener('dragend', async () => {
+// On document: the event still arrives if the tab was removed meanwhile.
+document.addEventListener('dragend', async () => {
   if (!dragged) return;
   dragged.classList.remove('dragging');
   dragged = null;
   const moved = [...$('#plates').querySelectorAll('.plate')].map((p) => p.dataset.sid);
+  if (moved.length !== visibleList().length) { renderPlates(); return; }
   const vis = new Set(moved);
   let i = 0;
   const order = state.list.map((b) => (vis.has(b.session_id) ? moved[i++] : b.session_id));
-  if (order.every((sid, k) => sid === state.list[k].session_id)) return;
+  if (order.every((sid, k) => sid === state.list[k].session_id)) { renderPlates(); return; }
   const by = new Map(state.list.map((b) => [b.session_id, b]));
   state.list = order.map((sid) => by.get(sid));
+  renderPlates();
   try { await api('/api/board-order', { method: 'POST', body: { order } }); }
   catch (err) { toast(err.message); loadList(); }
 });
@@ -372,6 +377,7 @@ function onFeed(ev) {
   pg.feed = pg.feed || { values: {}, history: {} };
   for (const [k, x] of Object.entries(ev.values)) {
     pg.feed.values[k] = x;
+    if (typeof x.v !== 'number') continue; // only numbers are charted
     const h = pg.feed.history[k] || (pg.feed.history[k] = []);
     h.push([x.t, x.v]);
     if (h.length > FEED_POINTS) h.splice(0, h.length - FEED_POINTS);

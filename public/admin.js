@@ -1,4 +1,5 @@
 import { openViewer, openSvgElement } from './zoom.js';
+import { keyHeader } from './key.js';
 import { t, LANGS, lang, isRtl, setLang, onLangChange, apiError, relTime, fmtDateTime, fmtDuration, fmtBytes } from './i18n.js';
 import { THEMES, applyTheme, currentTheme, themeWord } from './themes.js';
 const $ = (s, el = document) => el.querySelector(s);
@@ -9,7 +10,7 @@ const statusLabel = (s) => (s === 'blocked' ? t('status.blockedShort') : ['worki
 const state = { status: null, boards: [], filter: 'active', q: '', tab: 'overview', sheet: null, hist: null };
 
 async function api(path, opt = {}) {
-  const r = await fetch(path, { ...opt, headers: { 'Content-Type': 'application/json' }, body: opt.body ? JSON.stringify(opt.body) : undefined })
+  const r = await fetch(path, { ...opt, headers: { 'Content-Type': 'application/json', ...keyHeader() }, body: opt.body ? JSON.stringify(opt.body) : undefined })
     .catch(() => { throw new Error(t('error.network')); });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(apiError(data, r.status));
