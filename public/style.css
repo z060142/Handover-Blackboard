@@ -620,7 +620,7 @@ html.desktop .plate { -webkit-app-region: no-drag; app-region: no-drag; }
 .mt-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; }
 .mt-num { font-size: min(1.7em, 30cqh); font-weight: 700; color: var(--mt); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mt-num small, .sp-num small { margin-inline-start: .15em; font-size: .55em; font-weight: 400; color: var(--chalk-2); }
-.mt-track { position: relative; height: clamp(.8em, 22cqh, 2.2em); padding: 3px; }
+.mt-track { position: relative; flex: none; height: clamp(.8em, 22cqh, 2.2em); padding: 3px; } /* flex: none - a short block cuts the scale, not the bar */
 .mt-track::before { content: ''; position: absolute; inset: 0; border: 2px solid var(--chalk-2); border-radius: 4px 7px 5px 6px; filter: url(#chalk-rough); }
 .mt-zones { position: absolute; inset: 3px; }
 .mt-zones span { position: absolute; top: 0; bottom: 0; inset-inline-start: var(--a); width: var(--w); background: var(--zt); opacity: .15; }
@@ -676,11 +676,12 @@ html.desktop .plate { -webkit-app-region: no-drag; app-region: no-drag; }
 .lps-cell.stale { opacity: .38; filter: grayscale(1); }
 
 /* stages */
-.stg-row { --d: clamp(1.4em, 30cqh, 2.6em); flex: 1; display: flex; align-items: center; margin: 0; padding: 0; list-style: none; }
+/* the dot shrinks with a short block so the label below it always has room */
+.stg-row { --d: clamp(.9em, calc(100cqh - 2em), 2.6em); flex: 1; display: flex; align-items: center; margin: 0; padding: 0; list-style: none; }
 .stg { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: .35em; }
 .stg + .stg::before { content: ''; position: absolute; top: calc(var(--d) / 2 - 1px); inset-inline-end: 50%; width: 100%; border-top: 2px dashed var(--chalk-line); }
 .stg.done::before, .stg.active::before, .stg.failed::before { border-top-style: solid; border-color: color-mix(in srgb, var(--green) 70%, transparent); }
-.stg-dot { position: relative; z-index: 1; display: grid; place-items: center; width: var(--d); height: var(--d); border-radius: 50%; border: 2px solid var(--chalk-dim); background: var(--slate); font-weight: 700; filter: url(#chalk-rough); }
+.stg-dot { position: relative; z-index: 1; display: grid; place-items: center; width: var(--d); height: var(--d); border-radius: 50%; border: 2px solid var(--chalk-dim); background: var(--slate); font-size: calc(var(--d) * .58); line-height: 1; font-weight: 700; filter: url(#chalk-rough); }
 .stg.done .stg-dot { border-color: var(--green); color: var(--green); background: color-mix(in srgb, var(--green) 22%, var(--slate)); }
 .stg.active .stg-dot { border-color: var(--yellow); box-shadow: 0 0 0 .22em color-mix(in srgb, var(--yellow) 25%, transparent); animation: mon-pulse 1.6s infinite; filter: none; }
 .stg.failed .stg-dot { border-color: var(--red); color: var(--red); background: color-mix(in srgb, var(--red) 20%, var(--slate)); }
