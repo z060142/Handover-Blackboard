@@ -342,4 +342,99 @@
   .ln-axis { stroke: var(--ed-border); stroke-width: 1; }
   .ln-band { opacity: .07; }
   .ln-y, .ln-x { color: var(--ed-faint); }
+
+  /* ---------- monitor, batch 2 ---------- */
+  /* The same TUI language as above: bars and fills are rows or columns of cells cut by a mask (the
+     dim cells are the empty part), outlines are 1px, ends are square, nothing glows but the LEDs.
+     --cell-h is the cell row used by horizontal bars, --cell-v the one used by vertical bars. */
+  .mon { --cell-h: repeating-linear-gradient(90deg, #000 0 .5em, transparent .5em .64em); --cell-v: repeating-linear-gradient(0deg, #000 0 .34em, transparent .34em .48em); }
+
+  /* tank: a 1px vessel filled with rows of cells; battery: a 1px case filled with columns of cells */
+  .tk-shell { stroke: var(--ed-faint); stroke-width: 1.5; rx: 3px; }
+  .tk-nub { stroke: none; fill: var(--ed-faint); rx: 1px; }
+  /* the cells are in drawing units (px on an SVG element) and start at the bottom / left edge, so
+     they stay put while the level moves */
+  .tk-fill { rx: 0; opacity: 1; -webkit-mask: repeating-linear-gradient(0deg, #000 0 9px, transparent 9px 12px); mask: repeating-linear-gradient(0deg, #000 0 9px, transparent 9px 12px); }
+  .tk.battery .tk-fill { -webkit-mask: repeating-linear-gradient(90deg, #000 0 11px, transparent 11px 14px); mask: repeating-linear-gradient(90deg, #000 0 11px, transparent 11px 14px); }
+  .tk-wave { display: none; }
+  .tk-ticks line { stroke: var(--ed-faint); stroke-width: 1; }
+  .tk-val { fill: var(--strong); stroke: var(--ed-chrome); stroke-width: 4px; stroke-linejoin: round; }
+
+  /* bullet: flat ranges, a bar of cells on a 1px baseline, the target as a hard white bar */
+  .bl-of { color: var(--ed-faint); }
+  .bl-track::before { border-bottom: 1px solid var(--ed-border); filter: none; }
+  .bl-zones span { opacity: .12; }
+  .bl-bar { border-radius: 0; filter: none; -webkit-mask: var(--cell-h); mask: var(--cell-h); }
+  .bl-target { width: 2px; margin-inline-start: -1px; border-radius: 0; filter: none; }
+
+  /* digits: an LED panel. Unlit segments stay as grey ghosts (whatever the tone), lit ones in the
+     tone with a faint LED glow; flip cards are flat boxed cells split by a hairline. */
+  .dg-row { padding: .35em .55em; border: 1px solid var(--ed-border-2); border-radius: 4px; background: var(--ed-chrome); }
+  .sg { fill: #6e7681; opacity: .14; }
+  .sg.on { fill: var(--mt); opacity: 1; filter: drop-shadow(0 0 2px color-mix(in srgb, var(--mt) 50%, transparent)); }
+  .dg-unit { color: var(--ed-dim); }
+  .dg.flip .dg-row { padding: 0; border: 0; background: none; }
+  .dg-card { min-width: .78em; padding: .04em .1em; border: 1px solid var(--ed-border); border-radius: 3px;
+    background: linear-gradient(180deg, var(--ed-chrome) 0 calc(50% - .5px), var(--ed-border-2) calc(50% - .5px) calc(50% + .5px), var(--ed-chrome) calc(50% + .5px)); }
+
+  /* area: flat translucent fills under the 1.5px lines */
+  .ln-fill { opacity: .16; }
+
+  /* bars: a column (or row) of cells per item; the dim cells are the track */
+  .br-slot { background: rgba(110, 118, 129, .22); }
+  .br.v .br-slot { border-bottom: 0; -webkit-mask: var(--cell-v); mask: var(--cell-v); }
+  .br.h .br-slot { border-inline-start: 0; -webkit-mask: var(--cell-h); mask: var(--cell-h); }
+  .br-slot i { border: 0; border-radius: 0; background: var(--bc); filter: none; }
+  .br.h .br-slot i { border-radius: 0; }
+  .br-val small { color: var(--ed-faint); }
+  .br-label { color: var(--ed-dim); }
+
+  /* heatstrip: square cells; an empty bucket is a dotted outline */
+  .hs-cell { border-radius: 0; filter: none; }
+  .hs-cell.empty { border: 1px dotted var(--ed-border); }
+
+  /* donut: a flat ring like the ring above; legends with square keys */
+  .dn-track { stroke: var(--ed-border-2); stroke-width: 10; }
+  .dn-seg { stroke-width: 10; stroke-linecap: butt; }
+  .dn-total { fill: var(--strong); }
+  .dn-center { fill: var(--ed-dim); }
+  .lg-row i { border-radius: 0; }
+  .lg-name { color: var(--ed-dim); }
+  .lg-row small { color: var(--ed-faint); }
+
+  /* stack: one bar of cells, each segment in its colour, on dim cells */
+  .sk-bar { padding: 0; height: clamp(.8em, 18cqh, 1.4em); -webkit-mask: var(--cell-h); mask: var(--cell-h); }
+  .sk-bar::before { border: 0; border-radius: 0; background: rgba(110, 118, 129, .28); filter: none; }
+  .sk-bar i { position: relative; opacity: 1; }
+  .sk-bar i + i { box-shadow: none; }
+
+  /* histogram: solid bars cut into rows of cells, the current value as a dotted marker */
+  .hg-svg { -webkit-mask: var(--cell-v); mask: var(--cell-v); }
+  .hg-bar { opacity: .9; }
+  .hg-now { stroke-width: 1.5; stroke-dasharray: none; }
+
+  /* livetable: like the plain tables above, solid hairlines and zebra rows */
+  .lt th, .lt td { border-bottom: 1px solid var(--ed-border-2); }
+  .lt thead th { border-bottom-color: var(--ed-border); color: var(--ed-faint); }
+  .lt tbody th { color: var(--blue); } /* row names like the keys of a key: value list */
+  .lt tbody tr:nth-child(even) > * { background: rgba(110, 118, 129, .07); }
+  .lt td small { color: var(--ed-faint); }
+  /* a stale cell: grey, with the stale tag's "!" in front */
+  .lt td.stale { opacity: 1; color: var(--ed-faint); font-weight: 400; }
+  .lt td.stale::before { content: '! '; color: var(--orange); font-weight: 700; }
+  .lt td.waiting { color: var(--ed-faint); }
+
+  /* ticker: a log tail; the newest line has a prompt */
+  .tc-ev { color: var(--ed-dim); }
+  .tc-ev time { color: var(--ed-faint); font-size: .85em; }
+  .tc-ev span::before { content: '\00a0\00a0'; }
+  .tc-ev.new span::before { content: '>\00a0'; color: var(--green); }
+  .tc-ev.new time { color: var(--chalk-2); }
+
+  /* radar: a dotted grid with a solid rim, a 1.5px shape with hard corners */
+  .rd-ring { stroke: var(--ed-border-2); stroke-width: 1; stroke-dasharray: 1 3; }
+  .rd-ring:last-of-type { stroke: var(--ed-border); stroke-dasharray: none; }
+  .rd-spoke { stroke: var(--ed-border-2); stroke-width: 1; }
+  .rd-shape { fill-opacity: .14; stroke-width: 1.5; stroke-linejoin: miter; }
+  .rd-label { fill: var(--ed-dim); }
 }
