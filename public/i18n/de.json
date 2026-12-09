@@ -41,6 +41,8 @@
   "viewer.ledge.archived": "Archiviert",
   "viewer.ledge.archivedCount": "Archiviert ({n})",
   "viewer.ledge.admin": "Verwaltung",
+  "viewer.readonly": "Nur ansehen",
+  "viewer.readonlyTitle": "Dieses Fenster kann nur ansehen: Antworten, Nachrichten und Einstellungen gehen nur in der Handover-Blackboard-App (oder über den Anmeldelink, den der Server beim Start ausgegeben hat)",
   "viewer.ledge.archiveTitle": "Diese Tafel archivieren",
   "viewer.ledge.lastSeen": "Agent zuletzt aktiv: {when}",
   "viewer.ledge.unread": {
@@ -311,6 +313,7 @@
   "admin.about.boardKind": "Tafelformat",
   "admin.about.boardKindValue": "17 Blocktypen · deklaratives Layout · bis zu 10 Seiten pro Agent",
   "error.network": "Keine Verbindung zum Tafel-Dienst – prüfe, ob die App noch läuft",
+  "error.read_only": "Nur ansehen: Antworten, Nachrichten und Einstellungen gehen nur in der Handover-Blackboard-App",
   "error.internal": "Im Dienst ist ein interner Fehler aufgetreten; Details stehen im Protokoll",
   "error.board_not_found": "Diese Tafel wurde nicht gefunden; vielleicht wurde sie gelöscht",
   "error.no_such_page": "Diese Seite wurde nicht gefunden; vielleicht hat der Agent sie entfernt",

@@ -41,6 +41,8 @@
   "viewer.ledge.archived": "Archiviate",
   "viewer.ledge.archivedCount": "Archiviate ({n})",
   "viewer.ledge.admin": "Amministrazione",
+  "viewer.readonly": "Sola lettura",
+  "viewer.readonlyTitle": "Questa finestra è in sola lettura: risposte, messaggi e impostazioni funzionano solo nell’app Handover Blackboard (o tramite il link di accesso stampato dal server all’avvio)",
   "viewer.ledge.archiveTitle": "Archivia questa lavagna",
   "viewer.ledge.lastSeen": "Agente attivo {when}",
   "viewer.ledge.unread": {
@@ -314,6 +316,7 @@
   "admin.about.boardKind": "Tipo di lavagna",
   "admin.about.boardKindValue": "17 tipi di blocco · layout dichiarativo · fino a 10 pagine per agente",
   "error.network": "Impossibile connettersi al servizio della lavagna: controlla che l'app sia ancora in esecuzione",
+  "error.read_only": "Sola lettura: risposte, messaggi e impostazioni funzionano solo nell’app Handover Blackboard",
   "error.internal": "Il servizio ha riscontrato un errore interno: i dettagli sono nel registro",
   "error.board_not_found": "Lavagna non trovata: forse è stata eliminata",
   "error.no_such_page": "Pagina non trovata: forse l'agente l'ha rimossa",

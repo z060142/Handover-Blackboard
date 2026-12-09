@@ -41,6 +41,8 @@
   "viewer.ledge.archived": "المؤرشفة",
   "viewer.ledge.archivedCount": "المؤرشفة ({n})",
   "viewer.ledge.admin": "الإدارة",
+  "viewer.readonly": "للعرض فقط",
+  "viewer.readonlyTitle": "هذه النافذة للعرض فقط: الرد والرسائل والإعدادات تعمل فقط في تطبيق Handover Blackboard (أو عبر رابط الدخول الذي طبعه الخادم عند التشغيل)",
   "viewer.ledge.archiveTitle": "أرشفة هذه اللوحة",
   "viewer.ledge.lastSeen": "آخر نشاط للوكيل {when}",
   "viewer.ledge.unread": {
@@ -370,6 +372,7 @@
   "admin.about.boardKind": "تنسيق اللوحة",
   "admin.about.boardKindValue": "17 نوعًا من الكتل · تخطيط تصريحي · حتى 10 صفحات لكل وكيل",
   "error.network": "تعذّر الوصول إلى خدمة اللوحة — تأكّد من أن التطبيق لا يزال يعمل",
+  "error.read_only": "للعرض فقط: الرد والرسائل والإعدادات تعمل فقط في تطبيق Handover Blackboard",
   "error.internal": "حدث خطأ داخلي في الخدمة؛ راجع السجل للتفاصيل",
   "error.board_not_found": "تعذّر العثور على هذه اللوحة؛ ربما حُذفت",
   "error.no_such_page": "تعذّر العثور على هذه الصفحة؛ ربما أزالها الوكيل",

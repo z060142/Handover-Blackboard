@@ -455,6 +455,7 @@ input.other { margin-top: .4em; }
 .page-tab.st-done .dot { background: #3f8a35; }
 .page-tab.st-waiting, .page-tab.st-working, .page-tab.st-blocked, .page-tab.st-done { color: #3b2b17; animation: none; }
 .page-tab .new { font-size: 10px; background: #3b2b17; color: #f4dc7a; border-radius: 3px; padding: 0 4px; line-height: 1.4; font-weight: 400; }
+.readonly-tag { padding: 2px 9px; border: 1px dashed currentColor; border-radius: 4px; color: #f1dfc5; font-size: 13px; opacity: .8; cursor: help; }
 .conn { width: 9px; height: 9px; border-radius: 50%; background: #888; flex: none; }
 .conn.on { background: #7fd36b; box-shadow: 0 0 6px #7fd36b; }
 .conn.off { background: #e36b5c; }

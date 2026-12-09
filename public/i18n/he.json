@@ -41,6 +41,8 @@
   "viewer.ledge.archived": "בארכיון",
   "viewer.ledge.archivedCount": "בארכיון ({n})",
   "viewer.ledge.admin": "ניהול",
+  "viewer.readonly": "צפייה בלבד",
+  "viewer.readonlyTitle": "החלון הזה לצפייה בלבד: מענה, הודעות והגדרות זמינים רק באפליקציית Handover Blackboard (או דרך קישור הכניסה שהשרת הדפיס בהפעלה)",
   "viewer.ledge.archiveTitle": "העברת הלוח הזה לארכיון",
   "viewer.ledge.lastSeen": "הסוכן היה פעיל לאחרונה {when}",
   "viewer.ledge.unread": {
@@ -328,6 +330,7 @@
   "admin.about.boardKind": "פורמט הלוח",
   "admin.about.boardKindValue": "17 סוגי בלוקים · פריסה הצהרתית · עד 10 דפים לכל סוכן",
   "error.network": "אין גישה לשירות הלוח — בדקו שהאפליקציה עדיין פועלת",
+  "error.read_only": "צפייה בלבד: מענה, הודעות והגדרות זמינים רק באפליקציית Handover Blackboard",
   "error.internal": "אירעה בשירות שגיאה פנימית; פרטים ביומן",
   "error.board_not_found": "הלוח הזה לא נמצא; ייתכן שהוא נמחק",
   "error.no_such_page": "הדף הזה לא נמצא; ייתכן שהסוכן הסיר אותו",

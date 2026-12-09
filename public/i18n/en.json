@@ -41,6 +41,8 @@
   "viewer.ledge.archived": "Archived",
   "viewer.ledge.archivedCount": "Archived ({n})",
   "viewer.ledge.admin": "Admin",
+  "viewer.readonly": "View only",
+  "viewer.readonlyTitle": "This window can only look: answering, messages and settings work only in the Handover Blackboard app (or through the login link the server printed when it started)",
   "viewer.ledge.archiveTitle": "Archive this board",
   "viewer.ledge.lastSeen": "Agent last active {when}",
   "viewer.ledge.unread": {
@@ -314,6 +316,7 @@
   "admin.about.boardKind": "Board format",
   "admin.about.boardKindValue": "17 block types · declarative layout · up to 10 pages per agent",
   "error.network": "Can't reach the blackboard service — check that the app is still running",
+  "error.read_only": "View only: answering, messages and settings work only in the Handover Blackboard app",
   "error.internal": "The service hit an internal error; see the log for details",
   "error.board_not_found": "This board can't be found; it may have been deleted",
   "error.no_such_page": "This page can't be found; the agent may have removed it",

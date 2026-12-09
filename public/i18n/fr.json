@@ -41,6 +41,8 @@
   "viewer.ledge.archived": "Archivés",
   "viewer.ledge.archivedCount": "Archivés ({n})",
   "viewer.ledge.admin": "Admin",
+  "viewer.readonly": "Lecture seule",
+  "viewer.readonlyTitle": "Cette fenêtre est en lecture seule : répondre, écrire et régler ne se font que dans l’application Handover Blackboard (ou via le lien de connexion affiché par le serveur au démarrage)",
   "viewer.ledge.archiveTitle": "Archiver ce tableau",
   "viewer.ledge.lastSeen": "Agent actif {when}",
   "viewer.ledge.unread": {
@@ -320,6 +322,7 @@
   "admin.about.boardKind": "Type de tableau",
   "admin.about.boardKindValue": "17 types de blocs · mise en page déclarative · jusqu’à 10 pages par agent",
   "error.network": "Impossible de joindre le service du tableau : vérifiez que l’application est toujours en cours d’exécution",
+  "error.read_only": "Lecture seule : répondre, écrire et régler ne se font que dans l’application Handover Blackboard",
   "error.internal": "Le service a rencontré une erreur interne ; consultez le journal pour en savoir plus",
   "error.board_not_found": "Tableau introuvable : il a peut-être été supprimé",
   "error.no_such_page": "Page introuvable : l’agent l’a peut-être retirée",

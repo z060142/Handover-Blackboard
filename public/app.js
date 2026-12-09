@@ -38,6 +38,9 @@ async function api(path, opt = {}) {
 async function loadList() {
   const r = await api('/api/boards');
   state.list = r.boards;
+  // Without the user's key (a plain browser) the board can only be looked at; see server.js.
+  $('#readonly').hidden = !!r.user;
+  $('#btn-admin').hidden = !r.user;
   setTheme(r.theme);
   const visible = visibleList();
   if (!state.current || !state.list.some((b) => b.session_id === state.current)) {

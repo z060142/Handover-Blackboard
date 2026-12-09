@@ -1,6 +1,7 @@
 'use strict';
 // Handover Blackboard - resident local service.
 const http = require('http');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { Store } = require('./store');
@@ -20,6 +21,10 @@ const PUBLIC = path.join(ROOT, 'public');
 const MAX_BODY = 16 * 1024 * 1024;
 
 let store, ops, mcp, waker;
+// The user's key: made at each start and kept in memory only, so agents cannot read it from disk.
+// The desktop app sets it as a cookie; the server edition prints a one-time login link. Without it
+// the UI is read-only: only the user answers, uses the admin panel and turns on trust mode.
+const UI_KEY = crypto.randomBytes(24).toString('hex');
 const clients = new Set();
 // The guide as a given agent (or, without one, any agent) should read it under the current settings.
 // Without a board (the shared skill) trust sections stay out: trust is per board, register/get_spec tell each agent.
@@ -127,6 +132,16 @@ function crossSite(req) {
   try { return new URL(o).host !== req.headers.host; } catch { return true; }
 }
 
+const uiCookie = () => `hb_ui_${PORT}`; // per port: cookies are shared across ports of one host
+const sameKey = (v) => { const a = Buffer.from(String(v || '')); const k = Buffer.from(UI_KEY); return a.length === k.length && crypto.timingSafeEqual(a, k); };
+function isUser(req) {
+  const c = String(req.headers.cookie || '').split(/;\s*/).find((x) => x.startsWith(`${uiCookie()}=`));
+  return !!c && sameKey(c.slice(uiCookie().length + 1));
+}
+function needUser(req) {
+  if (!isUser(req)) throw new OpError(401, 'read-only: only the user (the desktop app, or the login link the server printed at start) can do this', { code: 'read_only' });
+}
+
 function agentBoard(req) {
   const auth = String(req.headers.authorization || '');
   const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : req.headers['x-board-token'];
@@ -154,6 +169,13 @@ async function route(req, res) {
     if (m !== 'DELETE' && !String(req.headers['content-type'] || '').includes('application/json')) {
       throw new OpError(415, 'Content-Type must be application/json');
     }
+  }
+
+  // --- the user's login link (server edition): sets the key cookie, then opens the board ---
+  if (p === '/login' && m === 'GET') {
+    if (!sameKey(u.searchParams.get('key'))) throw new OpError(403, 'invalid or outdated login link; use the one the server printed at its last start');
+    res.writeHead(302, { Location: '/', 'Set-Cookie': `${uiCookie()}=${UI_KEY}; Path=/; HttpOnly; SameSite=Strict`, 'Cache-Control': 'no-store' });
+    return res.end();
   }
 
   // --- general ---
@@ -208,13 +230,13 @@ async function route(req, res) {
   }
 
   // --- admin API (browser) ---
-  if (p.startsWith('/api/admin/')) return admin(req, res, u, p.slice('/api/admin/'.length), m);
+  if (p.startsWith('/api/admin/')) { needUser(req); return admin(req, res, u, p.slice('/api/admin/'.length), m); }
 
   // --- user API (browser) ---
   if (p === '/api/boards' && m === 'GET') {
     const all = [...store.boards.values()].map((b) => store.summary(b))
       .sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
-    return send(res, 200, { boards: all, theme: store.settings.theme });
+    return send(res, 200, { boards: all, theme: store.settings.theme, user: isUser(req) });
   }
   const bm = p.match(/^\/api\/boards\/([^/]+)(?:\/([a-z-]+))?$/);
   if (bm) {
@@ -222,6 +244,7 @@ async function route(req, res) {
     const action = bm[2];
     const board = userBoard(sid);
     if (!action && m === 'GET') return send(res, 200, store.publicView(board));
+    needUser(req); // everything else here changes the board
     if (!action && m === 'DELETE') {
       if (!board.archived) throw new OpError(409, 'archive the board before deleting it');
       store.remove(sid);
@@ -491,7 +514,7 @@ function start(opts = {}) {
     server.listen(PORT, HOST, () => {
       init();
       console.log(`[server] Handover Blackboard on ${baseUrl()}  (MCP: ${baseUrl()}/mcp, data: ${DATA})`);
-      resolve({ url: baseUrl(), attached: false, dataDir: DATA });
+      resolve({ url: baseUrl(), attached: false, dataDir: DATA, uiKey: UI_KEY, uiCookie: uiCookie() });
     });
   });
 }
@@ -507,6 +530,8 @@ if (require.main === module) {
     dataDir: process.env.BLACKBOARD_DATA,
   }).then((r) => {
     if (r.attached) { console.log(`[server] already running on ${r.url}; exiting.`); process.exit(0); }
+    // Straight to the terminal, not through console (which also writes server.log, readable by agents).
+    process.stdout.write(`\n  Open the board with this link (it lets this browser answer and change settings; keep it to yourself):\n  ${r.url}/login?key=${r.uiKey}\n\n`);
   }).catch((e) => { console.error(`[server] ${e.message}`); process.exit(1); });
   const shutdown = () => { stop(); process.exit(0); };
   process.on('SIGINT', shutdown);

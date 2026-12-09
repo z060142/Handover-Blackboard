@@ -41,6 +41,8 @@
   "viewer.ledge.archived": "Archivované",
   "viewer.ledge.archivedCount": "Archivované ({n})",
   "viewer.ledge.admin": "Správa",
+  "viewer.readonly": "Jen ke čtení",
+  "viewer.readonlyTitle": "Toto okno je jen ke čtení: odpovědi, zprávy a nastavení fungují jen v aplikaci Handover Blackboard (nebo přes přihlašovací odkaz, který server vypsal při spuštění)",
   "viewer.ledge.archiveTitle": "Archivovat tuto tabuli",
   "viewer.ledge.lastSeen": "Agent naposledy aktivní {when}",
   "viewer.ledge.unread": {
@@ -342,6 +344,7 @@
   "admin.about.boardKind": "Typ tabule",
   "admin.about.boardKindValue": "17 typů bloků · deklarativní rozvržení · až 10 stránek na agenta",
   "error.network": "Ke službě tabule se nedaří připojit – zkontrolujte, zda aplikace ještě běží",
+  "error.read_only": "Jen ke čtení: odpovědi, zprávy a nastavení fungují jen v aplikaci Handover Blackboard",
   "error.internal": "Ve službě došlo k vnitřní chybě, podrobnosti najdete v protokolu",
   "error.board_not_found": "Tuto tabuli nelze najít, možná už byla smazána",
   "error.no_such_page": "Tuto stránku nelze najít, možná ji agent odebral",
