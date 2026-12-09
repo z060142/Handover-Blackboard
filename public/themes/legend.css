@@ -168,6 +168,102 @@
   .popup-btn:hover { background: rgba(140, 196, 214, .18); }
   .toast { border-radius: 2px; border: 1px solid rgba(217, 130, 136, .5); background: rgba(10, 16, 22, .95); color: var(--red); font-family: var(--ui); text-shadow: none; }
 
+  /* ---------- monitor ---------- */
+  /* Live readouts drawn on the glass with the same markers as the plan: strokes in white marker
+     (#hb-marker, not chalk), values in the tone's colour with a faint neon glow, and the small
+     state chips are glass like the other controls on the board. --mt / --lt / --sc / --zt still
+     carry the tone, so zones and lamp colours mean what they mean everywhere else. */
+  --mon-shadow: drop-shadow(0 1px 2px rgba(0, 6, 12, .85));
+  .mon-badge {
+    padding: 1px 9px 1px 7px; border: 1px solid var(--lg-line); border-radius: 2px; color: var(--lg);
+    background: rgba(6, 14, 22, .82); font: 500 11.5px/1.5 var(--ui); letter-spacing: .06em; text-shadow: none;
+    box-shadow: inset 0 0 10px rgba(140, 196, 214, .12), 0 0 8px rgba(140, 196, 214, .18);
+  }
+  .mon-badge .mon-ico { filter: drop-shadow(0 0 3px rgba(140, 196, 214, .8)); }
+  .mon-badge.live { color: #dff3fa; border-color: var(--lg); }
+  .mon-mark { color: var(--lg); filter: drop-shadow(0 0 3px rgba(140, 196, 214, .7)); }
+  .active .mon-mark { color: #fff; }
+
+  /* the glow is set where --mt is, so every component gets its own tone's glow */
+  .mon { --mon-glow: color-mix(in srgb, var(--mt) 45%, transparent); }
+  .mon .ink { filter: url(#hb-marker) var(--mon-shadow); }
+  /* no data yet / stopped: the readout fades into the glass, the chip says why */
+  .mon.stale > :not(.mon-tag) { opacity: .4; filter: grayscale(1); }
+  .mon.waiting > :not(.mon-tag) { opacity: .5; }
+  .mon-tag {
+    padding: 0 7px; border: 1px solid var(--lg-line); border-radius: 2px; color: var(--lg);
+    background: rgba(6, 14, 22, .88); font: 500 11px/1.6 var(--ui); letter-spacing: .05em; text-shadow: none;
+  }
+  .mon.waiting > .mon-tag { animation: hb-legend-pulse 2.4s ease-in-out infinite; }
+  .mon.stale > .mon-tag { color: var(--yellow); border: 1px dashed color-mix(in srgb, var(--yellow) 75%, transparent); box-shadow: 0 0 8px rgba(220, 198, 142, .25); }
+  /* SVG text gets a dark rim so it holds up over bright windows behind the glass */
+  .mon-svg text { paint-order: stroke; stroke: rgba(3, 9, 15, .55); stroke-width: 2.5px; stroke-linejoin: round; }
+
+  /* metric, timer: the number in the tone's colour, lit from inside */
+  .mm-value, .mt-num, .sp-num, .lp-val, .tm-clock { text-shadow: var(--ink-shadow), 0 0 14px var(--mon-glow); }
+  .mm-delta.up { color: var(--green); }
+  .mm-delta.down { color: var(--pink); }
+  .tm-clock { letter-spacing: .08em; }
+  .tm-up { text-shadow: var(--ink-shadow), 0 0 12px rgba(217, 130, 136, .6); }
+
+  /* gauge: a white marker arc, zones as highlighter strokes inside it, a glowing needle */
+  .g-arc { stroke: rgba(238, 247, 251, .8); stroke-width: 2.4; }
+  .g-ticks line { stroke: rgba(238, 247, 251, .75); stroke-width: 1.8; }
+  .g-zone { stroke-width: 8; opacity: .55; }
+  .g-needle path { stroke-width: 3; filter: drop-shadow(0 0 3px var(--mon-glow)) drop-shadow(0 0 1px var(--mt)); }
+  .g-hub { stroke: rgba(3, 9, 15, .8); stroke-width: 1.5; filter: drop-shadow(0 0 4px var(--mon-glow)); }
+  .g-end { fill: var(--chalk-dim); }
+
+  /* meter: drawn like the progress bars - a marker outline on darker glass, hatched fill that glows */
+  /* the bar keeps its height when the cell is short, instead of being squeezed to nothing */
+  .mt:not(.v) .mt-track { flex-shrink: 0; }
+  .mt-track::before { border: 1.7px solid rgba(238, 247, 251, .62); border-radius: 3px 7px 4px 6px; background: rgba(4, 12, 19, .45); filter: url(#hb-marker); }
+  .mt-zones span { opacity: .2; }
+  .mt-track i {
+    background: repeating-linear-gradient(-55deg, var(--mt) 0 4px, color-mix(in srgb, var(--mt) 35%, transparent) 4px 6.5px);
+    box-shadow: 0 0 10px var(--mon-glow);
+  }
+  .mt.v .mt-track i { background: repeating-linear-gradient(-35deg, var(--mt) 0 4px, color-mix(in srgb, var(--mt) 35%, transparent) 4px 6.5px); }
+  .th-glass { stroke: rgba(238, 247, 251, .8); stroke-width: 2.2; }
+  .th-ticks line { stroke: rgba(238, 247, 251, .7); stroke-width: 1.4; }
+  .th-fill, .th-bulb { opacity: .9; filter: drop-shadow(0 0 4px var(--mon-glow)); }
+  .th-zone { stroke-width: 3; opacity: .75; }
+
+  /* ring: a faint cyan guide circle, the value drawn over it in the tone's colour */
+  .r-track { stroke: rgba(140, 196, 214, .22); stroke-width: 6; }
+  .r-fill { stroke-width: 6; filter: url(#hb-marker) drop-shadow(0 0 4px var(--mon-glow)); }
+  .r-val { fill: var(--strong); }
+
+  /* lamps: a marker ring on the glass; lit, it fills with neon and glows - no chalk dust */
+  .b-halo { filter: blur(5px); }
+  .b-halo circle { opacity: .16; }
+  .b-rays { stroke-width: 2.8; filter: url(#hb-marker); }
+  .b-fill { filter: none; opacity: .06; }
+  .b-ring { stroke-width: 2.4; opacity: .8; filter: url(#hb-marker); }
+  .b-hi { stroke-width: 3.2; filter: none; }
+  .bulb.on .b-fill { opacity: .92; filter: drop-shadow(0 0 5px var(--lt)); }
+  .bulb.on .b-ring { stroke: color-mix(in srgb, var(--lt) 55%, #fff); }
+  .bulb.on .b-hi { opacity: .75; }
+  .lps-val { color: var(--chalk-dim); }
+
+  /* stages: dots ringed in marker on dark glass, the line between them a marker stroke */
+  .stg + .stg::before { border-top: 1.7px dashed rgba(238, 247, 251, .32); filter: url(#hb-marker); }
+  .stg.done::before, .stg.active::before, .stg.failed::before { border-top-style: solid; border-color: color-mix(in srgb, var(--green) 75%, transparent); }
+  .stg-dot { border: 1.7px solid rgba(238, 247, 251, .6); background: rgba(6, 14, 22, .92); color: var(--chalk-dim); filter: url(#hb-marker); }
+  .stg.done .stg-dot { background: color-mix(in srgb, var(--green) 20%, rgba(6, 14, 22, .92)); box-shadow: 0 0 8px rgba(156, 203, 176, .3); }
+  .stg.active .stg-dot { border-width: 2px; filter: none; background: color-mix(in srgb, var(--yellow) 16%, rgba(6, 14, 22, .92)); animation: hb-legend-mon-pulse 1.6s ease-in-out infinite; }
+  .stg.failed .stg-dot { background: color-mix(in srgb, var(--red) 20%, rgba(6, 14, 22, .92)); box-shadow: 0 0 10px rgba(217, 130, 136, .45); }
+  .stg.active .stg-label { text-shadow: var(--ink-shadow), 0 0 10px rgba(220, 198, 142, .5); }
+
+  /* charts: thin neon lines with a dark rim, a cyan hairline grid on the glass */
+  .sp-line { stroke-width: 2.2; filter: var(--mon-shadow) drop-shadow(0 0 3px var(--mon-glow)); }
+  .sp-area { opacity: .12; }
+  .ln-line { stroke-width: 2.2; filter: var(--mon-shadow); }
+  .ln-grid { stroke: rgba(140, 196, 214, .2); }
+  .ln-axis { stroke: rgba(238, 247, 251, .7); }
+  .ln-band { opacity: .12; }
+  .ln-key i { height: 2.5px; box-shadow: 0 0 6px var(--sc); }
+
   /* ---------- window sill: a dark glass bar with a hairline ---------- */
   #ledge {
     height: 52px; margin: 8px -18px 0; padding: 0 26px; border-radius: 0;
@@ -282,3 +378,8 @@
   .swatch { border-radius: 0; }
 }
 @keyframes hb-legend-pulse { 50% { box-shadow: 0 0 18px rgba(140, 196, 214, .7); } }
+/* the current stage: an amber neon ring that breathes */
+@keyframes hb-legend-mon-pulse {
+  0%, 100% { box-shadow: 0 0 6px rgba(220, 198, 142, .45), inset 0 0 4px rgba(220, 198, 142, .3); }
+  50% { box-shadow: 0 0 16px rgba(220, 198, 142, .8), inset 0 0 8px rgba(220, 198, 142, .45); }
+}
