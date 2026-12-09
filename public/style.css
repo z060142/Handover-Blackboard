@@ -649,14 +649,28 @@ html.desktop .plate { -webkit-app-region: no-drag; app-region: no-drag; }
 .r-label { fill: var(--chalk-2); font-size: 8.5px; }
 
 /* lamps */
-.bulb { flex: none; width: 1em; height: 1em; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--lt) 55%, transparent); background: color-mix(in srgb, var(--lt) 14%, transparent); transition: background .3s, box-shadow .3s, border-color .3s; }
-.bulb.on { border-color: var(--lt); background: radial-gradient(circle at 34% 30%, rgba(255, 255, 255, .7) 0 9%, var(--lt) 32%, color-mix(in srgb, var(--lt) 62%, #000) 100%); box-shadow: 0 0 .45em color-mix(in srgb, var(--lt) 75%, transparent), 0 0 1.3em color-mix(in srgb, var(--lt) 35%, transparent); }
-.bulb.blink { animation: mon-blink 1s steps(1) infinite; }
-.lp-one { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: .8em; }
-.lp-one .bulb { width: min(58cqh, 38cqw); height: min(58cqh, 38cqw); }
+/* the box holds the strokes around the ball: the ball itself is about half of it */
+.bulb { flex: none; display: block; width: 2em; height: 2em; }
+.bulb svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.b-halo { fill: var(--lt); filter: url(#hb-chalk-dust); opacity: 0; transition: opacity .3s; }
+.b-rays { fill: none; stroke: var(--lt); stroke-width: 3.4; stroke-linecap: round; filter: url(#chalk-rough); opacity: 0; transition: opacity .3s; }
+.b-fill { fill: var(--lt); filter: url(#hb-crayon); opacity: .13; transition: opacity .3s; }
+.b-ring { fill: none; stroke: var(--lt); stroke-width: 3; opacity: .5; filter: url(#chalk-rough); }
+.b-hi { fill: none; stroke: var(--strong); stroke-width: 3.6; stroke-linecap: round; filter: url(#chalk-rough); opacity: 0; }
+.bulb.on .b-halo { opacity: 1; }
+.bulb.on .b-rays { opacity: .85; }
+.bulb.on .b-fill { opacity: .9; }
+.bulb.on .b-ring { opacity: 1; }
+.bulb.on .b-hi { opacity: .6; }
+.bulb.blink .b-halo, .bulb.blink .b-rays { animation: mon-blink 1s steps(1) infinite; }
+.bulb.blink .b-fill { animation: mon-dim 1s steps(1) infinite; }
+@keyframes mon-dim { 50% { opacity: .3; } }
+.lp-one { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: .4em; }
+.lp-one .bulb { width: min(92cqh, 50cqw); height: min(92cqh, 50cqw); margin: -4cqh 0; }
 .lp-val { font-size: min(1.6em, 22cqh); font-weight: 700; color: var(--mt); }
 .lps { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(8em, 1fr)); align-content: center; gap: .45em .9em; }
-.lps-cell { display: flex; align-items: center; gap: .5em; min-width: 0; }
+.lps-cell { display: flex; align-items: center; gap: .15em; min-width: 0; }
+.lps-cell .bulb { margin-block: -.45em; margin-inline: -.35em .1em; }
 .lps-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lps-val { margin-inline-start: auto; color: var(--chalk-dim); font-size: .85em; white-space: nowrap; }
 .lps-cell.stale { opacity: .38; filter: grayscale(1); }

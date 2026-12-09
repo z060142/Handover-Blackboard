@@ -21,6 +21,8 @@
   <filter id="chalk-rough"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.2"/></filter>
   <!-- themes: marker = a smooth wobble with streaks of thinner ink, crayon = rough edges with waxy gaps -->
   <filter id="hb-marker"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="1" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" result="d"/><feTurbulence type="fractalNoise" baseFrequency="0.015 0.7" numOctaves="1" seed="9"/><feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -0.8 1.4" result="s"/><feComposite in="d" in2="s" operator="in"/></filter>
+  <!-- chalk dust: sparse grains of the source, for smudges that stand in for glows -->
+  <filter id="hb-chalk-dust" x="-25%" y="-25%" width="150%" height="150%"><feGaussianBlur in="SourceGraphic" stdDeviation="4" result="b"/><feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="2" seed="3"/><feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -3.6 2.3" result="g"/><feComposite in="b" in2="g" operator="in"/></filter>
   <filter id="hb-crayon" x="-4%" y="-4%" width="108%" height="108%"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.6" result="d"/><feTurbulence type="fractalNoise" baseFrequency="1.3" numOctaves="1" seed="11"/><feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.4 1.95" result="g"/><feComposite in="d" in2="g" operator="in"/></filter>
 </svg>
 <div id="room">

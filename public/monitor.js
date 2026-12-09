@@ -186,8 +186,19 @@ function lampState(v, map, zones) {
   return { tone: 'default', on: true };
 }
 
+// A lamp drawn in chalk: a scribbled ball with a highlight, and when lit, chalk strokes around it
+// and a grainy smudge instead of a smooth glow. Ray ends are jittered once so it looks hand-drawn.
+const RAYS = [0, 45, 90, 135, 180, 225, 270, 315].map((a, i) => {
+  const d = (a + [5, -7, 3, -4, 8, -2, 6, -5][i]) * Math.PI / 180, r0 = 31, r1 = [41, 38, 43, 39, 42, 37, 40, 43][i];
+  return `M${(r0 * Math.cos(d)).toFixed(1)} ${(r0 * Math.sin(d)).toFixed(1)}L${(r1 * Math.cos(d)).toFixed(1)} ${(r1 * Math.sin(d)).toFixed(1)}`;
+}).join('');
 function bulb(ls) {
-  return `<span class="bulb${ls.on ? ' on' : ''}${ls.blink ? ' blink' : ''}" style="--lt:${toneVar(ls.tone)}"></span>`;
+  return `<span class="bulb${ls.on ? ' on' : ''}${ls.blink ? ' blink' : ''}" style="--lt:${toneVar(ls.tone)}"><svg viewBox="-50 -50 100 100" aria-hidden="true">
+    <g class="b-halo"><circle r="46" opacity=".07"/><circle r="38" opacity=".1"/><circle r="31" opacity=".14"/></g>
+    <path class="b-rays" d="${RAYS}"/>
+    <circle class="b-fill" r="21"/><circle class="b-ring" r="23"/>
+    <path class="b-hi" d="M-14.5 -6 A15.5 15.5 0 0 1 -5 -14.7"/>
+  </svg></span>`;
 }
 
 function lamp(b, ctx) {
