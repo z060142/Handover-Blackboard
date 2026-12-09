@@ -676,8 +676,11 @@ html.desktop .plate { -webkit-app-region: no-drag; app-region: no-drag; }
 .lps-cell.stale { opacity: .38; filter: grayscale(1); }
 
 /* stages */
-/* the dot shrinks with a short block so the label below it always has room */
-.stg-row { --d: clamp(.9em, calc(100cqh - 2em), 2.6em); flex: 1; display: flex; align-items: center; margin: 0; padding: 0; list-style: none; }
+/* the dot shrinks with a short block so the label below it always has room. Registered as a length so
+   it is worked out once on the row: unregistered, its em would be re-read on the dot, whose own font
+   size is derived from it. */
+@property --d { syntax: '<length>'; inherits: true; initial-value: 0px; }
+.stg-row { --d: clamp(.8em, calc(100cqh - 2.2em), 2.6em); flex: 1; display: flex; align-items: center; margin: 0; padding: 0; list-style: none; }
 .stg { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: .35em; }
 .stg + .stg::before { content: ''; position: absolute; top: calc(var(--d) / 2 - 1px); inset-inline-end: 50%; width: 100%; border-top: 2px dashed var(--chalk-line); }
 .stg.done::before, .stg.active::before, .stg.failed::before { border-top-style: solid; border-color: color-mix(in srgb, var(--green) 70%, transparent); }
@@ -685,10 +688,16 @@ html.desktop .plate { -webkit-app-region: no-drag; app-region: no-drag; }
 .stg.done .stg-dot { border-color: var(--green); color: var(--green); background: color-mix(in srgb, var(--green) 22%, var(--slate)); }
 .stg.active .stg-dot { border-color: var(--yellow); box-shadow: 0 0 0 .22em color-mix(in srgb, var(--yellow) 25%, transparent); animation: mon-pulse 1.6s infinite; filter: none; }
 .stg.failed .stg-dot { border-color: var(--red); color: var(--red); background: color-mix(in srgb, var(--red) 20%, var(--slate)); }
-.stg-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9em; color: var(--chalk-2); }
+.stg-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9em; line-height: 1.25; color: var(--chalk-2); }
 .stg.active .stg-label { color: var(--yellow); font-weight: 700; }
 .stg.failed .stg-label { color: var(--red); font-weight: 700; }
 .stg.todo .stg-label { color: var(--chalk-dim); }
+/* a very short block (e.g. under a tall theme title): tighter labels so they still fit under the dots */
+@container (max-height: 2.6em) {
+  .stg-row { --d: clamp(.6em, calc(100cqh - 1.45em), 2.6em); }
+  .stg { gap: .12em; }
+  .stg-label { font-size: .78em; line-height: 1.1; }
+}
 
 /* timer */
 .mon-timer { align-items: center; justify-content: center; text-align: center; gap: .1em; }
