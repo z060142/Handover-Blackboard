@@ -31,7 +31,8 @@ const central = [];
 let offset = 0;
 const now = dosTime(new Date());
 for (const rel of files) {
-  const data = fs.readFileSync(path.join(ROOT, rel));
+  let data = fs.readFileSync(path.join(ROOT, rel));
+  if (rel.endsWith('.sh')) data = Buffer.from(data.toString('utf8').replace(/\r\n/g, '\n')); // a shell script with CRLF fails on Linux
   const packed = zlib.deflateRawSync(data, { level: 9 });
   const name = Buffer.from(`${NAME}/${rel}`, 'utf8');
   const crc = crc32(data);
