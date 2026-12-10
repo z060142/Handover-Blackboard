@@ -701,15 +701,24 @@ function renderFocus() {
   $('#focus').hidden = false;
   fitFocus();
 }
-// Text in the focus view is drawn as large as fits the dialog without scrolling (or at 1, scrolling).
-const FOCUS_SCALES = [2, 1.75, 1.5, 1.3, 1.15, 1];
+// The focus view draws text, and the parts of monitor components sized by the font (lights, labels,
+// tables), as large as fits the dialog: text without scrolling (or at 1, scrolling), a monitor component
+// without spilling out of the block. Runs again after every redraw (morph drops the inline size).
+const FOCUS_SCALES = [2.5, 2, 1.75, 1.5, 1.3, 1.15, 1];
 function fitFocus() {
   const inner = $('#focus .focus-inner');
-  const body = !$('#focus').hidden && !inner.classList.contains('fill') && inner.querySelector('.blk-body');
+  const blk = !$('#focus').hidden && inner.querySelector('.blk');
+  const body = blk && blk.querySelector('.blk-body');
   if (!body) return;
+  const mon = blk.classList.contains('blk-mon');
+  if (inner.classList.contains('fill') && !mon) return; // frames, diagrams and images fit themselves
+  const fits = mon
+    ? () => body.scrollHeight <= body.clientHeight + 2 && body.scrollWidth <= body.clientWidth + 2
+      && ![...body.querySelectorAll('.lps-name, .lps-val')].some((e) => e.scrollWidth > e.clientWidth + 1)
+    : () => inner.scrollHeight <= inner.clientHeight + 2 && inner.scrollWidth <= inner.clientWidth + 2;
   for (const k of FOCUS_SCALES) {
     body.style.setProperty('--k', k);
-    if (inner.scrollHeight <= inner.clientHeight + 2 && inner.scrollWidth <= inner.clientWidth + 2) return;
+    if (fits()) return;
   }
 }
 $('#focus').addEventListener('click', (e) => {
