@@ -218,7 +218,7 @@ function lamps(b, ctx) {
     if (st.waiting) waiting++;
     const ls = st.has ? lampState(st.v, it.map || b.map, b.zones) : { tone: 'muted', on: false };
     const val = ls.label ?? (st.has && typeof st.v !== 'boolean' ? fmt(st.v) : '');
-    return `<div class="lps-cell${st.stale ? ' stale' : ''}">${bulb(ls)}<span class="lps-name">${esc(it.label)}</span>${val ? `<span class="lps-val">${esc(val)}</span>` : ''}</div>`;
+    return `<div class="lps-cell${st.stale ? ' stale' : ''}" title="${esc(val ? `${it.label}: ${val}` : it.label)}">${bulb(ls)}<span class="lps-name">${esc(it.label)}</span>${val ? `<span class="lps-val">${esc(val)}</span>` : ''}</div>`;
   }).join('');
   const all = b.items.length;
   return shell('lamps', { stale: stale === all, waiting: waiting === all }, `<div class="lps">${cells}</div>`);

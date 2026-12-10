@@ -672,8 +672,10 @@ html.desktop .plate { -webkit-app-region: no-drag; app-region: no-drag; }
 .lps { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(8em, 1fr)); align-content: center; gap: .45em .9em; }
 .lps-cell { display: flex; align-items: center; gap: .15em; min-width: 0; }
 .lps-cell .bulb { margin-block: -.45em; margin-inline: -.35em .1em; }
-.lps-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lps-val { margin-inline-start: auto; color: var(--chalk-dim); font-size: .85em; white-space: nowrap; }
+.lps:has(.lps-val) { grid-template-columns: repeat(auto-fill, minmax(16em, 1fr)); }
+.lps-name { flex: 0 0 auto; max-width: 60%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The value gives up room before the name does, and is cut with an ellipsis instead of running into the next lamp */
+.lps-val { flex: 0 4 auto; min-width: 1.5em; margin-inline-start: auto; padding-inline-start: .5em; overflow: hidden; text-overflow: ellipsis; color: var(--chalk-dim); font-size: .85em; white-space: nowrap; }
 .lps-cell.stale { opacity: .38; filter: grayscale(1); }
 
 /* stages */

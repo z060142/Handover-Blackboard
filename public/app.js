@@ -443,7 +443,8 @@ function fitAll(live = false) {
       // (labels cut off, a lamp panel with too many lights), so the agent gives it more room.
       // Content past the body's few-px safe zone shows up in its scroll size (inner boxes do not clip).
       const body = blk.querySelector('.blk-body');
-      if (body && (body.scrollHeight > body.clientHeight + 2 || body.scrollWidth > body.clientWidth + 2)) overflow.push(blk.dataset.id);
+      const cut = [...blk.querySelectorAll('.lps-name, .lps-val')].some((e) => e.scrollWidth > e.clientWidth + 1);
+      if (cut || (body && (body.scrollHeight > body.clientHeight + 2 || body.scrollWidth > body.clientWidth + 2))) overflow.push(blk.dataset.id);
       continue;
     }
     if (blk.classList.contains('blk-html')) {
