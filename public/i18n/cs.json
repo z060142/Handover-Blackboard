@@ -381,6 +381,7 @@
   "desktop.error.portRange": "Port musí být v rozsahu 1024–65535",
   "desktop.error.portInUse": "Port {port} už používá jiný program",
   "desktop.error.start": "Službu se nepodařilo spustit: {error}\n\nJiný port můžete nastavit proměnnou prostředí BLACKBOARD_PORT.",
+  "desktop.error.attached": "Handover Blackboard už běží (možná desktopová aplikace). Použijte ji.",
   "theme.blackboard.name": "Tabule",
   "theme.blackboard.desc": "Břidlice, dřevěný rám a křída",
   "theme.blackboard.surface": "Tabule",

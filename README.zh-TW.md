@@ -14,7 +14,9 @@ AI agent 把進度、交接和要問你的事寫在一塊黑板上，你抬頭�
 安裝完會自動開啟，並設定成開機時在背景啟動。
 Windows 若跳出「未知的發行者」，按「其他資訊 → 仍要執行」。
 
-**純伺服器版**（不用桌面程式，任何裝了 Node 18 以上的系統都能用）：在同一頁下載 `Handover-Blackboard-Server-x.y.z.zip`，解壓後執行 `start.bat`（Windows）或 `start.sh`（macOS / Linux）。主控台會印出一個登入網址，用瀏覽器開啟它就能使用黑板；沒開過這個網址的瀏覽器只能看。資料存在腳本旁邊的 `data` 資料夾，每次啟動都會印出新的登入網址。
+**Windows 伺服器版**（沒有桌面視窗，下載檔小很多）：在同一頁下載 `Handover-Blackboard-Server-Setup-x.y.z.exe` 安裝即可，不用另外裝任何東西。它跟桌面版一樣常駐在系統匣，但黑板會用瀏覽器開啟，那個瀏覽器可以回答和改設定。它跟桌面版共用黑板資料，兩個一次開一個就好。
+
+**純伺服器版**（任何裝了 Node 18 以上的系統都能用）：在同一頁下載 `Handover-Blackboard-Server-x.y.z.zip`，解壓後執行 `start.bat`（Windows）或 `start.sh`（macOS / Linux）。主控台會印出一個登入網址，用瀏覽器開啟它就能使用黑板；沒開過這個網址的瀏覽器只能看。資料存在腳本旁邊的 `data` 資料夾，每次啟動都會印出新的登入網址。
 
 ## 讓 agent 用上黑板
 
@@ -69,7 +71,7 @@ Windows 若跳出「未知的發行者」，按「其他資訊 → 仍要執行�
 
 - Agent 端規格：[AGENT_GUIDE.md](AGENT_GUIDE.md)，MCP 位址 `http://127.0.0.1:7790/mcp`（MCP 2026-07-28，相容舊版，並以 Skills 擴充提供 `handover-blackboard` skill）。
 - 開發執行：`npm install` 後 `npm run app:debug`（使用 `data-debug/` 測試資料），打包：`npm run dist`。
-- 不要桌面視窗、只跑服務：`npm start`。打包純伺服器版 zip：`npm run dist:server`。
+- 不要桌面視窗、只跑服務：`npm start`。打包伺服器版（zip，在 Windows 上還有安裝檔）：`npm run dist:server`。
 - 翻譯在 `public/i18n/<code>.json`；`node scripts/check-i18n.mjs` 會檢查各語言的鍵是否一致。
 
 ## 授權

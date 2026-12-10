@@ -311,6 +311,7 @@
   "desktop.error.portRange": "ポートは 1024〜65535 の範囲で指定してください",
   "desktop.error.portInUse": "ポート {port} はほかのプログラムが使用中です",
   "desktop.error.start": "サービスを起動できませんでした：{error}\n\n環境変数 BLACKBOARD_PORT で別のポートを指定できます。",
+  "desktop.error.attached": "Handover Blackboard はすでに起動しています（デスクトップ版かもしれません）。そちらを使ってください。",
   "theme.blackboard.name": "黒板",
   "theme.blackboard.desc": "スレート、木枠、チョーク",
   "theme.blackboard.surface": "黒板",

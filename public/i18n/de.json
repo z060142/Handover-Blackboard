@@ -350,6 +350,7 @@
   "desktop.error.portRange": "Der Port muss zwischen 1024 und 65535 liegen",
   "desktop.error.portInUse": "Port {port} wird bereits von einem anderen Programm verwendet",
   "desktop.error.start": "Der Dienst konnte nicht gestartet werden: {error}\n\nMit der Umgebungsvariablen BLACKBOARD_PORT kannst du einen anderen Port wählen.",
+  "desktop.error.attached": "Handover Blackboard läuft bereits (vielleicht die Desktop-App). Bitte verwende diese.",
   "theme.blackboard.name": "Tafel",
   "theme.blackboard.desc": "Schiefer, Holzrahmen und Kreide",
   "theme.blackboard.surface": "Tafeln",

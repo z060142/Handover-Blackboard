@@ -311,6 +311,7 @@
   "desktop.error.portRange": "連接埠需介於 1024–65535",
   "desktop.error.portInUse": "連接埠 {port} 已被其他程式使用",
   "desktop.error.start": "無法啟動服務：{error}\n\n可用環境變數 BLACKBOARD_PORT 換一個連接埠。",
+  "desktop.error.attached": "小黑板已經在執行（可能是桌面版），請直接使用那一個。",
   "theme.blackboard.name": "黑板",
   "theme.blackboard.desc": "石板、木框和粉筆",
   "theme.blackboard.surface": "黑板",

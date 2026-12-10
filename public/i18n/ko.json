@@ -311,6 +311,7 @@
   "desktop.error.portRange": "포트는 1024~65535 사이여야 합니다",
   "desktop.error.portInUse": "{port}번 포트는 다른 프로그램이 이미 사용 중입니다",
   "desktop.error.start": "서비스를 시작할 수 없습니다: {error}\n\n환경 변수 BLACKBOARD_PORT로 다른 포트를 지정할 수 있습니다.",
+  "desktop.error.attached": "Handover Blackboard가 이미 실행 중입니다(데스크톱 앱일 수 있습니다). 그쪽을 사용하세요.",
   "theme.blackboard.name": "칠판",
   "theme.blackboard.desc": "슬레이트, 나무 테두리, 분필",
   "theme.blackboard.surface": "칠판",

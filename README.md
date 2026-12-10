@@ -14,7 +14,9 @@ Download the latest `Handover-Blackboard-Setup-x.y.z.exe` from [Releases](https:
 It opens when installation finishes and is set to start in the background when you sign in.
 If Windows warns about an unknown publisher, choose "More info → Run anyway".
 
-**Server edition** (no desktop app, for any OS with Node 18 or newer): download `Handover-Blackboard-Server-x.y.z.zip` from the same page, unzip it and run `start.bat` (Windows) or `start.sh` (macOS / Linux). The console prints a login link: open it in your browser to use the board. A browser that has not opened that link can only look. Data is kept in the `data` folder next to the scripts; a new link is printed at every start.
+**Server edition for Windows** (no desktop window, a much smaller download): download `Handover-Blackboard-Server-Setup-x.y.z.exe` from the same page and run it. It needs nothing else installed. It sits in the tray like the desktop app, but the board opens in your browser; that browser can answer and change settings. It shares its boards with the desktop app, so use one or the other at a time.
+
+**Server edition for any OS** (Node 18 or newer): download `Handover-Blackboard-Server-x.y.z.zip` from the same page, unzip it and run `start.bat` (Windows) or `start.sh` (macOS / Linux). The console prints a login link: open it in your browser to use the board. A browser that has not opened that link can only look. Data is kept in the `data` folder next to the scripts; a new link is printed at every start.
 
 ## Connect your agents
 
@@ -69,7 +71,7 @@ By design it accepts local connections only.
 
 - Agent-side spec: [AGENT_GUIDE.md](AGENT_GUIDE.md). MCP endpoint `http://127.0.0.1:7790/mcp` (MCP 2026-07-28, compatible with older versions, with the `handover-blackboard` skill offered through the Skills extension).
 - Run for development: `npm install`, then `npm run app:debug` (uses test data in `data-debug/`). Build the installer: `npm run dist`.
-- Service only, without the desktop window: `npm start`. Build the server edition zip: `npm run dist:server`.
+- Service only, without the desktop window: `npm start`. Build the server editions (zip, and on Windows the installer): `npm run dist:server`.
 - Translations live in `public/i18n/<code>.json`; `node scripts/check-i18n.mjs` checks that every language has the same keys.
 
 ## License

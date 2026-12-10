@@ -3,10 +3,11 @@
 // reaches a server or a log, and localStorage belongs to this origin (port included), so no other local
 // server can read it - unlike a cookie, which every port of 127.0.0.1 would receive.
 function takeKey() {
-  const m = location.hash.match(/^#key=([a-f0-9]{48})$/);
+  // #key=<key> or #key=<key>&<rest>: the rest stays as the hash (the tray launcher opens admin.html#key=...&agents)
+  const m = location.hash.match(/^#key=([a-f0-9]{48})(?:&(.*))?$/);
   if (!m) return false;
   try { localStorage.setItem('hb.key', m[1]); } catch {}
-  history.replaceState(null, '', location.pathname + location.search);
+  history.replaceState(null, '', location.pathname + location.search + (m[2] ? `#${m[2]}` : ''));
   return true;
 }
 takeKey();

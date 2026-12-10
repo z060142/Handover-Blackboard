@@ -409,6 +409,7 @@
   "desktop.error.portRange": "يجب أن يكون المنفذ بين 1024 و65535",
   "desktop.error.portInUse": "المنفذ {port} مستخدم بالفعل من برنامج آخر",
   "desktop.error.start": "تعذّر تشغيل الخدمة: {error}\n\nيمكنك اختيار منفذ آخر عبر متغير البيئة BLACKBOARD_PORT.",
+  "desktop.error.attached": "Handover Blackboard يعمل بالفعل (ربما تطبيق سطح المكتب). استخدمه.",
   "theme.blackboard.name": "سبورة",
   "theme.blackboard.desc": "أردواز وإطار خشبي وطباشير",
   "theme.blackboard.surface": "اللوحات",

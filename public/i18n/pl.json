@@ -371,6 +371,7 @@
   "desktop.error.portRange": "Port musi mieścić się w zakresie 1024–65535",
   "desktop.error.portInUse": "Port {port} jest już używany przez inny program",
   "desktop.error.start": "Nie udało się uruchomić usługi: {error}\n\nInny port możesz ustawić za pomocą zmiennej środowiskowej BLACKBOARD_PORT.",
+  "desktop.error.attached": "Handover Blackboard już działa (może aplikacja desktopowa). Użyj jej.",
   "theme.blackboard.name": "Tablica",
   "theme.blackboard.desc": "Łupek, drewniana rama i kreda",
   "theme.blackboard.surface": "Tablice",

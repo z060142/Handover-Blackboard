@@ -81,8 +81,8 @@ user edits the files by hand often.
 
 ## 6. Server edition with Node bundled
 
-**Dropped because:** users are assumed to have Node; the plain zip is a few MB, a bundled single
-executable 40-80 MB.
+**Done in 1.3.0** (no longer deferred): the Windows server edition installer bundles Node with a
+small tray launcher (`server-edition/`, about 22 MB). The zip without Node stays for other systems.
 
 ## 7. MCP OAuth 2.1 authorization
 

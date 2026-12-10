@@ -134,6 +134,11 @@ if (!only.length) {
     for (const m of src.matchAll(/\bt\(\s*`([\w.]+\.)\$\{/g)) prefixes.add(m[1]);
     for (const m of src.matchAll(/data-i18n(?:-[a-z-]+)?="([^"]+)"/g)) add(m[1]);
   }
+  // The server edition's tray launcher (C#) reads desktop.* keys with T("...").
+  for (const m of fs.readFileSync(path.join(root, 'server-edition', 'Launcher.cs'), 'utf8').matchAll(/\b(?:T|Item)\("([\w.]+)"/g)) {
+    used.add(m[1]);
+    if (!(m[1] in ref)) err('server-edition/Launcher.cs', `uses unknown key ${m[1]}`);
+  }
   // Error codes the server sends ({ code: '...' }) are shown through error.<code>.
   for (const f of fs.readdirSync(path.join(root, 'server')).filter((x) => x.endsWith('.js'))) {
     const src = fs.readFileSync(path.join(root, 'server', f), 'utf8');

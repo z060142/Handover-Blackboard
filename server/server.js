@@ -586,5 +586,12 @@ if (require.main === module) {
   const shutdown = () => { stop(); process.exit(0); };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
+  // Started by the Windows tray launcher (server edition): it has no signals to send, so it closes our
+  // stdin to stop us, and a launcher that dies closes it too. Either way the boards are saved first.
+  if (process.env.BLACKBOARD_STDIN_EXIT === '1') {
+    process.stdin.on('end', shutdown);
+    process.stdin.on('error', shutdown);
+    process.stdin.resume();
+  }
   process.on('uncaughtException', (e) => console.error('[uncaught]', e));
 }

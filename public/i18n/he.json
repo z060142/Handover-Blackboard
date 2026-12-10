@@ -367,6 +367,7 @@
   "desktop.error.portRange": "הפורט חייב להיות בין 1024 ל־65535",
   "desktop.error.portInUse": "פורט {port} כבר תפוס על ידי תוכנה אחרת",
   "desktop.error.start": "לא ניתן היה להפעיל את השירות: {error}\n\nאפשר לבחור פורט אחר עם משתנה הסביבה BLACKBOARD_PORT.",
+  "desktop.error.attached": "Handover Blackboard כבר פועל (אולי אפליקציית שולחן העבודה). השתמשו בו.",
   "theme.blackboard.name": "לוח גיר",
   "theme.blackboard.desc": "צפחה, מסגרת עץ וגיר",
   "theme.blackboard.surface": "לוחות",

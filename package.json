@@ -11,7 +11,7 @@
     "demo": "node scripts/demo.mjs",
     "icons": "electron desktop/make-icons.js",
     "dist": "electron-builder --win nsis",
-    "dist:server": "node scripts/pack-server.mjs"
+    "dist:server": "node scripts/pack-server.mjs && node scripts/pack-server-exe.mjs"
   },
   "engines": {
     "node": ">=18"

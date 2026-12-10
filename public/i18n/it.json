@@ -353,6 +353,7 @@
   "desktop.error.portRange": "La porta deve essere compresa tra 1024 e 65535",
   "desktop.error.portInUse": "La porta {port} è già usata da un altro programma",
   "desktop.error.start": "Impossibile avviare il servizio: {error}\n\nPuoi usare un'altra porta impostando la variabile d'ambiente BLACKBOARD_PORT.",
+  "desktop.error.attached": "Handover Blackboard è già in esecuzione (forse l’app desktop). Usa quella.",
   "theme.blackboard.name": "Lavagna",
   "theme.blackboard.desc": "Ardesia, cornice di legno e gesso",
   "theme.blackboard.surface": "Lavagne",
