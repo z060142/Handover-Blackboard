@@ -10,6 +10,23 @@ const svg = fs.readFileSync(path.join(__dirname, '..', 'public', 'favicon.svg'),
 const out = path.join(__dirname, 'icons');
 const SIZE = 512;
 
+// A Windows .ico (for the server edition's launcher and installer) made of PNG images, one per size.
+function toIco(img) {
+  const pngs = [16, 24, 32, 48, 64, 128, 256].map((s) => [s, img.resize({ width: s, height: s, quality: 'best' }).toPNG()]);
+  const head = Buffer.alloc(6 + 16 * pngs.length);
+  head.writeUInt16LE(1, 2); head.writeUInt16LE(pngs.length, 4);
+  let off = head.length;
+  pngs.forEach(([s, png], i) => {
+    const e = 6 + 16 * i;
+    head[e] = s & 255; head[e + 1] = s & 255; // 256 is written as 0
+    head.writeUInt16LE(1, e + 4); head.writeUInt16LE(32, e + 6);
+    head.writeUInt32LE(png.length, e + 8); head.writeUInt32LE(off, e + 12);
+    off += png.length;
+  });
+  return Buffer.concat([head, ...pngs.map((p) => p[1])]);
+}
+module.exports = { toIco };
+
 let win;
 async function capture(bg) {
   if (!win) {
@@ -37,6 +54,7 @@ app.whenReady().then(async () => {
   const img = nativeImage.createFromBitmap(px, { width: SIZE, height: SIZE });
   fs.writeFileSync(path.join(out, 'icon.png'), img.toPNG());
   fs.writeFileSync(path.join(out, 'tray.png'), img.resize({ width: 32, height: 32, quality: 'best' }).toPNG());
+  fs.writeFileSync(path.join(out, 'icon.ico'), toIco(img));
   console.log('icons written to', out);
   app.quit();
 });

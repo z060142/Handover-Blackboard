@@ -127,8 +127,9 @@ function punctuation() {
 export async function syncLang() {
   let setting = pref;
   try {
-    const r = await fetch('/api/admin/settings');
-    setting = (await r.json()).settings.language || 'auto';
+    // From the public board list, so windows without the user's key (view only) follow it too.
+    const r = await fetch('/api/boards');
+    setting = (await r.json()).language || 'auto';
   } catch {}
   return setLang(setting);
 }

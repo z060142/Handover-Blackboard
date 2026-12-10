@@ -5,6 +5,7 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 import { flowSvg } from './flow.js';
 import { t, fmtClock } from './i18n.js';
 import { themeVars, themeFrame } from './themes.js';
+import { MONITOR_RENDERERS, MONITOR_TYPES } from './monitor.js';
 
 const COLORS = ['yellow', 'pink', 'red', 'blue', 'green', 'orange', 'muted'];
 
@@ -266,9 +267,9 @@ export function gridStyle(doc) {
 }
 
 export function blockHtml(b, ctx) {
-  const fn = R[b.type];
+  const fn = R[b.type] || MONITOR_RENDERERS[b.type];
   if (!fn) return '';
-  const cls = ['blk', `blk-${b.type}`, b.bare ? 'bare' : '', b.tone && b.tone !== 'default' ? `tone-${b.tone}` : ''].filter(Boolean).join(' ');
+  const cls = ['blk', `blk-${b.type}`, MONITOR_TYPES.includes(b.type) ? 'blk-mon' : '', b.bare ? 'bare' : '', b.tone && b.tone !== 'default' ? `tone-${b.tone}` : ''].filter(Boolean).join(' ');
   // Named areas only exist when the agent sent layout.areas; otherwise blocks flow into the auto grid.
   const area = ctx.useAreas ? ` style="grid-area:${esc(b.id)}"` : '';
   const pop = b.popup && ctx.trust ? `<button type="button" class="popup-btn" data-act="popup">${esc(b.popup.label || t('block.popup.details'))}</button>` : '';

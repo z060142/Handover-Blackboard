@@ -1,4 +1,6 @@
 import { blockHtml, threadHtml, inline, esc, md, htmlDoc, gridStyle } from './render.js';
+import { MONITOR_TYPES, morph } from './monitor.js';
+import { keyHeader } from './key.js';
 import { openViewer, openSvgElement } from './zoom.js';
 import { t, relTime, apiError, onLangChange, syncLang } from './i18n.js';
 import { applyTheme, themeWord } from './themes.js';
@@ -27,7 +29,7 @@ const state = {
 async function api(path, opt = {}) {
   const r = await fetch(path, {
     ...opt,
-    headers: { 'Content-Type': 'application/json', ...(opt.headers || {}) },
+    headers: { 'Content-Type': 'application/json', ...keyHeader(), ...(opt.headers || {}) },
     body: opt.body ? JSON.stringify(opt.body) : undefined,
   }).catch(() => { throw new Error(t('error.network')); });
   const data = await r.json().catch(() => ({}));
@@ -38,6 +40,10 @@ async function api(path, opt = {}) {
 async function loadList() {
   const r = await api('/api/boards');
   state.list = r.boards;
+  // Without the user's key (a plain browser) the board can only be looked at; see server.js.
+  state.user = !!r.user;
+  $('#readonly').hidden = !!r.user;
+  $('#btn-admin').hidden = !r.user;
   setTheme(r.theme);
   const visible = visibleList();
   if (!state.current || !state.list.some((b) => b.session_id === state.current)) {
@@ -136,6 +142,7 @@ function connect() {
   es.onerror = () => setConn('off');
   es.onmessage = (e) => {
     const ev = JSON.parse(e.data);
+    if (ev.type === 'feed') { onFeed(ev); return; }
     if (ev.type !== 'board') return;
     if (ev.kind === 'settings') { syncLang(); if (ev.theme) setTheme(ev.theme); if (state.current) loadBoard(state.current); return; }
     if (ev.kind === 'removed') { state.boards.delete(ev.sid); if (state.current === ev.sid) state.current = null; loadList(); return; }
@@ -182,6 +189,7 @@ if ('Notification' in window && Notification.permission === 'default') {
 
 // ---------- plates (tabs) ----------
 function renderPlates() {
+  if (dragged) return; // redrawn when the drag ends (it would pull the tab out from under the pointer)
   const el = $('#plates');
   const vis = visibleList();
   const waiting = state.list.filter((b) => !b.archived && b.status === 'waiting').length;
@@ -192,7 +200,7 @@ function renderPlates() {
     el.innerHTML = vis.map((b) => {
       const st = STATUS[b.status] || STATUS.idle;
       const unseen = b.session_id !== state.current && (state.seen[b.session_id] ?? -1) < b.rev;
-      return `<button type="button" class="plate ${st.cls}${b.session_id === state.current ? ' active' : ''}" data-sid="${esc(b.session_id)}" title="${esc(b.title || b.name)} · ${st.label}">
+      return `<button type="button" class="plate ${st.cls}${b.session_id === state.current ? ' active' : ''}" data-sid="${esc(b.session_id)}"${state.user ? ' draggable="true"' : ''} title="${esc(b.title || b.name)} · ${st.label}">
         <span class="dot"></span><span class="plate-name">${esc(b.name)}</span>${unseen ? `<span class="new">${esc(t('viewer.badge.new'))}</span>` : ''}</button>`;
     }).join('');
   }
@@ -203,6 +211,45 @@ function renderPlates() {
 $('#plates').addEventListener('click', (e) => {
   const p = e.target.closest('.plate');
   if (p) select(p.dataset.sid);
+});
+
+// Drag the board tabs to reorder them. The tabs move live while dragging; on drop the new order
+// is saved on the server (boards hidden in the other view, archived or not, keep their places).
+let dragged = null;
+$('#plates').addEventListener('dragstart', (e) => {
+  dragged = e.target.closest('.plate');
+  if (!dragged) return;
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', dragged.dataset.sid);
+  requestAnimationFrame(() => dragged && dragged.classList.add('dragging'));
+});
+$('#plates').addEventListener('dragover', (e) => {
+  if (!dragged) return;
+  e.preventDefault();
+  const over = e.target.closest('.plate');
+  if (!over || over === dragged) return;
+  const r = over.getBoundingClientRect();
+  const rtl = getComputedStyle(over).direction === 'rtl';
+  const before = (e.clientX < r.left + r.width / 2) !== rtl;
+  over.parentNode.insertBefore(dragged, before ? over : over.nextSibling);
+});
+$('#plates').addEventListener('drop', (e) => e.preventDefault());
+// On document: the event still arrives if the tab was removed meanwhile.
+document.addEventListener('dragend', async () => {
+  if (!dragged) return;
+  dragged.classList.remove('dragging');
+  dragged = null;
+  const moved = [...$('#plates').querySelectorAll('.plate')].map((p) => p.dataset.sid);
+  if (moved.length !== visibleList().length) { renderPlates(); return; }
+  const vis = new Set(moved);
+  let i = 0;
+  const order = state.list.map((b) => (vis.has(b.session_id) ? moved[i++] : b.session_id));
+  if (order.every((sid, k) => sid === state.list[k].session_id)) { renderPlates(); return; }
+  const by = new Map(state.list.map((b) => [b.session_id, b]));
+  state.list = order.map((sid) => by.get(sid));
+  renderPlates();
+  try { await api('/api/board-order', { method: 'POST', body: { order } }); }
+  catch (err) { toast(err.message); loadList(); }
 });
 
 // ---------- board ----------
@@ -244,14 +291,14 @@ function renderBoard() {
   const pg = curPage(b);
   const doc = pg.doc;
   const st = STATUS[doc.status] || STATUS.idle;
-  const ctx = { board: b, sid: pkey(), responses: pg.responses, trust: !!b.trust, drafts: state.drafts, editing: state.editing, useAreas: !!(doc.layout && doc.layout.areas && doc.layout.areas.length) };
+  const ctx = { board: b, sid: pkey(), responses: pg.responses, trust: !!b.trust, drafts: state.drafts, editing: state.editing, useAreas: !!(doc.layout && doc.layout.areas && doc.layout.areas.length), feed: pg.feed, now: Date.now() };
   const head = `<header class="board-head">
       <div class="bh-main">
         <h1 class="chalk-title" dir="auto">${inline(doc.title || b.name)}</h1>
         ${doc.subtitle ? `<div class="bh-sub" dir="auto">${inline(doc.subtitle)}</div>` : ''}
       </div>
       <div class="bh-side">
-        <span class="status ${st.cls}">${st.label}</span>
+        ${pg.kind === 'monitor' ? monitorBadge(pg) : ''}<span class="status ${st.cls}">${st.label}</span>
         <span class="bh-meta"><b>${esc(b.name)}</b> · <span class="sid" title="${esc(b.session_id)}">${esc(b.session_id.slice(0, 8))}</span> · <span data-rel="${esc(b.updated_at)}">${esc(relTime(b.updated_at))}</span></span>
       </div>
     </header>`;
@@ -291,6 +338,54 @@ function renderBoard() {
   scheduleFit();
 }
 
+// ---------- monitor pages ----------
+// Drawn by the viewer itself, so agents and agent HTML cannot draw or fake it.
+const MON_ICON = '<svg class="mon-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 11.5a5.5 5.5 0 0 1 11 0"/><path d="M8 11.5 10.8 6.8"/><circle cx="8" cy="11.5" r="1.1"/></svg>';
+const lastPush = (pg) => Math.max(0, ...Object.values((pg.feed && pg.feed.values) || {}).map((x) => x.t || 0));
+function monitorBadge(pg) {
+  const live = Date.now() - lastPush(pg) < 30000;
+  return `<span class="mon-badge${live ? ' live' : ''}" title="${esc(t('monitor.badgeTitle'))}">${MON_ICON}${esc(t('monitor.badge'))}</span>`;
+}
+
+// Re-draw only the monitor components of the open page (feed pushes, the clock for timers and
+// staleness), updating them in place so needles and fills animate.
+function renderMonitor() {
+  const b = state.current && state.boards.get(state.current);
+  const pg = b && curPage(b);
+  if (!pg || pg.kind !== 'monitor') return;
+  const grid = $('#board .grid');
+  if (!grid || $('#board').dataset.page !== pkey()) return;
+  const ctx = { board: b, sid: pkey(), responses: pg.responses, trust: !!b.trust, drafts: state.drafts, editing: state.editing, useAreas: !!(pg.doc.layout && pg.doc.layout.areas && pg.doc.layout.areas.length), feed: pg.feed, now: Date.now() };
+  for (const blk of pg.doc.blocks) {
+    if (!MONITOR_TYPES.includes(blk.type)) continue;
+    const el = grid.querySelector(`:scope > [data-id="${CSS.escape(blk.id)}"]`);
+    if (!el) continue;
+    const html = blockHtml(blk, ctx);
+    if (el._html === html) continue;
+    morph(el, html);
+    el._html = html;
+  }
+  const badge = $('#board .mon-badge');
+  if (badge) badge.classList.toggle('live', Date.now() - lastPush(pg) < 30000);
+}
+
+const FEED_POINTS = 600;
+function onFeed(ev) {
+  const b = state.boards.get(ev.sid);
+  const pg = b && b.pages.find((p) => p.id === ev.page);
+  if (!pg || pg.kind !== 'monitor') return;
+  pg.feed = pg.feed || { values: {}, history: {} };
+  for (const [k, x] of Object.entries(ev.values)) {
+    pg.feed.values[k] = x;
+    const h = pg.feed.history[k] || (pg.feed.history[k] = []);
+    h.push([x.t, x.v]);
+    const keep = typeof x.v === 'number' ? FEED_POINTS : 20; // text: a short list for tickers (as on the server)
+    if (h.length > keep) h.splice(0, h.length - keep);
+  }
+  if (ev.sid === state.current) renderMonitor();
+}
+setInterval(renderMonitor, 1000);
+
 // ---------- pages (tabs under the board) ----------
 function renderPages(b) {
   const el = $('#pages');
@@ -301,7 +396,7 @@ function renderPages(b) {
     const st = STATUS[pg.doc.status] || STATUS.idle;
     const unseen = pg !== cur && (state.seenPage[`${b.session_id}#${pg.id}`] ?? -1) < pg.rev;
     return `<button type="button" class="page-tab ${st.cls}${pg === cur ? ' active' : ''}" data-page="${esc(pg.id)}" title="${esc(pg.doc.title || pg.id)} · ${st.label}">
-      <span class="dot"></span><span class="plate-name">${esc(pg.title || pg.doc.title || pg.id)}</span>${unseen ? `<span class="new">${esc(t('viewer.badge.new'))}</span>` : ''}</button>`;
+      <span class="dot"></span>${pg.kind === 'monitor' ? `<span class="mon-mark" title="${esc(t('monitor.badgeTitle'))}">${MON_ICON}</span>` : ''}<span class="plate-name">${esc(pg.title || pg.doc.title || pg.id)}</span>${unseen ? `<span class="new">${esc(t('viewer.badge.new'))}</span>` : ''}</button>`;
   }).join('');
 }
 function selectPage(id) {
@@ -343,6 +438,15 @@ function fitAll(live = false) {
   const shrunk = [];
   for (const blk of document.querySelectorAll('#board .blk')) {
     if (blk.classList.contains('blk-image') || blk.classList.contains('blk-svg')) continue;
+    if (blk.classList.contains('blk-mon')) {
+      // Monitor components scale themselves to the cell; report one whose content still spills over
+      // (labels cut off, a lamp panel with too many lights), so the agent gives it more room.
+      // Content past the body's few-px safe zone shows up in its scroll size (inner boxes do not clip).
+      const body = blk.querySelector('.blk-body');
+      const cut = [...blk.querySelectorAll('.lps-name, .lps-val')].some((e) => e.scrollWidth > e.clientWidth + 1);
+      if (cut || (body && (body.scrollHeight > body.clientHeight + 2 || body.scrollWidth > body.clientWidth + 2))) overflow.push(blk.dataset.id);
+      continue;
+    }
     if (blk.classList.contains('blk-html')) {
       const f = blk.querySelector('iframe.html-frame');
       const over = f && f.dataset.over === '1';

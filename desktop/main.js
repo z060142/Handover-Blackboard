@@ -1,7 +1,7 @@
 'use strict';
 // Desktop shell: runs the blackboard service in-process, shows it in its own window,
 // and keeps running in the system tray when the window is closed.
-const { app, BrowserWindow, Tray, Menu, shell, dialog, ipcMain, nativeImage } = require('electron');
+const { app, BrowserWindow, Tray, Menu, shell, dialog, ipcMain, nativeImage, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const i18n = require('./i18n');
@@ -187,7 +187,15 @@ app.whenReady().then(async () => {
   try {
     const r = await require('../server/server.js').start({ port: PORT, dataDir });
     serviceUrl = r.url;
-    if (r.attached) console.log(`[desktop] using the service already running at ${r.url}`);
+    if (r.attached) console.log(`[desktop] using the service already running at ${r.url}; it was not started here, so the window is read-only`);
+    // The user's key (see server.js): added here to the page's own API calls (fetch) to this service only,
+    // never to other ports, images or agent frames, and never visible to the page.
+    else {
+      session.defaultSession.webRequest.onBeforeSendHeaders({ urls: [`${serviceUrl}/api/*`] }, (d, done) => {
+        const top = !d.frame || !d.frame.parent;
+        done({ requestHeaders: d.resourceType === 'xhr' && top ? { ...d.requestHeaders, 'X-HB-Key': r.uiKey } : d.requestHeaders });
+      });
+    }
   } catch (e) {
     const why = e.code === 'EADDRINUSE' ? t('desktop.error.portInUse', { port: PORT }) : e.message;
     dialog.showErrorBox('Handover Blackboard', t('desktop.error.start', { error: why }));

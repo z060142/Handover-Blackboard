@@ -9,6 +9,8 @@ const MAX_INBOX = 500;
 const MAX_THREAD = 300;
 const PAGE_CAP = 10;        // hard limit on pages per agent, whatever the settings say
 const HISTORY_KEEP = 50;    // versions kept per page
+const FEED_POINTS = 600;    // recent points kept per number key, for the charts (memory only)
+const FEED_TEXT_POINTS = 20; // recent values kept per text / true-false key, for tickers
 const PAGE_RE = /^[A-Za-z][A-Za-z0-9_-]{0,23}$/;
 const STATUS_RANK = ['waiting', 'blocked', 'working', 'done', 'idle'];
 const INTERACTIVE_STORED = ['choice', 'form']; // html / popup sends are events only
@@ -51,12 +53,15 @@ class Store extends EventEmitter {
     this.settings.wake_agents = !!this.settings.wake_agents;
     if (!validLanguage(this.settings.language)) this.settings.language = 'auto';
     if (!THEMES.includes(this.settings.theme)) this.settings.theme = DEFAULT_SETTINGS.theme;
+    this.settings.board_order = Array.isArray(this.settings.board_order) ? this.settings.board_order.filter((x) => typeof x === 'string') : [];
     this.history = new Map(); // "<file_key>/<page>" -> versions (loaded on demand)
     this.boards = new Map(); // sid -> board
     this.byToken = new Map(); // token -> sid
     this.timers = new Map();
     this.waiters = new Map(); // sid -> Set<fn>
     this.render = new Map(); // sid -> { page id -> last render report } (not persisted)
+    this.feeds = new Map(); // feed id -> { sid, page } (monitor pages; the feed itself is stored on the page)
+    this.feedHist = new Map(); // "<sid>\n<page>" -> Map(key -> [[time, value], ...]) (memory only)
     this.load();
   }
 
@@ -73,6 +78,7 @@ class Store extends EventEmitter {
         }
         this.boards.set(b.session_id, b);
         this.byToken.set(b.token, b.session_id);
+        for (const pg of b.pages) if (pg.feed) this.feeds.set(pg.feed.id, { sid: b.session_id, page: pg.id });
       } catch (e) {
         console.error(`[store] cannot load ${f}: ${e.message}`);
       }
@@ -140,6 +146,20 @@ class Store extends EventEmitter {
     return this.settings;
   }
 
+  // The board tabs in the order the user dragged them; boards not placed yet follow, oldest first.
+  ordered() {
+    const pos = new Map(this.settings.board_order.map((sid, i) => [sid, i]));
+    const at = (b) => (pos.has(b.session_id) ? pos.get(b.session_id) : Infinity);
+    return [...this.boards.values()].sort((a, b) => at(a) - at(b) || (a.created_at || '').localeCompare(b.created_at || ''));
+  }
+
+  setBoardOrder(list) {
+    if (!Array.isArray(list)) return;
+    this.settings.board_order = [...new Set(list.map(String))].filter((sid) => this.boards.has(sid));
+    fs.writeFileSync(this.settingsFile, JSON.stringify(this.settings, null, 1));
+    this.emit('change', { sid: null, rev: 0, kind: 'order' });
+  }
+
   maxPages(b) { return b.max_pages ? clampPages(b.max_pages) : this.settings.max_pages; }
 
   // Trust mode is two switches: the global one (with a warning) allows it, and each board turns it on for itself.
@@ -171,6 +191,7 @@ class Store extends EventEmitter {
     if (b.pages.length <= 1) throw new Error('the last page cannot be removed');
     const i = b.pages.findIndex((x) => x.id === id);
     if (i < 0) return false;
+    this.dropFeed(b, b.pages[i]);
     b.pages.splice(i, 1);
     this.history.delete(`${b.file_key}/${id}`);
     fs.rmSync(path.join(this.historyDir, b.file_key, `${id}.json`), { force: true });
@@ -198,6 +219,74 @@ class Store extends EventEmitter {
     this.pushHistory(b, pg, source);
     this.touch(b, 'doc');
     return cleared;
+  }
+
+  // ---------- monitor pages ----------
+  // A page's kind is set when an agent replaces the whole page (set_board); leaving "monitor" drops the feed.
+  setKind(b, pg, kind) {
+    if (kind === 'monitor') pg.kind = 'monitor';
+    else { delete pg.kind; this.dropFeed(b, pg); }
+  }
+
+  // The feed: where the agent's scripts push values. Its token can only write values to this page.
+  openFeed(b, pg, { rotate = false } = {}) {
+    if (pg.feed && !rotate) return pg.feed;
+    const old = pg.feed;
+    if (old) this.feeds.delete(old.id);
+    pg.feed = {
+      id: crypto.randomBytes(9).toString('hex'), token: crypto.randomBytes(24).toString('hex'),
+      created_at: new Date().toISOString(), values: old ? old.values : {}, pushes: old ? old.pushes : 0, last_push_at: old ? old.last_push_at : null,
+    };
+    this.feeds.set(pg.feed.id, { sid: b.session_id, page: pg.id });
+    this.save(b.session_id);
+    return pg.feed;
+  }
+
+  dropFeed(b, pg) {
+    if (!pg || !pg.feed) return;
+    this.feeds.delete(pg.feed.id);
+    this.feedHist.delete(`${b.session_id}\n${pg.id}`);
+    delete pg.feed;
+    this.save(b.session_id);
+  }
+
+  feedTarget(id) {
+    const f = this.feeds.get(id);
+    const b = f && this.boards.get(f.sid);
+    const pg = b && this.page(b, f.page);
+    return pg && pg.feed && pg.feed.id === id ? { b, pg } : null;
+  }
+
+  // values: already checked { key: number|string|boolean|null }. Does not bump the board revision:
+  // no "NEW" badge, no history version, and it never wakes the agent.
+  pushFeed(b, pg, values) {
+    const t = Date.now();
+    const f = pg.feed;
+    const hk = `${b.session_id}\n${pg.id}`;
+    if (!this.feedHist.has(hk)) this.feedHist.set(hk, new Map());
+    const hist = this.feedHist.get(hk);
+    const out = {};
+    for (const [k, v] of Object.entries(values)) {
+      f.values[k] = { v, t };
+      out[k] = { v, t };
+      if (!hist.has(k)) hist.set(k, []);
+      const h = hist.get(k);
+      h.push([t, v]);
+      const keep = typeof v === 'number' ? FEED_POINTS : FEED_TEXT_POINTS;
+      if (h.length > keep) h.splice(0, h.length - keep);
+    }
+    f.pushes += 1;
+    f.last_push_at = new Date(t).toISOString();
+    // Saved at most every few seconds: a script may push many times a second.
+    if (!this.timers.has(b.session_id)) this.timers.set(b.session_id, setTimeout(() => this.flush(b.session_id), 3000));
+    this.emit('feed', { sid: b.session_id, page: pg.id, values: out });
+  }
+
+  // What viewers get: latest values and recent points, never the token.
+  feedView(b, pg) {
+    if (!pg.feed) return null;
+    const hist = this.feedHist.get(`${b.session_id}\n${pg.id}`);
+    return { values: pg.feed.values, history: hist ? Object.fromEntries(hist) : {} };
   }
 
   // ---------- history ----------
@@ -299,6 +388,7 @@ class Store extends EventEmitter {
   remove(sid) {
     const b = this.boards.get(sid);
     if (!b) return;
+    for (const pg of b.pages) this.dropFeed(b, pg);
     this.boards.delete(sid);
     this.byToken.delete(b.token);
     this.render.delete(sid);
@@ -314,7 +404,7 @@ class Store extends EventEmitter {
     return {
       session_id: b.session_id, name: b.name, created_at: b.created_at, updated_at: b.updated_at,
       last_seen_at: b.last_seen_at || null, rev: b.rev, archived: b.archived,
-      pages: b.pages.map((pg) => ({ id: pg.id, title: pg.title, rev: pg.rev, doc: pg.doc, responses: pg.responses })),
+      pages: b.pages.map((pg) => ({ id: pg.id, title: pg.title, rev: pg.rev, doc: pg.doc, responses: pg.responses, ...(pg.kind ? { kind: pg.kind, feed: this.feedView(b, pg) } : {}) })),
       trust: this.trust(b), thread: b.thread.slice(-100),
       unread_by_agent: b.inbox.filter((e) => !e.read_at).length,
     };

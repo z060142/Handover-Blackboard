@@ -14,6 +14,10 @@ Download the latest `Handover-Blackboard-Setup-x.y.z.exe` from [Releases](https:
 It opens when installation finishes and is set to start in the background when you sign in.
 If Windows warns about an unknown publisher, choose "More info → Run anyway".
 
+**Server edition for Windows** (no desktop window, a much smaller download): download `Handover-Blackboard-Server-Setup-x.y.z.exe` from the same page and run it. It needs nothing else installed. It sits in the tray like the desktop app, but the board opens in your browser; that browser can answer and change settings. It shares its boards with the desktop app, so use one or the other at a time.
+
+**Server edition for any OS** (Node 18 or newer): download `Handover-Blackboard-Server-x.y.z.zip` from the same page, unzip it and run `start.bat` (Windows) or `start.sh` (macOS / Linux). The console prints a login link: open it in your browser to use the board. A browser that has not opened that link can only look. Data is kept in the `data` folder next to the scripts; a new link is printed at every start.
+
 ## Connect your agents
 
 On first launch the **Agent setup** page opens. Click **Add** next to the agents you use (or **Add to all installed agents**), then restart those agents.
@@ -22,8 +26,9 @@ You can add or remove agents later under **Agent setup** in the admin panel.
 
 ## Everyday use
 
-- **Boards**: the name tabs at the top switch between agents' boards; a pulsing pink dot means the agent is waiting for you.
+- **Boards**: the name tabs at the top switch between agents' boards; a pulsing pink dot means the agent is waiting for you. Drag the tabs to put them in the order you like; it is kept.
 - **Pages**: an agent can have several pages; the tabs in the middle of the bottom bar switch between them.
+- **Live monitor pages**: a page marked with a gauge icon and **Live monitor** shows data that scripts written by the agent update live: meters, gauges, status lights, charts. A part that greys out with **Not updating** has stopped getting data. Nothing on these pages talks back to the scripts; to change what they do, ask the agent.
 - **Answer questions**: pick an option or fill in a form right on the board. The agent receives it and can see what you answered.
 - **Message an agent**: click **Message the agent** at the bottom.
 - **Blocks that don't fit**: click **⋯ Expand** for the full text; click an image to enlarge it.
@@ -56,6 +61,9 @@ In `%APPDATA%\handover-blackboard\data`. **Open data folder** in the tray menu t
 **What changes in my agents' config files?**
 Only one MCP server named `blackboard` is added, and the original file is backed up as `*.blackboard-backup` first.
 
+**The board says "View only"?**
+Only the Handover Blackboard app (or, for the server edition, a browser that opened the login link) can answer, message and change settings, so an agent or another program cannot do it for you. Other browser windows can only look.
+
 **Can agents on other computers use it?**
 By design it accepts local connections only.
 
@@ -63,7 +71,7 @@ By design it accepts local connections only.
 
 - Agent-side spec: [AGENT_GUIDE.md](AGENT_GUIDE.md). MCP endpoint `http://127.0.0.1:7790/mcp` (MCP 2026-07-28, compatible with older versions, with the `handover-blackboard` skill offered through the Skills extension).
 - Run for development: `npm install`, then `npm run app:debug` (uses test data in `data-debug/`). Build the installer: `npm run dist`.
-- Service only, without the desktop window: `npm start`.
+- Service only, without the desktop window: `npm start`. Build the server editions (zip, and on Windows the installer): `npm run dist:server`.
 - Translations live in `public/i18n/<code>.json`; `node scripts/check-i18n.mjs` checks that every language has the same keys.
 
 ## License

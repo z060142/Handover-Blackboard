@@ -1,6 +1,7 @@
 'use strict';
 // Handover Blackboard - resident local service.
 const http = require('http');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { Store } = require('./store');
@@ -20,6 +21,12 @@ const PUBLIC = path.join(ROOT, 'public');
 const MAX_BODY = 16 * 1024 * 1024;
 
 let store, ops, mcp, waker;
+// The user's key: made at each start and kept in memory only, so agents cannot read it from disk.
+// It travels in the X-HB-Key header, never in a cookie (cookies are sent to every port of 127.0.0.1,
+// so an agent's own server could collect one). The desktop app adds the header to the page's API
+// requests; the server edition prints a login link with the key after # (see public/key.js).
+// Without it the UI is read-only: only the user answers, uses the admin panel and turns on trust mode.
+const UI_KEY = crypto.randomBytes(24).toString('hex');
 const clients = new Set();
 // The guide as a given agent (or, without one, any agent) should read it under the current settings.
 // Without a board (the shared skill) trust sections stay out: trust is per board, register/get_spec tell each agent.
@@ -43,11 +50,12 @@ for (const lvl of ['log', 'error', 'warn']) {
 }
 
 store = new Store(DATA);
-ops = makeOps(store);
+ops = makeOps(store, { baseUrl });
 mcp = makeMcp({ store, ops, spec, guideFor, baseUrl });
 waker = makeWaker(store, (m) => console.log(m));
 store.on('inbox-read', (sid) => waker.cleared(sid));
 store.on('change', (ev) => broadcast({ type: 'board', ...ev }));
+store.on('feed', queueFeed);
 setInterval(() => { for (const res of clients) res.write(': ping\n\n'); }, 25000).unref();
 }
 
@@ -55,6 +63,34 @@ setInterval(() => { for (const res of clients) res.write(': ping\n\n'); }, 25000
 function broadcast(ev) {
   const data = `data: ${JSON.stringify(ev)}\n\n`;
   for (const res of clients) res.write(data);
+}
+
+// Monitor feed updates reach viewers merged, a few times a second at most.
+const feedQueue = new Map(); // "<sid>\n<page>" -> { sid, page, values }
+let feedTimer = null;
+function queueFeed({ sid, page, values }) {
+  const k = `${sid}\n${page}`;
+  const q = feedQueue.get(k) || { sid, page, values: {} };
+  Object.assign(q.values, values);
+  feedQueue.set(k, q);
+  if (!feedTimer) feedTimer = setTimeout(() => {
+    feedTimer = null;
+    for (const q of feedQueue.values()) broadcast({ type: 'feed', ...q });
+    feedQueue.clear();
+  }, 200);
+}
+
+// About 10 pushes a second per feed, with short bursts allowed.
+const feedRate = new Map(); // feed id -> { tokens, at }
+function feedAllowed(id) {
+  const now = Date.now();
+  const r = feedRate.get(id) || { tokens: 20, at: now };
+  r.tokens = Math.min(20, r.tokens + ((now - r.at) / 1000) * 10);
+  r.at = now;
+  feedRate.set(id, r);
+  if (r.tokens < 1) return false;
+  r.tokens -= 1;
+  return true;
 }
 
 // ---------- helpers ----------
@@ -127,6 +163,12 @@ function crossSite(req) {
   try { return new URL(o).host !== req.headers.host; } catch { return true; }
 }
 
+const sameKey = (v) => { const a = Buffer.from(String(v || '')); const k = Buffer.from(UI_KEY); return a.length === k.length && crypto.timingSafeEqual(a, k); };
+const isUser = (req) => sameKey(req.headers['x-hb-key']);
+function needUser(req) {
+  if (!isUser(req)) throw new OpError(401, 'read-only: only the user (the desktop app, or the login link the server printed at start) can do this', { code: 'read_only' });
+}
+
 function agentBoard(req) {
   const auth = String(req.headers.authorization || '');
   const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : req.headers['x-board-token'];
@@ -180,6 +222,30 @@ async function route(req, res) {
     return;
   }
 
+  // --- monitor feeds: scripts push values to one monitor page with that page's feed token ---
+  const fm = p.match(/^\/api\/feed\/([a-f0-9]{18})$/);
+  if (fm) {
+    if (m !== 'POST') throw new OpError(405, 'POST a JSON object of values');
+    // Checked again after the body arrives: the feed may have been revoked or rotated meanwhile.
+    const auth = String(req.headers.authorization || '');
+    const given = Buffer.from(auth.startsWith('Bearer ') ? auth.slice(7).trim() : '');
+    const feedFor = () => {
+      const t = store.feedTarget(fm[1]);
+      const want = Buffer.from(t ? t.pg.feed.token : '');
+      if (!t || given.length !== want.length || !crypto.timingSafeEqual(given, want)) throw new OpError(401, 'unknown feed or wrong token (the agent gets both from monitor_feed)');
+      return t;
+    };
+    feedFor();
+    if (!feedAllowed(fm[1])) throw new OpError(429, 'too many pushes: about 10 per second per page');
+    const raw = await readBody(req);
+    if (raw.length > 16384) throw new OpError(413, 'body is larger than 16 KB');
+    let body;
+    try { body = JSON.parse(raw); } catch { throw new OpError(400, 'invalid JSON body'); }
+    const target = feedFor();
+    store.pushFeed(target.b, target.pg, ops.checkFeed(target.pg, body));
+    return send(res, 200, { ok: true });
+  }
+
   // --- agent API (token scoped) ---
   if (p.startsWith('/api/agent/')) {
     const action = p.slice('/api/agent/'.length);
@@ -204,17 +270,22 @@ async function route(req, res) {
     if (action === 'attach' && m === 'POST') return send(res, 200, ops.attachFile(board, await jsonBody(req)));
     if (action === 'clear-response' && m === 'POST') { const j = await jsonBody(req); return send(res, 200, ops.clearResponse(board, j.block_id, j.page)); }
     if (action === 'remove-page' && m === 'POST') return send(res, 200, ops.removePage(board, (await jsonBody(req)).page));
+    if (action === 'monitor-feed' && m === 'POST') return send(res, 200, ops.monitorFeed(board, await jsonBody(req)));
     throw new OpError(404, 'unknown agent endpoint');
   }
 
   // --- admin API (browser) ---
-  if (p.startsWith('/api/admin/')) return admin(req, res, u, p.slice('/api/admin/'.length), m);
+  if (p.startsWith('/api/admin/')) { needUser(req); return admin(req, res, u, p.slice('/api/admin/'.length), m); }
 
   // --- user API (browser) ---
   if (p === '/api/boards' && m === 'GET') {
-    const all = [...store.boards.values()].map((b) => store.summary(b))
-      .sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
-    return send(res, 200, { boards: all, theme: store.settings.theme });
+    const all = store.ordered().map((b) => store.summary(b));
+    return send(res, 200, { boards: all, theme: store.settings.theme, language: store.settings.language, user: isUser(req) });
+  }
+  if (p === '/api/board-order' && m === 'POST') {
+    needUser(req);
+    store.setBoardOrder((await jsonBody(req)).order);
+    return send(res, 200, { ok: true });
   }
   const bm = p.match(/^\/api\/boards\/([^/]+)(?:\/([a-z-]+))?$/);
   if (bm) {
@@ -222,6 +293,7 @@ async function route(req, res) {
     const action = bm[2];
     const board = userBoard(sid);
     if (!action && m === 'GET') return send(res, 200, store.publicView(board));
+    needUser(req); // everything else here changes the board
     if (!action && m === 'DELETE') {
       if (!board.archived) throw new OpError(409, 'archive the board before deleting it');
       store.remove(sid);
@@ -433,7 +505,7 @@ async function admin(req, res, u, action, m) {
       if (!pg) throw new OpError(404, 'no such page', { code: 'no_such_page' });
       const v = store.readHistory(b, pg.id).find((x) => x.rev === Number(rev));
       if (!v) throw new OpError(404, 'that version is no longer kept', { code: 'version_gone' });
-      const { doc, errors } = validateDoc(v.doc, { trust: store.trust(b) });
+      const { doc, errors } = validateDoc(v.doc, { trust: store.trust(b), monitor: pg.kind === 'monitor' });
       if (errors.length) throw new OpError(422, `this version cannot be restored under the current settings: ${errors[0]}`, { errors, code: 'restore_rejected', params: { detail: errors[0] } });
       store.setDoc(b, pg, doc, 'restore');
       store.pushEvent(b, { kind: 'restore', page: pg.id, value: { restored_rev: v.rev, note: `The user restored page "${pg.id}" to an earlier version (rev ${v.rev}) from the admin panel. Read it with get_board before changing that page.` } });
@@ -441,7 +513,8 @@ async function admin(req, res, u, action, m) {
       return send(res, 200, { ok: true, rev: b.rev });
     }
     if (rm[2] === 'raw' && m === 'GET') {
-      const { token, ...rest } = b; // never expose the agent token
+      const { token, ...rest } = b; // never expose the agent token, nor the feed tokens
+      rest.pages = b.pages.map((pg) => (pg.feed ? { ...pg, feed: { ...pg.feed, token: undefined } } : pg));
       return send(res, 200, rest);
     }
     if (rm[2] === 'delete' && m === 'POST') { store.remove(sid); return send(res, 200, { ok: true }); }
@@ -491,7 +564,7 @@ function start(opts = {}) {
     server.listen(PORT, HOST, () => {
       init();
       console.log(`[server] Handover Blackboard on ${baseUrl()}  (MCP: ${baseUrl()}/mcp, data: ${DATA})`);
-      resolve({ url: baseUrl(), attached: false, dataDir: DATA });
+      resolve({ url: baseUrl(), attached: false, dataDir: DATA, uiKey: UI_KEY });
     });
   });
 }
@@ -507,9 +580,18 @@ if (require.main === module) {
     dataDir: process.env.BLACKBOARD_DATA,
   }).then((r) => {
     if (r.attached) { console.log(`[server] already running on ${r.url}; exiting.`); process.exit(0); }
+    // Straight to the terminal, not through console (which also writes server.log, readable by agents).
+    process.stdout.write(`\n  Open the board with this link (it lets this browser answer and change settings; keep it to yourself):\n  ${r.url}/#key=${r.uiKey}\n\n`);
   }).catch((e) => { console.error(`[server] ${e.message}`); process.exit(1); });
   const shutdown = () => { stop(); process.exit(0); };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
+  // Started by the Windows tray launcher (server edition): it has no signals to send, so it closes our
+  // stdin to stop us, and a launcher that dies closes it too. Either way the boards are saved first.
+  if (process.env.BLACKBOARD_STDIN_EXIT === '1') {
+    process.stdin.on('end', shutdown);
+    process.stdin.on('error', shutdown);
+    process.stdin.resume();
+  }
   process.on('uncaughtException', (e) => console.error('[uncaught]', e));
 }

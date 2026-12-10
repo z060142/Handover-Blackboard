@@ -161,6 +161,132 @@
   .popup, .modal-inner .blk { background: linear-gradient(180deg, #fbfcfc, #f1f3f4); box-shadow: 0 12px 30px rgba(20, 28, 40, .4), 0 0 0 1px rgba(0, 0, 0, .14); }
   .modal-inner .blk::before { display: none; }
 
+  /* ---------- monitor ---------- */
+  /* Drawn with the same streaky marker as blocks and flows: no chalk grain, no glow (ink does not shine),
+     and nothing white-on-dark. Tone colours and zones stay as they are in the base rules. */
+  .mon-badge { border-width: 2px; font-weight: 600; }
+  .mon-ico { stroke-width: 1.9; }
+  /* (not on the gauge needle: a straight line has an empty bounding box, so a filter would erase it) */
+  .mon .ink, .r-fill, .th-fill, .th-bulb { filter: url(#hb-marker); }
+  /* "waiting" / "stopped updating": a sticky note stuck on the corner of the block (pink when stale) */
+  .mon-tag {
+    border: 0; border-radius: 0 0 2px 8px / 0 0 2px 5px; padding: 1px 8px 2px;
+    background: #ffe873; color: #1c232e; font-weight: 500;
+    box-shadow: 0 2px 3px -1px rgba(30, 40, 55, .35); transform: rotate(2deg);
+  }
+  .mon.stale > .mon-tag { background: #ffb9d6; }
+
+  /* gauge: zones are highlighter swipes under the black marker arc */
+  .g-arc { stroke: var(--chalk); stroke-width: 2.8; }
+  .g-ticks line { stroke: var(--chalk); }
+  .g-zone { opacity: .42; }
+
+  /* meter: outlined in marker, filled in with the side of it like the progress bars */
+  .mt-track::before { border-width: 2.2px; border-color: var(--chalk); filter: url(#hb-marker); }
+  .mt-zones span { opacity: .2; }
+  .mt-track i { background: repeating-linear-gradient(-58deg, var(--mt) 0 5px, color-mix(in srgb, var(--mt) 58%, transparent) 5px 7px); opacity: .92; }
+  .th-glass, .th-ticks line { stroke: var(--chalk); }
+  .th-fill, .th-bulb { opacity: .92; }
+
+  /* charts: the whole drawing gets the marker filter (on the line alone it would stretch with the viewBox);
+     lines that cross darken like real ink */
+  .sp-svg, .ln-svg { filter: url(#hb-marker); }
+  .sp-line, .ln-line { stroke-width: 2.4; mix-blend-mode: multiply; }
+  .sp-area { opacity: .14; }
+  .ln-axis { stroke: var(--chalk); }
+  .ln-key i { height: 3.5px; }
+
+  /* lamps: a ball coloured in with marker; lit = solid ink with strokes around it, off = an empty outline.
+     The highlight is a gap left in the ink (white), the halo a faint highlighter wash instead of chalk dust */
+  .b-halo { filter: none; }
+  .bulb.on .b-halo { opacity: .4; }
+  .b-rays, .b-ring, .b-fill { filter: url(#hb-marker); }
+  .b-rays { stroke-width: 3.6; }
+  .b-fill { opacity: .1; }
+  .b-ring { stroke-width: 3.2; opacity: .6; }
+  .bulb.on .b-fill { opacity: .95; }
+  .bulb.on .b-rays { opacity: 1; }
+  .b-hi { stroke: #fff; stroke-width: 4; filter: none; }
+  .bulb.on .b-hi { opacity: .85; }
+
+  /* stages: dots drawn on the white board; the current one is circled with yellow highlighter */
+  .stg-dot { background: #fbfcfc; border-width: 2.2px; filter: url(#hb-marker); }
+  .stg.done .stg-dot { background: color-mix(in srgb, var(--green) 14%, #fbfcfc); }
+  .stg.failed .stg-dot { background: color-mix(in srgb, var(--red) 14%, #fbfcfc); }
+  .stg.active .stg-dot { border-width: 2.6px; box-shadow: 0 0 0 .24em var(--mark-bg); }
+
+  /* ---------- monitor, batch 2 ---------- */
+  /* The same rules as above: outlines in black marker, fills coloured in with the side of the marker
+     (dense streaky strokes), zones as highlighter, no glows, gaps left in the ink instead of dark shadows.
+     Outlines inside .ink (tank shell, donut track, radar web) already get the marker filter from .mon .ink. */
+
+  /* tank / battery: a black marker outline, the liquid coloured in; the surface a darker stroke of the same ink */
+  .tk-shell { stroke: var(--chalk); stroke-width: 3.2; }
+  .tk-nub { stroke: var(--chalk); fill: var(--chalk); }
+  .tk-ticks line { stroke: var(--chalk); stroke-width: 2.2; }
+  .tk-fill { opacity: .92; filter: url(#hb-marker); }
+  .tk-wave { stroke: color-mix(in srgb, var(--mt) 62%, #000); stroke-width: 2.4; opacity: .75; }
+  /* the battery reading is plain black ink: no dark halo around it */
+  .tk-val { fill: var(--chalk); stroke: none; }
+
+  /* bullet: a marker baseline, highlighter ranges, the bar coloured in, the target a hard black stroke */
+  .bl-track::before { border-bottom-width: 2.2px; border-bottom-color: var(--chalk); filter: url(#hb-marker); }
+  .bl-zones span { opacity: .2; }
+  .bl-bar { background: repeating-linear-gradient(-58deg, var(--mt) 0 5px, color-mix(in srgb, var(--mt) 58%, transparent) 5px 7px); opacity: .92; filter: none; }
+  .bl-target { width: 3.5px; margin-inline-start: -1.75px; background: var(--strong); filter: url(#hb-marker); }
+
+  /* digits, seven segments: lit segments are fresh marker ink, unlit ones the faint ghost the eraser leaves */
+  .dg-svg { filter: url(#hb-marker); }
+  .sg { opacity: .12; }
+  .sg.on { opacity: 1; filter: none; }
+  /* digits, flip cards: white plastic cards with a hinge, with a soft shadow like the taped code slips */
+  .dg-card {
+    background: linear-gradient(180deg, #fff 0 48%, rgba(28, 35, 46, .3) 48% 52%, #eef0f2 52%);
+    border: 1px solid rgba(28, 35, 46, .22); border-radius: .1em;
+    box-shadow: 0 1px 2px rgba(30, 40, 55, .3), 0 3px 7px rgba(30, 40, 55, .1);
+  }
+
+  /* area: the fills are highlighter washes; where unstacked fills overlap they darken like real ink */
+  .ln-fill { opacity: .24; mix-blend-mode: multiply; }
+
+  /* bars: coloured in like the progress bars, outlined in the same marker on a black baseline.
+     The filter sits on the slot (bar and baseline together), so the stale item's grayscale stays on the item */
+  .br-slot { filter: url(#hb-marker); }
+  .br.v .br-slot { border-bottom: 2.2px solid var(--chalk); }
+  .br.h .br-slot { border-inline-start: 2.2px solid var(--chalk); }
+  .br-slot i { background: repeating-linear-gradient(-58deg, var(--bc) 0 5px, color-mix(in srgb, var(--bc) 58%, transparent) 5px 7px); border-width: 2.2px; filter: none; }
+
+  /* heatstrip: cells dabbed in with marker; strength still reads from how much ink there is */
+  .hs-cell { filter: url(#hb-marker); mix-blend-mode: multiply; }
+  .hs-cell.empty { border-color: var(--chalk-line); filter: none; mix-blend-mode: normal; }
+
+  /* donut: a faint pencil track, the segments thick marker strokes */
+  .dn-track { stroke: rgba(28, 35, 46, .12); }
+  .dn-segs { filter: url(#hb-marker); }
+  .dn-seg { stroke-width: 12.5; }
+  /* legend swatches (donut, stack): a dab of the marker */
+  .lg-row i { border-radius: 3px 2px 4px 2px; filter: url(#hb-marker); }
+
+  /* stack: outlined like the meter; between two colours a gap is left in the ink (no dark seam) */
+  .sk-bar::before { border-width: 2.2px; border-color: var(--chalk); filter: url(#hb-marker); }
+  .sk-bar i { background: repeating-linear-gradient(-58deg, var(--sc) 0 5px, color-mix(in srgb, var(--sc) 58%, transparent) 5px 7px); opacity: .92; }
+  .sk-bar i + i { box-shadow: inset 2px 0 0 #fbfcfc; }
+
+  /* histogram: marker on the whole drawing (it is stretched by the viewBox, like the line chart) */
+  .hg-svg { filter: url(#hb-marker); }
+  .hg-bar { opacity: .7; }
+  .hg-now { stroke-width: 2.2; }
+
+  /* livetable: the row rules a little firmer on white, as in the chalk tables */
+  .lt th, .lt td { border-bottom-color: rgba(28, 35, 46, .2); }
+
+  /* ticker: the newest event gets a swipe of yellow highlighter */
+  .tc-ev.new span { padding: 0 .2em; border-radius: .25em .1em; background: linear-gradient(100deg, transparent, var(--mark-bg) 5% 94%, transparent); }
+
+  /* radar: a marker web, the shape drawn over it in coloured marker with a highlighter fill */
+  .rd-ring, .rd-spoke { stroke: rgba(28, 35, 46, .26); }
+  .rd-shape { fill-opacity: .2; stroke-width: 2.8; mix-blend-mode: multiply; filter: url(#hb-marker); }
+
   /* ---------- desktop window ---------- */
   &.desktop #plates::before { color: rgba(42, 50, 61, .6); }
 

@@ -2,6 +2,7 @@
 import { blockHtml, inline, esc, gridStyle } from './render.js';
 import { t, apiError, fmtDateTime } from './i18n.js';
 import { applyTheme } from './themes.js';
+import { keyHeader } from './key.js';
 
 const SCALES = [1.25, 1.15, 1.07, 1, 0.92, 0.84, 0.76, 0.7, 0.65];
 const q = new URLSearchParams(location.search);
@@ -21,8 +22,8 @@ function fit() {
 async function main() {
   const sid = encodeURIComponent(q.get('sid') || '');
   const [v, st] = await Promise.all([
-    fetch(`/api/admin/boards/${sid}/history?page=${encodeURIComponent(q.get('page') || '')}&rev=${encodeURIComponent(q.get('rev') || '')}`).then((r) => r.json()),
-    fetch('/api/admin/settings').then((r) => r.json()),
+    fetch(`/api/admin/boards/${sid}/history?page=${encodeURIComponent(q.get('page') || '')}&rev=${encodeURIComponent(q.get('rev') || '')}`, { headers: keyHeader() }).then((r) => r.json()),
+    fetch('/api/admin/settings', { headers: keyHeader() }).then((r) => r.json()),
   ]);
   applyTheme(st.settings?.theme);
   if (!v.doc) { board.innerHTML = `<div class="empty"><p>${esc(v.error ? apiError(v) : t('common.loadFailed'))}</p></div>`; return; }
