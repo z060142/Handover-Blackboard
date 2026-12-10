@@ -60,7 +60,6 @@
   "viewer.thread.earlier": "以前のメッセージがあと {n} 件あります",
   "viewer.thread.all": "メッセージ {n} 件（クリックで表示）",
   "viewer.thread.readAll": "⋯ 全文を読む",
-  "viewer.modal.fullHint": "全文（読み取り専用。Esc キーか背景のクリックで閉じます）",
   "viewer.modal.closeHint": "Esc キーか背景のクリックで閉じます",
   "viewer.toast.sent": "エージェントに送信しました",
   "viewer.drawer.title": "メッセージ",

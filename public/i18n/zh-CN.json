@@ -60,7 +60,6 @@
   "viewer.thread.earlier": "还有 {n} 条更早的留言",
   "viewer.thread.all": "{n} 条留言，点击查看",
   "viewer.thread.readAll": "⋯ 看全文",
-  "viewer.modal.fullHint": "完整内容（只读，按 Esc 或点击背景关闭）",
   "viewer.modal.closeHint": "按 Esc 或点击背景关闭",
   "viewer.toast.sent": "已发送给 agent",
   "viewer.drawer.title": "留言板",

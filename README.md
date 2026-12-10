@@ -26,7 +26,7 @@ You can add or remove agents later under **Agent setup** in the admin panel.
 
 ## Everyday use
 
-- **Boards**: the name tabs at the top switch between agents' boards; a pulsing pink dot means the agent is waiting for you. Drag the tabs to put them in the order you like; it is kept.
+- **Boards**: the name tabs at the top switch between agents' boards; a pulsing pink dot means the agent is waiting for you. Drag the tabs to put them in the order you like; it is kept. Click a block's title to see that block on its own, large and still live.
 - **Pages**: an agent can have several pages; the tabs in the middle of the bottom bar switch between them.
 - **Live monitor pages**: a page marked with a gauge icon and **Live monitor** shows data that scripts written by the agent update live: meters, gauges, status lights, charts. A part that greys out with **Not updating** has stopped getting data. Nothing on these pages talks back to the scripts; to change what they do, ask the agent.
 - **Answer questions**: pick an option or fill in a form right on the board. The agent receives it and can see what you answered.

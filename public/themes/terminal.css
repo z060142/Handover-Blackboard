@@ -223,7 +223,6 @@
   /* the dialog scrolls inside .modal-inner, which clips: leave room for the shadow */
   .modal-inner { padding: 4px 34px 40px; }
   .popup-html { max-width: 100%; }
-  iframe.popup-frame { height: calc(72vh - 44px); }
   .popup, .modal-inner .blk { border: 1px solid var(--ed-border); border-radius: 8px; background: var(--ed-raise); box-shadow: 0 12px 30px rgba(1, 4, 9, .85); }
   .modal-inner .blk::before { border-color: transparent; }
   .popup-title::before { content: '# '; color: var(--ed-faint); font-weight: 400; }

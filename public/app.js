@@ -23,6 +23,7 @@ const state = {
   seen: JSON.parse(localStorage.getItem('hb.seen') || '{}'),
   seenPage: JSON.parse(localStorage.getItem('hb.seenp') || '{}'), // "sid#page" -> page rev
   lastReport: new Map(),
+  focus: null, // { page, id }: the block shown on its own (focus view)
 };
 
 // ---------- api ----------
@@ -263,16 +264,16 @@ function emptyHtml() {
   </div>`;
 }
 
-function captureFocus() {
+function captureFocus(root = $('#board')) {
   const a = document.activeElement;
-  if (!a || !$('#board').contains(a) || !a.name) return null;
+  if (!a || !root.contains(a) || !a.name) return null;
   const blk = a.closest('[data-id]');
   return { id: blk && blk.dataset.id, name: a.name, value: a.type === 'radio' || a.type === 'checkbox' ? a.value : null, s: a.selectionStart, e: a.selectionEnd };
 }
 
-function restoreFocus(f) {
+function restoreFocus(f, root = $('#board')) {
   if (!f || !f.id) return;
-  const blk = $(`#board [data-id="${CSS.escape(f.id)}"]`);
+  const blk = root.querySelector(`[data-id="${CSS.escape(f.id)}"]`);
   if (!blk) return;
   const sel = `[name="${CSS.escape(f.name)}"]${f.value !== null ? `[value="${CSS.escape(f.value)}"]` : ''}`;
   const el = blk.querySelector(sel);
@@ -280,6 +281,9 @@ function restoreFocus(f) {
   el.focus({ preventScroll: true });
   try { if (f.s !== null && f.s !== undefined) el.setSelectionRange(f.s, f.e); } catch {}
 }
+
+// What block renderers get for one page of a board.
+const pageCtx = (b, pg) => ({ board: b, sid: pkey(), responses: pg.responses, trust: !!b.trust, drafts: state.drafts, editing: state.editing, useAreas: !!(pg.doc.layout && pg.doc.layout.areas && pg.doc.layout.areas.length), feed: pg.feed, now: Date.now() });
 
 function renderBoard() {
   const root = $('#board');
@@ -291,7 +295,7 @@ function renderBoard() {
   const pg = curPage(b);
   const doc = pg.doc;
   const st = STATUS[doc.status] || STATUS.idle;
-  const ctx = { board: b, sid: pkey(), responses: pg.responses, trust: !!b.trust, drafts: state.drafts, editing: state.editing, useAreas: !!(doc.layout && doc.layout.areas && doc.layout.areas.length), feed: pg.feed, now: Date.now() };
+  const ctx = pageCtx(b, pg);
   const head = `<header class="board-head">
       <div class="bh-main">
         <h1 class="chalk-title" dir="auto">${inline(doc.title || b.name)}</h1>
@@ -335,6 +339,7 @@ function renderBoard() {
   renderPages(b);
   renderLedge(b);
   renderDrawer();
+  renderFocus();
   scheduleFit();
 }
 
@@ -355,7 +360,7 @@ function renderMonitor() {
   if (!pg || pg.kind !== 'monitor') return;
   const grid = $('#board .grid');
   if (!grid || $('#board').dataset.page !== pkey()) return;
-  const ctx = { board: b, sid: pkey(), responses: pg.responses, trust: !!b.trust, drafts: state.drafts, editing: state.editing, useAreas: !!(pg.doc.layout && pg.doc.layout.areas && pg.doc.layout.areas.length), feed: pg.feed, now: Date.now() };
+  const ctx = pageCtx(b, pg);
   for (const blk of pg.doc.blocks) {
     if (!MONITOR_TYPES.includes(blk.type)) continue;
     const el = grid.querySelector(`:scope > [data-id="${CSS.escape(blk.id)}"]`);
@@ -367,6 +372,7 @@ function renderMonitor() {
   }
   const badge = $('#board .mon-badge');
   if (badge) badge.classList.toggle('live', Date.now() - lastPush(pg) < 30000);
+  renderFocus();
 }
 
 const FEED_POINTS = 600;
@@ -491,6 +497,7 @@ function fitAll(live = false) {
   const grid = $('#board .grid');
   if (grid && grid.scrollHeight > grid.clientHeight + 2) overflow.push('(layout: grid taller than screen - check "auto" rows)');
   if (live !== true) report(b, overflow, shrunk);
+  fitFocus();
 }
 
 // Inline thread: no scrolling. Show the newest messages that fit; older ones collapse into
@@ -565,7 +572,7 @@ const board = $('#board');
 const dkey = (blockId, name) => `${pkey()}|${blockId}|${name}`;
 const curPageId = () => curPage(state.boards.get(state.current))?.id;
 
-board.addEventListener('input', (e) => {
+function onInput(e) {
   const t = e.target;
   const form = t.closest('form[data-block], .composer');
   const blk = t.closest('[data-id]');
@@ -576,9 +583,9 @@ board.addEventListener('input', (e) => {
     state.drafts.set(dkey(blk.dataset.id, '__sel'), sel);
     form.querySelectorAll('.opt').forEach((o) => o.classList.toggle('on', o.querySelector('input').checked));
   }
-});
+}
 
-board.addEventListener('submit', async (e) => {
+async function onSubmit(e) {
   e.preventDefault();
   const form = e.target;
   const blk = form.closest('[data-id]');
@@ -616,7 +623,12 @@ board.addEventListener('submit', async (e) => {
   } finally {
     if (btn) btn.disabled = false;
   }
-});
+}
+// Forms work the same on the board and in the focus view (one block on its own).
+for (const el of [board, $('#focus')]) {
+  el.addEventListener('input', onInput);
+  el.addEventListener('submit', onSubmit);
+}
 
 function clearDrafts(blockId) {
   const prefix = `${pkey()}|${blockId}|`;
@@ -634,11 +646,13 @@ function toast(msg, near) {
 board.addEventListener('click', (e) => {
   const act = e.target.closest('[data-act]');
   const blk = e.target.closest('[data-id]');
+  // A block's title opens that block on its own (links and the popup button in it keep working).
+  if (blk && e.target.closest('.blk-title') && !e.target.closest('a, button')) { openFocus(blk.dataset.id); return; }
   if (act && blk) {
     const key = `${pkey()}|${blk.dataset.id}`;
     if (act.dataset.act === 'edit-response') { state.editing.add(key); renderBoard(); }
     if (act.dataset.act === 'cancel-edit') { state.editing.delete(key); clearDrafts(blk.dataset.id); renderBoard(); }
-    if (act.dataset.act === 'expand') openModal(blk);
+    if (act.dataset.act === 'expand') openFocus(blk.dataset.id);
     if (act.dataset.act === 'open-thread') openDrawer();
     if (act.dataset.act === 'popup') openPopup(blk.dataset.id);
     return;
@@ -650,19 +664,70 @@ board.addEventListener('click', (e) => {
 });
 
 // ---------- modal / lightbox ----------
-function openModal(blk) {
-  const m = $('#modal');
-  const inner = $('.modal-inner', m);
-  const clone = blk.cloneNode(true);
-  clone.classList.remove('cut');
-  clone.querySelector('.cut-badge')?.remove();
-  clone.style.gridArea = '';
-  clone.querySelector('.blk-body').style.setProperty('--k', 1);
-  clone.querySelectorAll('form').forEach((f) => { f.querySelectorAll('input,textarea,select,button').forEach((x) => { x.disabled = true; }); });
-  inner.innerHTML = `<p class="modal-hint">${esc(t('viewer.modal.fullHint'))}</p>`;
-  inner.appendChild(clone);
-  m.hidden = false;
+// ---------- focus: one block on its own ----------
+// Opened from a block's title (or the "cut" badge): the block large, in a dialog, and live - it is
+// redrawn with the board (forms work, monitor components keep moving). Closes when the block or
+// the page goes away.
+const FILL = (blk) => MONITOR_TYPES.includes(blk.type) || ['html', 'flow', 'svg', 'image'].includes(blk.type);
+function openFocus(id) {
+  state.focus = { page: pkey(), id };
+  $('#focus .focus-inner').innerHTML = '';
+  renderFocus();
 }
+function closeFocus() {
+  state.focus = null;
+  $('#focus').hidden = true;
+  $('#focus .focus-inner').innerHTML = '';
+}
+function renderFocus() {
+  const f = state.focus;
+  if (!f) return;
+  const b = state.current && state.boards.get(state.current);
+  const pg = b && curPage(b);
+  const blk = pg && pkey() === f.page && pg.doc.blocks.find((x) => x.id === f.id);
+  if (!blk) { closeFocus(); return; }
+  const inner = $('#focus .focus-inner');
+  const html = blockHtml(blk, { ...pageCtx(b, pg), useAreas: false });
+  const el = inner.querySelector('.blk');
+  if (el && el._html === html) return;
+  if (el && MONITOR_TYPES.includes(blk.type)) morph(el, html); // in place, so needles and fills animate
+  else {
+    const kept = captureFocus(inner);
+    inner.classList.toggle('fill', FILL(blk));
+    inner.innerHTML = `<p class="modal-hint">${esc(t('viewer.modal.closeHint'))}</p>${html}`;
+    restoreFocus(kept, inner);
+  }
+  inner.querySelector('.blk')._html = html;
+  $('#focus').hidden = false;
+  fitFocus();
+}
+// Text in the focus view is drawn as large as fits the dialog without scrolling (or at 1, scrolling).
+const FOCUS_SCALES = [2, 1.75, 1.5, 1.3, 1.15, 1];
+function fitFocus() {
+  const inner = $('#focus .focus-inner');
+  const body = !$('#focus').hidden && !inner.classList.contains('fill') && inner.querySelector('.blk-body');
+  if (!body) return;
+  for (const k of FOCUS_SCALES) {
+    body.style.setProperty('--k', k);
+    if (inner.scrollHeight <= inner.clientHeight + 2 && inner.scrollWidth <= inner.clientWidth + 2) return;
+  }
+}
+$('#focus').addEventListener('click', (e) => {
+  if (e.target.id === 'focus') { closeFocus(); return; }
+  const img = e.target.closest('img[data-zoom]');
+  if (img) { openViewer(img.src, img.alt); return; }
+  const flow = e.target.closest('svg.flow');
+  if (flow) { openSvgElement(flow, flow.getAttribute('aria-label') || ''); return; }
+  const act = e.target.closest('[data-act]');
+  const blk = e.target.closest('[data-id]');
+  if (!act || !blk) return;
+  const key = `${pkey()}|${blk.dataset.id}`;
+  if (act.dataset.act === 'edit-response') { state.editing.add(key); renderBoard(); }
+  if (act.dataset.act === 'cancel-edit') { state.editing.delete(key); clearDrafts(blk.dataset.id); renderBoard(); }
+  if (act.dataset.act === 'popup') openPopup(blk.dataset.id);
+  if (act.dataset.act === 'open-thread') { closeFocus(); openDrawer(); }
+});
+
 const openImage = openViewer;
 
 // Trust mode: a block's popup (markdown, or HTML in the same sandbox as html blocks).
@@ -755,7 +820,12 @@ $('#btn-archived').addEventListener('click', async () => {
 
 // ---------- keyboard ----------
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { $('#modal').hidden = true; if (!$('#drawer').hidden) closeDrawer(); return; }
+  if (e.key === 'Escape') {
+    if (!$('#modal').hidden) $('#modal').hidden = true;
+    else if (state.focus) closeFocus();
+    else if (!$('#drawer').hidden) closeDrawer();
+    return;
+  }
   if (e.target.closest('input,textarea,select')) return;
   if (e.key === '[' || e.key === ']') {
     const vis = visibleList();

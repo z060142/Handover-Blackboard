@@ -418,7 +418,6 @@
   #drawer .composer button { border: 1px solid var(--lg); border-radius: 999px; background: rgba(140, 196, 214, .14); color: #e2eef2; }
   .modal-inner { padding: 4px 34px 40px; }
   .popup-html { max-width: 100%; }
-  iframe.popup-frame { height: calc(72vh - 44px); }
   .popup, .modal-inner .blk {
     border: 1px solid var(--lg-line); border-radius: 0; background: var(--lg-glass-deep);
     -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);

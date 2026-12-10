@@ -262,7 +262,6 @@
   /* the dialog scrolls inside .modal-inner, which clips: leave room for the shadow */
   .modal-inner { padding: 4px 34px 40px; }
   .popup-html { max-width: 100%; }
-  iframe.popup-frame { height: calc(72vh - 44px); }
   .popup, .modal-inner .blk {
     --bl: 24px; border: 1px solid rgba(86, 228, 255, .45); border-radius: 0;
     background: var(--hud-brackets), linear-gradient(180deg, rgba(86, 228, 255, .08), transparent 30%), rgba(4, 16, 25, .96);

@@ -72,7 +72,6 @@
     "other": "{n} הודעות — לחצו לצפייה"
   },
   "viewer.thread.readAll": "⋯ לקריאת הכול",
-  "viewer.modal.fullHint": "התוכן המלא (לקריאה בלבד — Esc או לחיצה על הרקע לסגירה)",
   "viewer.modal.closeHint": "Esc או לחיצה על הרקע לסגירה",
   "viewer.toast.sent": "נשלח לסוכן",
   "viewer.drawer.title": "הודעות",

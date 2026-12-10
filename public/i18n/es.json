@@ -69,7 +69,6 @@
     "other": "{n} mensajes: haz clic para verlos"
   },
   "viewer.thread.readAll": "⋯ Leer todo",
-  "viewer.modal.fullHint": "Contenido completo (solo lectura; presiona Esc o haz clic en el fondo para cerrar)",
   "viewer.modal.closeHint": "Presiona Esc o haz clic en el fondo para cerrar",
   "viewer.toast.sent": "Enviado al agente",
   "viewer.drawer.title": "Mensajes",
