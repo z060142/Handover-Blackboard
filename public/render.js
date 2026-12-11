@@ -271,11 +271,14 @@ export function blockHtml(b, ctx) {
   if (!fn) return '';
   const cls = ['blk', `blk-${b.type}`, MONITOR_TYPES.includes(b.type) ? 'blk-mon' : '', b.bare ? 'bare' : '', b.tone && b.tone !== 'default' ? `tone-${b.tone}` : ''].filter(Boolean).join(' ');
   // Named areas only exist when the agent sent layout.areas; otherwise blocks flow into the auto grid.
-  const area = ctx.useAreas ? ` style="grid-area:${esc(b.id)}"` : '';
+  // order: the block's place in reading order, used when a narrow screen stacks the blocks in one column.
+  const o = ctx.order && ctx.order.get(b.id);
+  const style = [ctx.useAreas ? `grid-area:${esc(b.id)}` : '', o !== undefined ? `order:${o}` : ''].filter(Boolean).join(';');
+  const area = style ? ` style="${style}"` : '';
   const pop = b.popup && ctx.trust ? `<button type="button" class="popup-btn" data-act="popup">${esc(b.popup.label || t('block.popup.details'))}</button>` : '';
   // dir=auto: agent content keeps its own direction (English stays LTR in an RTL interface and
   // the other way round); only the board's grid follows the interface direction.
-  return `<article class="${cls}${pop && !b.title ? ' has-pop' : ''}" dir="auto" data-id="${esc(b.id)}"${area}>
+  return `<article class="${cls}${pop && !b.title ? ' has-pop' : ''}${ctx.order && o === undefined ? ' unplaced' : ''}" dir="auto" data-id="${esc(b.id)}"${area}>
     ${b.title ? `<h3 class="blk-title">${inline(b.title)}${pop}</h3>` : pop}
     <div class="blk-body">${fn(b, ctx)}</div>
     <button type="button" class="cut-badge" data-act="expand" title="${esc(t('block.cut.title'))}">${esc(t('block.cut.expand'))}</button>

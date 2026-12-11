@@ -274,3 +274,6 @@ any page.
 - Use `rows: ["auto", ...]` for a one-line summary strip.
 - Prefer `stats`, `tasks`, `progress` over paragraphs of prose.
 - If `last_render.overflow` lists a block, it is cut off for the user. Fix it.
+- On a phone or a narrow window the blocks are stacked in one column, in reading
+  order of your grid (rows top to bottom, each row left to right). You do not need
+  a second layout; just place blocks so that order reads well.

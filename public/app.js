@@ -283,7 +283,18 @@ function restoreFocus(f, root = $('#board')) {
 }
 
 // What block renderers get for one page of a board.
-const pageCtx = (b, pg) => ({ board: b, sid: pkey(), responses: pg.responses, trust: !!b.trust, drafts: state.drafts, editing: state.editing, useAreas: !!(pg.doc.layout && pg.doc.layout.areas && pg.doc.layout.areas.length), feed: pg.feed, now: Date.now() });
+const pageCtx = (b, pg) => ({ board: b, sid: pkey(), responses: pg.responses, trust: !!b.trust, drafts: state.drafts, editing: state.editing, useAreas: !!(pg.doc.layout && pg.doc.layout.areas && pg.doc.layout.areas.length), order: readingOrder(pg.doc), feed: pg.feed, now: Date.now() });
+// Narrow screens (phones, narrow windows) stack the blocks in one column that scrolls (responsive.css,
+// same media query). Their order is the reading order of the grid: rows top to bottom, each row left to
+// right, a block counted where it first appears. Without named areas the document order already is.
+const NARROW = matchMedia('(max-width: 720px), (max-height: 500px)');
+function readingOrder(doc) {
+  const areas = doc.layout && doc.layout.areas;
+  if (!areas || !areas.length) return null;
+  const order = new Map();
+  for (const row of areas) for (const id of row.trim().split(/\s+/)) if (id !== '.' && !order.has(id)) order.set(id, order.size);
+  return order;
+}
 
 function renderBoard() {
   const root = $('#board');
@@ -440,6 +451,7 @@ function scheduleFit() { cancelAnimationFrame(fitRaf); fitRaf = requestAnimation
 function fitAll(live = false) {
   const b = state.boards.get(state.current);
   if (!b) return;
+  if (NARROW.matches) { fitStacked(); return; }
   const overflow = [];
   const shrunk = [];
   for (const blk of document.querySelectorAll('#board .blk')) {
@@ -497,6 +509,17 @@ function fitAll(live = false) {
   const grid = $('#board .grid');
   if (grid && grid.scrollHeight > grid.clientHeight + 2) overflow.push('(layout: grid taller than screen - check "auto" rows)');
   if (live !== true) report(b, overflow, shrunk);
+  fitFocus();
+}
+
+// Stacked (narrow screen): blocks take the height of their content and the board scrolls, so text keeps
+// its full size and nothing is cut. Not reported to the agent: its layout is for the wide board.
+function fitStacked() {
+  for (const blk of document.querySelectorAll('#board .blk')) {
+    blk.querySelector('.blk-body')?.style.removeProperty('--k');
+    blk.classList.remove('cut');
+    if (blk.classList.contains('blk-thread')) fitThread(blk);
+  }
   fitFocus();
 }
 
@@ -715,8 +738,10 @@ function fitFocus() {
   const fits = mon
     ? () => body.scrollHeight <= body.clientHeight + 2 && body.scrollWidth <= body.clientWidth + 2
       && ![...body.querySelectorAll('.lps-name, .lps-val')].some((e) => e.scrollWidth > e.clientWidth + 1)
-    : () => inner.scrollHeight <= inner.clientHeight + 2 && inner.scrollWidth <= inner.clientWidth + 2;
-  for (const k of FOCUS_SCALES) {
+    : () => inner.scrollHeight <= inner.clientHeight + 2 && inner.scrollWidth <= inner.clientWidth + 2
+      && body.scrollWidth <= body.clientWidth + 2; // wide tables are clipped by the body, not the dialog
+  // A phone's screen is small: the block is already full size in the stacked board, so grow it less.
+  for (const k of NARROW.matches ? FOCUS_SCALES.filter((x) => x <= 1.3) : FOCUS_SCALES) {
     body.style.setProperty('--k', k);
     if (fits()) return;
   }

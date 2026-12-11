@@ -1,5 +1,5 @@
 'use strict';
-// Render public/favicon.svg to transparent PNG icons. Run: npx electron desktop/make-icons.js
+// Render public/favicon.svg to transparent PNG icons (desktop app, server edition, web app). Run: npx electron desktop/make-icons.js
 // Offscreen capture has no alpha, so the SVG is drawn on black and on white and alpha is
 // recovered from the difference.
 const { app, BrowserWindow, nativeImage } = require('electron');
@@ -55,6 +55,12 @@ app.whenReady().then(async () => {
   fs.writeFileSync(path.join(out, 'icon.png'), img.toPNG());
   fs.writeFileSync(path.join(out, 'tray.png'), img.resize({ width: 32, height: 32, quality: 'best' }).toPNG());
   fs.writeFileSync(path.join(out, 'icon.ico'), toIco(img));
-  console.log('icons written to', out);
+  // Web app icons (public/manifest.webmanifest); iOS draws a transparent touch icon on black, so that one is opaque.
+  const web = path.join(__dirname, '..', 'public', 'icons');
+  fs.mkdirSync(web, { recursive: true });
+  fs.writeFileSync(path.join(web, 'icon-512.png'), img.toPNG());
+  fs.writeFileSync(path.join(web, 'icon-192.png'), img.resize({ width: 192, height: 192, quality: 'best' }).toPNG());
+  fs.writeFileSync(path.join(web, 'apple-touch-icon.png'), (await capture('#17120e')).resize({ width: 180, height: 180, quality: 'best' }).toPNG());
+  console.log('icons written to', out, 'and', web);
   app.quit();
 });

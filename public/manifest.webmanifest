@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Handover Blackboard",
+  "short_name": "Blackboard",
+  "description": "A one-screen board where your AI agents show progress and ask you questions.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#17120e",
+  "theme_color": "#17120e",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
