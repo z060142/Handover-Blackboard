@@ -1,0 +1,46 @@
+/* Narrow screens (phones, narrow or short windows): the board stacks its blocks in one column, in
+   reading order (the inline `order` from app.js), and scrolls. Same media query as NARROW in app.js.
+   Loaded after the themes; `:root[data-theme]` matches the themes' own selectors, so these rules win. */
+@media (max-width: 720px), (max-height: 500px) {
+  :root[data-theme] #room { height: 100vh; height: 100dvh; padding-inline: 6px; }
+  :root[data-theme] #frame { padding: 6px; }
+  :root[data-theme="legend"] #frame, :root[data-theme="terminal"] #frame { padding: 0; }
+
+  /* the board scrolls; the grid becomes a column */
+  :root[data-theme] #board { display: block; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, currentColor 30%, transparent) transparent; --fs: 15px; }
+  :root[data-theme] #board .grid { display: flex; flex-direction: column; height: auto; overflow: visible; }
+  :root[data-theme] #board .blk { flex: none; }
+  :root[data-theme] #board .blk.unplaced { display: none; }
+  :root[data-theme] #board .blk-body { flex: none; overflow-x: auto; overflow-y: hidden; }
+  :root[data-theme] #board .board-blank { padding: 3em 0; }
+
+  /* parts that fill their cell on the wide board get a height of their own */
+  :root[data-theme] #board :is(.blk-mon, .blk-flow, .blk-image, .blk-svg, .blk-html, .blk-thread) { height: clamp(220px, 48vh, 420px); }
+  :root[data-theme] #board :is(.blk-metric, .blk-digits, .blk-timer, .blk-lamp, .blk-meter, .blk-bullet, .blk-ticker) { height: clamp(140px, 26vh, 220px); }
+  :root[data-theme] #board :is(.blk-lamps, .blk-stages, .blk-livetable, .blk-tank) { height: clamp(180px, 34vh, 320px); }
+  :root[data-theme] #board :is(.blk-mon, .blk-flow, .blk-image, .blk-svg, .blk-html, .blk-thread) .blk-body { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+
+  /* head: title on its own line, status and meta below it */
+  :root[data-theme] .board-head { flex-wrap: wrap; align-items: flex-start; gap: .4em 1em; }
+  :root[data-theme] .bh-main { flex: 1 1 100%; }
+  :root[data-theme] .chalk-title { font-size: 22px; white-space: normal; }
+  :root[data-theme] .bh-side { flex: 1 1 100%; flex-direction: row; flex-wrap: wrap; align-items: center; min-width: 0; }
+  :root[data-theme] .bh-meta { white-space: normal; }
+
+  /* board tabs scroll sideways instead of squeezing */
+  :root[data-theme] #plates { overflow-x: auto; scrollbar-width: none; padding-inline: 6px; }
+  :root[data-theme] #plates .plate { flex: none; }
+
+  /* ledge: page ribbons get a row of their own (scrolling sideways), the buttons sit below them;
+     no info line or decoration */
+  :root[data-theme] #ledge { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; height: auto; gap: 0 6px; padding: 0 8px; margin-inline: 0; font-size: 12.5px; }
+  :root[data-theme] .chalks, :root[data-theme] .ledge-info { display: none; }
+  :root[data-theme] .ledge-side { grid-row: 2; min-height: 44px; gap: 6px; }
+  :root[data-theme] .ledge-side.right { grid-column: 2; }
+  :root[data-theme] .ledge-btn { padding: 5px 8px; }
+  :root[data-theme] #pages { grid-column: 1 / -1; grid-row: 1; justify-self: center; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  :root[data-theme] .page-tab { flex: none; max-width: 40vw; }
+
+  /* the message drawer takes the screen less a margin */
+  :root[data-theme] #drawer { top: 8px; bottom: 8px; inset-inline: 8px; width: auto; }
+}
