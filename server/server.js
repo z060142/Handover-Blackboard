@@ -98,6 +98,7 @@ const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
   '.ico': 'image/x-icon', '.json': 'application/json', '.md': 'text/markdown; charset=utf-8', '.woff2': 'font/woff2',
+  '.webmanifest': 'application/manifest+json',
 };
 
 function send(res, status, obj, headers = {}) {
@@ -151,11 +152,14 @@ function servePage(res, file) {
   });
 }
 
-// Reject DNS-rebinding hosts and cross-site browser requests.
+// Reject DNS-rebinding hosts and cross-site browser requests. BLACKBOARD_ALLOWED_HOSTS (comma-separated)
+// adds host names of your own, e.g. a reverse proxy that serves the board over HTTPS to a phone (a web
+// app installs only from HTTPS or localhost); the proxy must pass the original Host header on.
+const EXTRA_HOSTS = String(process.env.BLACKBOARD_ALLOWED_HOSTS || '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
 function allowedHost(req) {
   if (HOST !== '127.0.0.1' && HOST !== 'localhost') return true;
-  const h = String(req.headers.host || '').replace(/:\d+$/, '');
-  return ['127.0.0.1', 'localhost', '[::1]'].includes(h);
+  const h = String(req.headers.host || '').replace(/:\d+$/, '').toLowerCase();
+  return ['127.0.0.1', 'localhost', '[::1]', ...EXTRA_HOSTS].includes(h);
 }
 function crossSite(req) {
   const o = req.headers.origin;

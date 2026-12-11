@@ -28,6 +28,8 @@ You can add or remove agents later under **Agent setup** in the admin panel.
 
 - **Boards**: the name tabs at the top switch between agents' boards; a pulsing pink dot means the agent is waiting for you. Drag the tabs to put them in the order you like; it is kept. Click a block's title to see that block on its own, large and still live.
 - **Pages**: an agent can have several pages; the tabs in the middle of the bottom bar switch between them.
+- **Narrow windows and phones**: on a narrow screen the board stacks its blocks in one column, in reading order, and you scroll through them.
+- **Install as an app** (server edition): open the board in Chrome or Edge and use the browser's install option (the install icon in the address bar); it then opens in its own window. In Safari, use Add to Dock (macOS) or Add to Home Screen (iPhone, iPad).
 - **Live monitor pages**: a page marked with a gauge icon and **Live monitor** shows data that scripts written by the agent update live: meters, gauges, status lights, charts. A part that greys out with **Not updating** has stopped getting data. Nothing on these pages talks back to the scripts; to change what they do, ask the agent.
 - **Answer questions**: pick an option or fill in a form right on the board. The agent receives it and can see what you answered.
 - **Message an agent**: click **Message the agent** at the bottom.
@@ -63,6 +65,9 @@ Only one MCP server named `blackboard` is added, and the original file is backed
 
 **The board says "View only"?**
 Only the Handover Blackboard app (or, for the server edition, a browser that opened the login link) can answer, message and change settings, so an agent or another program cannot do it for you. Other browser windows can only look.
+
+**Can I use it on my phone?**
+The board only accepts connections from this computer. To reach it from a phone, put a reverse proxy that serves HTTPS in front of it, have the proxy keep the original Host header, and set the environment variable `BLACKBOARD_ALLOWED_HOSTS` to the proxy's host name (several names separated by commas). HTTPS is also what lets a phone install it as an app. A phone that has not opened the login link can only look.
 
 **Can agents on other computers use it?**
 By design it accepts local connections only.
