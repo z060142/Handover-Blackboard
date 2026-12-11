@@ -490,12 +490,21 @@ iframe.html-frame { flex: 1; width: 100%; min-height: 0; border: 0; background: 
 .blk.has-pop > .popup-btn { position: absolute; top: .4em; inset-inline-end: .5em; z-index: 2; float: none; font-size: .8em; }
 .popup { min-width: min(560px, 88vw); background: radial-gradient(ellipse at 50% 40%, var(--slate), var(--slate-deep)); border-radius: 8px; padding: 1.1em 1.4em 1.3em; border: 8px solid var(--wood); }
 .popup-title { margin: 0 0 .6em; font-size: 1.3em; color: var(--accent); }
-.popup-html { width: min(1000px, 90vw); display: flex; flex-direction: column; }
-iframe.popup-frame { height: 72vh; flex: none; }
+.popup-html { display: flex; flex-direction: column; }
+iframe.popup-frame { flex: 1; min-height: 0; }
 
 /* ---------- modal ---------- */
-#modal { position: fixed; inset: 0; z-index: 30; background: var(--veil); display: grid; place-items: center; padding: 4vh 4vw; }
-.modal-inner { max-width: min(1100px, 92vw); max-height: 90vh; overflow: auto; font-size: clamp(14px, 1.15vw, 19px); }
+#modal, #focus { position: fixed; inset: 0; z-index: 30; background: var(--veil); display: grid; place-items: center; padding: 4vh 4vw; }
+#focus { z-index: 28; } /* under #modal: a block's popup opens over it */
+#board .blk-title { cursor: zoom-in; }
+/* Dialogs use the screen less the 4% margin above. Text grows with its content up to that height (and a
+   readable width); agent HTML popups and, in the focus view, charts, lights, frames and diagrams fill it. */
+.modal-inner { max-width: min(1100px, 92vw); max-height: 92vh; overflow: auto; font-size: clamp(14px, 1.15vw, 19px); }
+.focus-inner { width: min(1100px, 92vw); }
+.focus-inner .blk-title { white-space: normal; }
+.modal-inner:has(> .popup-html), .focus-inner.fill { width: 92vw; max-width: 92vw; height: 92vh; display: flex; flex-direction: column; }
+.modal-inner:has(> .popup-html) > .popup-html, .focus-inner.fill > .blk { flex: 1; min-height: 0; }
+.focus-inner.fill .blk-body { overflow: hidden; }
 .modal-inner .blk { background: radial-gradient(ellipse at 50% 40%, var(--slate), var(--slate-deep)); border-radius: 8px; padding: 1.2em 1.4em; border: 8px solid var(--wood); }
 .modal-inner .blk-body { overflow: visible; }
 .modal-hint { color: var(--veil-fg); font-size: 13px; margin: 0 0 8px; text-shadow: none; }

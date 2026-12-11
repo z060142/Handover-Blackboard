@@ -60,7 +60,6 @@
   "viewer.thread.earlier": "이전 메시지 {n}개 더 보기",
   "viewer.thread.all": "메시지 {n}개, 클릭하여 보기",
   "viewer.thread.readAll": "⋯ 전체 보기",
-  "viewer.modal.fullHint": "전체 내용(읽기 전용, Esc 또는 배경 클릭으로 닫기)",
   "viewer.modal.closeHint": "Esc 또는 배경 클릭으로 닫기",
   "viewer.toast.sent": "에이전트에게 보냈습니다",
   "viewer.drawer.title": "메시지",

@@ -75,7 +75,6 @@
     "other": "{n} zpráv – kliknutím zobrazíte"
   },
   "viewer.thread.readAll": "⋯ Celá zpráva",
-  "viewer.modal.fullHint": "Celý obsah (jen pro čtení; zavřete klávesou Esc nebo kliknutím na pozadí)",
   "viewer.modal.closeHint": "Zavřete klávesou Esc nebo kliknutím na pozadí",
   "viewer.toast.sent": "Odesláno agentovi",
   "viewer.drawer.title": "Zprávy",

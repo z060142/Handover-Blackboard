@@ -81,7 +81,6 @@
     "other": "{n} رسالة — انقر للعرض"
   },
   "viewer.thread.readAll": "⋯ قراءة الكل",
-  "viewer.modal.fullHint": "المحتوى الكامل (للقراءة فقط — اضغط Esc أو انقر على الخلفية للإغلاق)",
   "viewer.modal.closeHint": "اضغط Esc أو انقر على الخلفية للإغلاق",
   "viewer.toast.sent": "أُرسل إلى الوكيل",
   "viewer.drawer.title": "الرسائل",

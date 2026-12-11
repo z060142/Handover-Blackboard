@@ -70,7 +70,6 @@
     "other": "{n} wiadomości – kliknij, aby zobaczyć"
   },
   "viewer.thread.readAll": "⋯ Pokaż całość",
-  "viewer.modal.fullHint": "Pełna treść (tylko do odczytu – naciśnij Esc lub kliknij tło, aby zamknąć)",
   "viewer.modal.closeHint": "Naciśnij Esc lub kliknij tło, aby zamknąć",
   "viewer.toast.sent": "Wysłano do agenta",
   "viewer.drawer.title": "Wiadomości",

@@ -69,7 +69,6 @@
     "other": "{n} Nachrichten – zum Anzeigen klicken"
   },
   "viewer.thread.readAll": "⋯ Weiterlesen",
-  "viewer.modal.fullHint": "Vollständiger Inhalt (nur zur Ansicht – mit Esc oder Klick auf den Hintergrund schließen)",
   "viewer.modal.closeHint": "Mit Esc oder Klick auf den Hintergrund schließen",
   "viewer.toast.sent": "An den Agenten gesendet",
   "viewer.drawer.title": "Nachrichten",

@@ -69,7 +69,6 @@
     "other": "{n} messages — click to view"
   },
   "viewer.thread.readAll": "⋯ Read all",
-  "viewer.modal.fullHint": "Full content (read-only — press Esc or click the backdrop to close)",
   "viewer.modal.closeHint": "Press Esc or click the backdrop to close",
   "viewer.toast.sent": "Sent to the agent",
   "viewer.drawer.title": "Messages",
