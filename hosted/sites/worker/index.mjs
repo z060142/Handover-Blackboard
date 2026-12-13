@@ -210,6 +210,19 @@ async function waitForInbox(db, snapshot, board, req, url, messages, signal) {
   return snapshot;
 }
 
+// The theme the owner picked (settings.json in D1), so a page arrives with it already on <html> and does
+// not flash the default look first. The local server does the same (servePage in server/server.js).
+async function savedTheme(env) {
+  try {
+    const { results } = await stateSession(env.DB).prepare(
+      'SELECT contents FROM blackboard_files WHERE namespace = ? AND filename = ? ORDER BY part',
+    ).bind('owner', dataDir + '/settings.json').all();
+    if (!results.length) return null;
+    const theme = JSON.parse(Buffer.from(results.map(row => row.contents).join(''), 'base64').toString()).theme;
+    return /^[a-z]+$/.test(theme ?? '') ? theme : null;
+  } catch { return null; }
+}
+
 async function publicAsset(request, url, env) {
   const asset = url.pathname.match(/^\/assets\/[A-Za-z0-9_-]+\/[a-f0-9]{16}\.(png|jpg|gif|webp|svg)$/);
   if (asset) {
@@ -237,7 +250,12 @@ async function publicAsset(request, url, env) {
   if (pathname === '/agent-setup.html') {
     for (const [name, value] of Object.entries(setupHeaders)) headers.set(name, value);
   }
-  return new Response(request.method === 'HEAD' ? null : Buffer.from(staticAssets[pathname], 'base64'), { headers });
+  let body = Buffer.from(staticAssets[pathname], 'base64');
+  if (extension === '.html' && pathname !== '/agent-setup.html') {
+    const theme = await savedTheme(env);
+    if (theme) body = Buffer.from(body.toString().replace(/<html(?=[\s>])/i, `<html data-theme="${theme}"`));
+  }
+  return new Response(request.method === 'HEAD' ? null : body, { headers });
 }
 
 async function handle(request, env, context) {

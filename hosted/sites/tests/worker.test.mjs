@@ -360,3 +360,14 @@ test('the setup page and its translations are served', async () => {
   }
   assert.match(script, /from '\/i18n\.js'/);
 });
+
+test('pages arrive with the saved theme already on <html>', async () => {
+  const { request } = fixture();
+  assert.match(await (await request('/')).text(), /<html lang="[^"]*">/);
+  const saved = await request('/api/admin/settings', { theme: 'notes' }, { headers: { origin } });
+  assert.equal((await saved.json()).settings.theme, 'notes');
+  for (const page of ['/', '/admin.html', '/preview.html']) {
+    assert.match(await (await request(page)).text(), /<html data-theme="notes"/, page);
+  }
+  assert.doesNotMatch(await (await request('/agent-setup')).text(), /data-theme/);
+});
