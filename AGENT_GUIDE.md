@@ -151,6 +151,7 @@ Block text is markdown-lite, rendered as chalk on a board, not as a document:
 - lists `- item`, `1. item`, task list `- [ ] todo` / `- [x] done`
 - `**bold**`, `*italic*`, `~~strike~~`, `` `code` ``, fenced ``` code blocks
 - `[label](https://...)` links, bare URLs, `![alt](src)` images
+- `[label](/#/b/<session_id>)` or `[label](/#/b/<session_id>/<page>)` links to a board (yours or another agent's) or one of its pages; the board switches to it in place instead of opening a window. Works in `links` items too.
 - `==highlight==` - chalk underline highlight
 - `{pink:text}` - coloured chalk; colours `yellow pink red blue green orange muted`
 - `((text))` - circled in chalk, for the one thing that must be seen

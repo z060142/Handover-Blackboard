@@ -50,7 +50,9 @@ async function loadList(r = null) {
   setTheme(r.theme);
   const visible = visibleList();
   if (!state.current || !state.list.some((b) => b.session_id === state.current)) {
-    const fromHash = sidFromHash();
+    const route = parseRoute(location.hash);
+    const fromHash = route && route.sid;
+    if (route && route.page) state.page.set(route.sid, route.page);
     const last = localStorage.getItem('hb.current');
     const pick = (fromHash && state.list.find((b) => b.session_id === fromHash))
       || visible.find((b) => b.session_id === last) || visible[0];
@@ -68,7 +70,7 @@ async function loadBoard(sid) {
     forgetChanged(state.boards.get(sid), nb);
     state.boards.set(sid, nb);
   } catch { state.boards.delete(sid); }
-  if (sid === state.current) { markSeen(sid); renderBoard(); }
+  if (sid === state.current) { markSeen(sid); renderBoard(); writeRoute(); }
   renderPlates();
 }
 
@@ -96,7 +98,30 @@ function curPage(b) {
 const pkey = () => { const b = state.boards.get(state.current); const pg = curPage(b); return `${state.current}#${pg ? pg.id : ''}`; };
 
 function visibleList() { return state.list.filter((b) => !!b.archived === state.showArchived); }
-function sidFromHash() { const m = location.hash.match(/^#\/b\/(.+)$/); return m ? decodeURIComponent(m[1]) : null; }
+// The address of a board, and optionally one of its pages: #/b/<session id>[/<page id>].
+function parseRoute(hash) {
+  const m = String(hash).match(/^#\/b\/([^/]+)(?:\/([A-Za-z][A-Za-z0-9_-]{0,23}))?$/);
+  if (!m) return null;
+  try { return { sid: decodeURIComponent(m[1]), page: m[2] || null }; } catch { return null; }
+}
+function sidFromHash() { const r = parseRoute(location.hash); return r ? r.sid : null; }
+// Keeps the address bar on the board and page you are looking at, so the address can be copied.
+function writeRoute() {
+  const b = state.boards.get(state.current);
+  const pg = curPage(b);
+  const page = b && pg && pg !== b.pages[0] ? `/${pg.id}` : '';
+  history.replaceState(null, '', `#/b/${encodeURIComponent(state.current)}${page}`);
+}
+// Open a board (and page) of this blackboard in place.
+function goTo(sid, page) {
+  if (page) {
+    state.page.set(sid, page);
+    localStorage.setItem('hb.pages', JSON.stringify(Object.fromEntries(state.page)));
+  }
+  if (sid !== state.current) { select(sid); return; }
+  const b = state.boards.get(sid);
+  if (b && page && b.pages.some((p) => p.id === page)) { markSeen(sid); renderBoard(); writeRoute(); }
+}
 
 function markSeen(sid) {
   const b = state.boards.get(sid);
@@ -122,7 +147,7 @@ function select(sid) {
   if (sid === state.current) return;
   state.current = sid;
   localStorage.setItem('hb.current', sid);
-  history.replaceState(null, '', `#/b/${encodeURIComponent(sid)}`);
+  writeRoute();
   closeDrawer();
   renderPlates();
   if (state.boards.has(sid)) { markSeen(sid); renderBoard(); }
@@ -466,6 +491,7 @@ function selectPage(id) {
   localStorage.setItem('hb.pages', JSON.stringify(Object.fromEntries(state.page)));
   markSeen(b.session_id);
   renderBoard();
+  writeRoute();
 }
 $('#pages').addEventListener('click', (e) => {
   const t = e.target.closest('.page-tab');
@@ -911,7 +937,29 @@ addEventListener('keydown', (e) => {
     if (n) select(n.session_id);
   }
 });
-addEventListener('hashchange', () => { const s = sidFromHash(); if (s && s !== state.current) select(s); });
+addEventListener('hashchange', () => { const r = parseRoute(location.hash); if (r) goTo(r.sid, r.page); });
+
+// A link to this blackboard (another board, or a page of one) switches to it here instead of opening a
+// new window. localhost and 127.0.0.1 on the same port count as here: agents may write either.
+// Ctrl/Cmd/Shift-click and the middle button still open it elsewhere, as browsers usually do.
+const LOOPBACK = ['localhost', '127.0.0.1', '[::1]'];
+function ownRoute(a) {
+  let u;
+  try { u = new URL(a.getAttribute('href'), location.href); } catch { return null; }
+  const here = u.origin === location.origin
+    || (LOOPBACK.includes(u.hostname) && LOOPBACK.includes(location.hostname) && u.port === location.port && u.protocol === location.protocol);
+  if (!here || !['/', '/index.html'].includes(u.pathname)) return null;
+  return parseRoute(u.hash);
+}
+document.addEventListener('click', (e) => {
+  if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  const a = e.target.closest && e.target.closest('a[href]');
+  const r = a && ownRoute(a);
+  if (!r) return;
+  e.preventDefault();
+  closeFocus();
+  goTo(r.sid, r.page);
+});
 
 setInterval(() => {
   document.querySelectorAll('[data-rel]').forEach((el) => { el.textContent = relTime(el.dataset.rel); });
