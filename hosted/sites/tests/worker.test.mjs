@@ -112,7 +112,7 @@ test('the served homepage selects an existing board and refreshes it when the re
       return response.json();
     },
     $: () => ({}), setTheme() {}, visibleList: () => state.list.filter(board => !board.archived),
-    sidFromHash: () => null, localStorage: { getItem: () => null, setItem() {} },
+    sidFromHash: () => null, parseRoute: () => null, location: { hash: '' }, localStorage: { getItem: () => null, setItem() {} },
     history: { replaceState() {} }, renderPlates() {}, renderBoard() {},
     loadBoard: async sid => { displayed.push(await (await request('/api/boards/' + sid)).json()); },
     setConn: value => connectionStates.push(value), notifyChanges() {},
