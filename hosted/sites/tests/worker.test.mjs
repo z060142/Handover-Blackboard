@@ -1,0 +1,362 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import test from 'node:test';
+import vm from 'node:vm';
+import worker from '../dist/server/index.js';
+
+const origin = 'https://blackboard.example';
+const identity = 'oai-authenticated-user-id';
+const protocol = 'io.modelcontextprotocol/protocolVersion';
+
+function fixture() {
+  const sql = new DatabaseSync(':memory:');
+  sql.exec(readFileSync(new URL('../drizzle/0000_blackboard.sql', import.meta.url), 'utf8'));
+  const objects = new Map();
+  const env = {
+    HB_SITES_AUTHORIZATION: 'Bearer test-only-sites-credential',
+    HB_MCP_TOKEN: 'test-only-agent-token-with-at-least-32-characters',
+    DB: {
+      withSession() { return this; },
+      prepare(query) {
+        const statement = sql.prepare(query);
+        return {
+          bind(...args) {
+            return {
+              first: () => statement.get(...args),
+              all: () => ({ results: statement.all(...args) }),
+              run: () => ({ meta: statement.run(...args) }),
+            };
+          },
+        };
+      },
+      batch(statements) {
+        sql.exec('BEGIN');
+        try {
+          const results = statements.map(statement => statement.run());
+          sql.exec('COMMIT');
+          return results;
+        } catch (error) {
+          sql.exec('ROLLBACK');
+          throw error;
+        }
+      },
+    },
+    BUCKET: {
+      async put(key, bytes) { objects.set(key, Buffer.from(bytes)); },
+      async delete(keys) { for (const key of keys) objects.delete(key); },
+      async get(key) { return objects.has(key) ? { body: objects.get(key) } : null; },
+    },
+  };
+  const ctx = { waitUntil(promise) { void promise; } };
+  async function request(path, data, opts = {}) {
+    const signedIn = opts.signedIn ?? true;
+    const headers = new Headers(opts.headers);
+    if (signedIn) headers.set(identity, 'owner-test');
+    if (data !== undefined) headers.set('content-type', 'application/json');
+    return worker.fetch(new Request(origin + path, {
+      method: opts.method ?? (data === undefined ? 'GET' : 'POST'),
+      headers, body: data === undefined ? undefined : JSON.stringify(data),
+    }), env, ctx);
+  }
+  async function rpc(method, params = {}, signedIn = true) {
+    const response = await request('/mcp', {
+      jsonrpc: '2.0', id: 1, method, params: { _meta: { [protocol]: '2026-07-28' }, ...params },
+    }, { signedIn });
+    return { status: response.status, ...(await response.json()) };
+  }
+  async function tool(name, args) {
+    const reply = await rpc('tools/call', { name, arguments: args });
+    assert.equal(reply.status, 200, JSON.stringify(reply));
+    assert.equal(reply.result.isError, undefined, JSON.stringify(reply));
+    return JSON.parse(reply.result.content[0].text);
+  }
+  return { request, rpc, tool, env };
+}
+
+test('private website and MCP metadata enforce their access boundaries', async () => {
+  const { request, rpc } = fixture();
+  assert.equal((await request('/', undefined, { signedIn: false })).status, 302);
+  assert.equal((await request('/api/boards', undefined, { signedIn: false })).status, 401);
+  const page = await request('/');
+  assert.match(await page.text(), /Handover Blackboard/);
+  const list = await (await request('/api/boards')).json();
+  assert.equal(list.features.live, 'poll');
+  assert.equal(list.features.setup_url, '/agent-setup');
+  assert.deepEqual((await rpc('server/discover', {}, false)).result.supportedVersions, ['2026-07-28']);
+  const tools = (await rpc('tools/list', {}, false)).result.tools;
+  assert.ok(tools.find(tool => tool.name === 'set_board').inputSchema.required.includes('session_id'));
+  assert.equal((await rpc('tools/call', { name: 'register', arguments: { session_id: 'x', name: 'X' } }, false)).status, 401);
+});
+
+test('the served homepage selects an existing board and refreshes it when the revision changes', async () => {
+  const { request, tool } = fixture();
+  await tool('register', { session_id: 'duet-homepage', name: 'Claude Duet' });
+  await tool('set_board', {
+    session_id: 'duet-homepage', title: '首頁測試', status: 'working',
+    blocks: [{ id: 'progress', type: 'text', text: '第一版' }],
+  });
+  const script = await (await request('/app.js')).text();
+  // Execute the actual generated polling and list-selection code. Only names
+  // that the generated app imports are available as language-module bindings.
+  const languageImports = script.match(/import \{([^}]+)\} from '\.\/i18n\.js'/)[1].split(',').map(name => name.trim());
+  const state = { list: [], current: null, showArchived: false };
+  const displayed = [];
+  const connectionStates = [];
+  const languageSettings = [];
+  const sandbox = {
+    state, document: { hidden: false }, setTimeout() {},
+    api: async path => {
+      const response = await request(path);
+      assert.equal(response.status, 200);
+      return response.json();
+    },
+    $: () => ({}), setTheme() {}, visibleList: () => state.list.filter(board => !board.archived),
+    sidFromHash: () => null, localStorage: { getItem: () => null, setItem() {} },
+    history: { replaceState() {} }, renderPlates() {}, renderBoard() {},
+    loadBoard: async sid => { displayed.push(await (await request('/api/boards/' + sid)).json()); },
+    setConn: value => connectionStates.push(value), notifyChanges() {},
+  };
+  for (const name of languageImports) sandbox[name] = name === 'setLang'
+    ? async setting => languageSettings.push(setting) : () => {};
+  const context = vm.createContext(sandbox);
+  const listCode = script.slice(script.indexOf('async function loadList('), script.indexOf('async function loadBoard('));
+  const pollingCode = script.slice(script.indexOf('let lastRevision = null;'), script.indexOf('\nfunction stream()'));
+  assert.ok(pollingCode.startsWith('let lastRevision'), 'the polling code of app.js was not found');
+  vm.runInContext(listCode + '\n' + pollingCode, context);
+  await vm.runInContext('poll()', context);
+  assert.equal(state.current, 'duet-homepage');
+  assert.equal(displayed[0]?.pages[0].doc.title, '首頁測試');
+  assert.equal(displayed[0]?.pages[0].doc.blocks[0].md, '第一版');
+  assert.ok(languageSettings.length > 0);
+  assert.ok(!connectionStates.includes('off'));
+  await vm.runInContext('poll()', context);
+  assert.equal(displayed.length, 1, 'unchanged data should not redraw');
+  await tool('patch_board', {
+    session_id: 'duet-homepage', upsert: [{ id: 'progress', type: 'text', text: '第二版' }],
+  });
+  await vm.runInContext('poll()', context);
+  assert.equal(displayed.length, 2);
+  assert.equal(displayed[1].pages[0].doc.blocks[0].md, '第二版');
+});
+
+test('private PWA metadata and all install icons are served with the correct types and dimensions', async () => {
+  const { request } = fixture();
+  const html = await (await request('/')).text();
+  assert.match(html, /rel="manifest"[^>]+crossorigin="use-credentials"/);
+  assert.match(html, /rel="apple-touch-icon"/);
+  assert.match(html, /href="responsive\.css"/);
+  const response = await request('/manifest.webmanifest');
+  assert.equal(response.headers.get('content-type'), 'application/manifest+json');
+  assert.match(response.headers.get('cache-control'), /private/);
+  const manifest = await response.json();
+  assert.equal(manifest.start_url, '/');
+  assert.equal(manifest.scope, '/');
+  assert.equal(manifest.display, 'standalone');
+  const icons = [...manifest.icons, { src: 'icons/apple-touch-icon.png', sizes: '180x180' }];
+  for (const icon of icons) {
+    const path = '/' + icon.src;
+    const response = await request(path);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type'), 'image/png');
+    const png = Buffer.from(await response.arrayBuffer());
+    assert.equal(png.subarray(1, 4).toString(), 'PNG');
+    assert.equal(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, icon.sizes);
+    assert.equal((await request(path, undefined, { signedIn: false })).status, 401);
+  }
+  assert.equal((await request('/manifest.webmanifest', undefined, { signedIn: false })).status, 401);
+});
+
+test('mobile rendering follows named grid reading order and supplies the stacked-layout stylesheet', async () => {
+  const { request } = fixture();
+  const app = await (await request('/app.js')).text();
+  const renderer = await (await request('/render.js')).text();
+  const cssResponse = await request('/responsive.css');
+  assert.equal(cssResponse.status, 200);
+  assert.match(cssResponse.headers.get('content-type'), /text\/css/);
+  const css = await cssResponse.text();
+  assert.match(css, /@media \(max-width: 720px\), \(max-height: 500px\)/);
+  assert.match(css, /flex-direction: column/);
+  assert.match(css, /overflow-y: auto/);
+  assert.match(app, /if \(NARROW.matches\) \{ fitStacked\(\); return; \}/);
+  const context = vm.createContext({
+    R: { text: block => block.md }, MONITOR_RENDERERS: {}, MONITOR_TYPES: [],
+    esc: value => String(value), inline: value => value, t: value => value,
+  });
+  const orderCode = app.slice(app.indexOf('function readingOrder('), app.indexOf('\nfunction renderBoard('));
+  const renderCode = renderer.slice(renderer.indexOf('export function blockHtml(')).replace('export function', 'function');
+  vm.runInContext(orderCode + '\n' + renderCode, context);
+  const order = vm.runInContext('readingOrder({layout:{areas:["summary summary side", "details details side", ". footer footer"]}})', context);
+  assert.deepEqual(Array.from(order, ([key, value]) => [key, value]), [['summary', 0], ['side', 1], ['details', 2], ['footer', 3]]);
+  context.ctx = { useAreas: true, order };
+  const placed = vm.runInContext('blockHtml({id:"details", type:"text", md:"內容"}, ctx)', context);
+  assert.match(placed, /grid-area:details;order:2/);
+  assert.doesNotMatch(placed, /unplaced/);
+  assert.match(vm.runInContext('blockHtml({id:"hidden", type:"text", md:"內容"}, ctx)', context), /unplaced/);
+  assert.equal(vm.runInContext('readingOrder({})', context), null);
+});
+
+test('Codex updates a board, the browser replies, and the inbox survives requests', async () => {
+  const { request, tool } = fixture();
+  const session_id = 'codex-thread';
+  const registration = await tool('register', { session_id, name: 'Codex' });
+  assert.equal(registration.url, origin + '/#/b/' + session_id);
+  assert.equal(registration.token, undefined);
+  await tool('set_board', {
+    session_id, title: '交接測試', status: 'waiting', layout: { areas: ['progress'] },
+    blocks: [{ id: 'progress', type: 'text', text: '處理中' }],
+  });
+  await tool('patch_board', { session_id, status: 'working' });
+  const board = await (await request('/api/boards/' + session_id)).json();
+  assert.equal(board.pages[0].doc.title, '交接測試');
+  assert.equal(board.pages[0].doc.status, 'working');
+  assert.equal((await request('/api/boards/' + session_id + '/messages', { text: '收到' }, {
+    headers: { origin: 'https://external.example' },
+  })).status, 403);
+  const inbox = tool('read_inbox', { session_id, wait_seconds: 3 });
+  await new Promise(resolve => setTimeout(resolve, 30));
+  assert.equal((await request('/api/boards/' + session_id + '/messages', { text: '收到' })).status, 200);
+  const events = (await inbox).events;
+  assert.equal(events[0].value.text, '收到');
+  assert.equal((await tool('read_inbox', { session_id })).count, 0);
+  const history = await (await request('/api/admin/boards/' + session_id + '/history')).json();
+  assert.equal(history.versions.length, 2);
+});
+
+test('concurrent writes retain both boards and attachments stay private', async () => {
+  const { request, tool } = fixture();
+  await Promise.all([
+    tool('register', { session_id: 'a', name: 'A' }),
+    tool('register', { session_id: 'b', name: 'B' }),
+  ]);
+  const { boards } = await (await request('/api/boards')).json();
+  assert.deepEqual(boards.map(board => board.session_id).sort(), ['a', 'b']);
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg"></svg>';
+  const result = await tool('attach_file', {
+    session_id: 'a', filename: 'test.svg', data_base64: Buffer.from(svg).toString('base64'),
+  });
+  assert.equal((await request(result.url, undefined, { signedIn: false })).status, 401);
+  const response = await request(result.url);
+  assert.equal(response.headers.get('content-security-policy').startsWith('sandbox;'), true);
+  assert.equal(await response.text(), svg);
+  assert.equal((await request('/api/admin/boards/a/delete', {})).status, 200);
+  assert.equal((await request(result.url)).status, 404);
+});
+
+test('a credentialed local Codex client writes to the same board store', async () => {
+  const { request } = fixture();
+  const discovery = { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25' } };
+  const registration = {
+    jsonrpc: '2.0', id: 2, method: 'tools/call',
+    params: { name: 'register', arguments: { session_id: 'local', name: 'Local Codex' } },
+  };
+  assert.equal((await request('/agent-mcp', discovery, { signedIn: false })).status, 401);
+  assert.equal((await request('/agent-mcp', registration, { headers: { 'x-hb-agent-token': 'incorrect' } })).status, 401);
+  const direct = { signedIn: false, headers: { authorization: 'Bearer test-only-agent-token-with-at-least-32-characters' } };
+  assert.equal((await request('/agent-mcp', discovery, direct)).status, 200);
+  assert.equal((await request('/agent-mcp', registration, direct)).status, 200);
+  const { boards } = await (await request('/api/boards')).json();
+  assert.equal(boards[0].session_id, 'local');
+  assert.equal((await request('/api/boards', undefined, direct)).status, 401);
+  const legacy = { signedIn: false, headers: { 'x-hb-agent-token': 'test-only-agent-token-with-at-least-32-characters' } };
+  assert.equal((await request('/agent-mcp', discovery, legacy)).status, 200);
+  const apiKey = { signedIn: false, headers: { 'x-api-key': 'test-only-agent-token-with-at-least-32-characters' } };
+  assert.equal((await request('/agent-mcp', discovery, apiKey)).status, 200);
+  const apiKeyRegistration = { ...registration, params: { ...registration.params, arguments: { session_id: 'duet-api-key', name: 'Claude Duet' } } };
+  assert.equal((await request('/agent-mcp', apiKeyRegistration, apiKey)).status, 200);
+  assert.ok((await (await request('/api/boards')).json()).boards.some(board => board.session_id === 'duet-api-key'));
+  assert.equal((await request('/api/boards', undefined, apiKey)).status, 401);
+  assert.equal((await request('/agent-mcp', discovery, {
+    ...legacy, headers: { ...legacy.headers, 'x-api-key': 'incorrect' },
+  })).status, 401);
+  assert.equal((await request('/agent-mcp', discovery, {
+    ...apiKey, headers: { ...apiKey.headers, authorization: 'Bearer incorrect' },
+  })).status, 401);
+  assert.equal((await request('/agent-mcp', discovery, {
+    ...apiKey, headers: { 'x-api-key': 'Bearer test-only-agent-token-with-at-least-32-characters' },
+  })).status, 401);
+  for (const authorization of ['Bearer incorrect', 'Basic test-only-agent-token-with-at-least-32-characters', 'Bearer', 'Bearer token extra']) {
+    assert.equal((await request('/agent-mcp', discovery, {
+      ...legacy, headers: { ...legacy.headers, authorization },
+    })).status, 401);
+  }
+  assert.equal((await request('/agent-mcp', discovery, {
+    signedIn: false, headers: { ...direct.headers, 'x-hb-agent-token': 'incorrect' },
+  })).status, 200);
+  assert.equal((await request('/agent-mcp', discovery, {
+    signedIn: false, headers: { authorization: direct.headers.authorization.replace('Bearer', 'bearer') },
+  })).status, 200);
+});
+
+test('the setup page is private, and only an owner action returns credentials', async () => {
+  const { request, env } = fixture();
+  const login = await request('/agent-setup', undefined, { signedIn: false });
+  assert.equal(new URL(login.headers.get('location')).searchParams.get('return_to'), '/agent-setup');
+  assert.equal((await (await request('/api/boards')).json()).features.setup_url, '/agent-setup');
+  const page = await request('/agent-setup');
+  assert.match(page.headers.get('cache-control'), /no-store/);
+  const html = await page.text();
+  assert.doesNotMatch(html, /test-only-/);
+  assert.match(html, /X-API-Key/);
+  assert.match(html, /OAI-Sites-Authorization/);
+  const setupScript = await (await request('/agent-setup.js')).text();
+  assert.match(setupScript, /bearer_token_env_var = "HB_MCP_TOKEN"/);
+  assert.match(setupScript, /Authorization: 'Bearer \$\{HB_MCP_TOKEN\}'/);
+  assert.doesNotMatch(setupScript, /X-HB-Agent-Token/);
+  assert.equal((await request('/api/agent-credentials', {} , { signedIn: false })).status, 401);
+  assert.equal((await request('/api/agent-credentials')).status, 405);
+  assert.equal((await request('/api/agent-credentials', {})).status, 403);
+  const sameOrigin = { headers: { origin } };
+  const credentials = await request('/api/agent-credentials', {}, sameOrigin);
+  assert.match(credentials.headers.get('cache-control'), /no-store/);
+  assert.deepEqual(await credentials.json(), {
+    HB_SITES_AUTHORIZATION: env.HB_SITES_AUTHORIZATION,
+    HB_MCP_TOKEN: env.HB_MCP_TOKEN,
+  });
+  delete env.HB_MCP_TOKEN;
+  assert.equal((await request('/api/agent-credentials', {}, sameOrigin)).status, 503);
+});
+
+test('the board server modules run unchanged, with the features of this host', async () => {
+  const { request, rpc, tool } = fixture();
+  // Stateless MCP: no session id handed out, the hosted note in the instructions.
+  const init = await request('/mcp', { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25' } });
+  assert.equal(init.headers.get('mcp-session-id'), null);
+  assert.match((await init.json()).result.instructions, /data_base64/);
+  assert.equal((await rpc('tools/call', { name: 'attach_file', arguments: { session_id: 'x', path: 'C:/x.png' } })).result.isError, true);
+  // Admin: host facts and features; the wake switch cannot be turned on here.
+  const status = await (await request('/api/admin/status')).json();
+  assert.equal(status.node, 'Cloudflare Workers');
+  assert.equal(status.features.wake, false);
+  assert.equal(status.features.log, false);
+  const settings = await (await request('/api/admin/settings', { wake_agents: true, max_pages: 4 }, { headers: { origin } })).json();
+  assert.equal(settings.settings.wake_agents, false);
+  assert.equal(settings.settings.max_pages, 4);
+  assert.equal((await request('/api/admin/log')).status, 404);
+  assert.equal((await request('/api/stream')).status, 404);
+  // Monitor feeds: values pushed by a script without signing in are saved at once.
+  await tool('register', { session_id: 'mon', name: 'Monitor' });
+  await tool('set_board', { session_id: 'mon', page: 'cpu', page_title: 'CPU Monitor', page_kind: 'monitor', title: 'CPU', blocks: [{ id: 'g', type: 'metric', label: 'CPU', bind: 'cpu' }] });
+  const feed = await tool('monitor_feed', { session_id: 'mon', page: 'cpu' });
+  const before = (await (await request('/api/revision')).json()).revision;
+  const push = await request(new URL(feed.url).pathname, { cpu: 42 }, { signedIn: false, headers: { authorization: 'Bearer ' + feed.token } });
+  assert.equal(push.status, 200);
+  assert.notEqual((await (await request('/api/revision')).json()).revision, before);
+  const board = await (await request('/api/boards/mon')).json();
+  assert.equal(board.pages.find(page => page.id === 'cpu').feed.values.cpu.v, 42);
+  assert.deepEqual(board.pages.find(page => page.id === 'cpu').feed.history.cpu.map(([, v]) => v), [42]);
+});
+
+test('the setup page and its translations are served', async () => {
+  const { request } = fixture();
+  const html = await (await request('/agent-setup')).text();
+  const keys = [...html.matchAll(/data-i18n(?:-[a-z]+)?="([^"]+)"/g)].map(match => match[1]);
+  const script = await (await request('/agent-setup.js')).text();
+  keys.push(...[...script.matchAll(/\bt\('([^']+)'/g)].map(match => match[1]));
+  assert.ok(keys.length > 20);
+  for (const code of ['zh-TW', 'en']) {
+    const dictionary = await (await request(`/i18n/${code}.json`)).json();
+    for (const key of keys) assert.ok(dictionary[key], `${code} lacks ${key}`);
+  }
+  assert.match(script, /from '\/i18n\.js'/);
+});

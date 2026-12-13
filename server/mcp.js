@@ -205,15 +205,24 @@ class RpcError extends Error {
   constructor(code, message, data, http = 200) { super(message); this.code = code; this.data = data; this.http = http; }
 }
 
-function makeMcp({ store, ops, spec, guideFor, baseUrl }) {
+// stateless: for hosts that keep nothing between requests. No Mcp-Session-Id is handed out, only the
+// stateless protocol version is offered, and every board tool lists session_id as required.
+// note: one more line for the instructions, e.g. what differs on this host.
+function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note = '' }) {
   renderText = (t) => guideFor(t, null);
   const sessions = new Map(); // legacy mcp session id -> { sid, seen }
   const recent = new Map(); // board sid -> last tool call time (both eras), for "connected" status
+  const instructions = note ? `${INSTRUCTIONS}\n${note}` : INSTRUCTIONS;
+  const tools = !stateless ? TOOLS : TOOLS.map((tool) => (['register', 'get_spec'].includes(tool.name) ? tool : {
+    ...tool, inputSchema: { ...tool.inputSchema, required: ['session_id', ...(tool.inputSchema.required || [])] },
+  }));
 
-  setInterval(() => {
-    const now = Date.now();
-    for (const [k, s] of sessions) if (now - s.seen > SESSION_TTL) sessions.delete(k);
-  }, 3600 * 1000).unref();
+  if (!stateless) {
+    setInterval(() => {
+      const now = Date.now();
+      for (const [k, s] of sessions) if (now - s.seen > SESSION_TTL) sessions.delete(k);
+    }, 3600 * 1000).unref();
+  }
 
   const text = (obj) => ({ content: [{ type: 'text', text: typeof obj === 'string' ? obj : JSON.stringify(obj, null, 1) }] });
   const fail = (msg, details) => ({ ...text(details ? { error: msg, ...details } : { error: msg }), isError: true });
@@ -296,20 +305,20 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl }) {
           protocolVersion: LEGACY.includes(want) ? want : LEGACY[0],
           capabilities: capabilities(),
           serverInfo: SERVER_INFO,
-          instructions: INSTRUCTIONS,
+          instructions,
         };
       }
       case 'server/discover':
         return {
-          supportedVersions: ALL_VERSIONS,
+          supportedVersions: stateless ? MODERN : ALL_VERSIONS,
           capabilities: capabilities(),
           serverInfo: SERVER_INFO, // legacy-friendly copy; modern clients read _meta
-          instructions: INSTRUCTIONS,
+          instructions,
           _meta: { [`${META}serverInfo`]: SERVER_INFO },
           ...CACHE,
         };
       case 'ping': return {};
-      case 'tools/list': return { tools: TOOLS, ...CACHE };
+      case 'tools/list': return { tools, ...CACHE };
       case 'tools/call': {
         try {
           return await callTool(sess, params && params.name, params && params.arguments, params && params._meta);
@@ -420,7 +429,7 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl }) {
         sessId = crypto.randomUUID();
         ctx.sess = { sid: null, seen: Date.now() };
         sessions.set(sessId, ctx.sess);
-        headers['Mcp-Session-Id'] = sessId;
+        if (!stateless) headers['Mcp-Session-Id'] = sessId;
       },
     };
 

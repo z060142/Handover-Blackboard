@@ -68,7 +68,21 @@ async function refresh() {
   } catch (e) { toast(t('common.loadFailedWith', { error: e.message }), true); }
 }
 
+// Parts this host does not offer are hidden (see features in server/routes.js).
+function applyFeatures() {
+  const f = state.status.features || {};
+  const off = { agents: f.integrations === false, log: f.log === false };
+  for (const [tab, hide] of Object.entries(off)) $(`#tabs [data-tab="${tab}"]`).hidden = hide;
+  if (off[state.tab]) showTab('overview');
+  $('#wake-row').hidden = $('#wake-desc').hidden = f.wake === false;
+  $('#setup-panel').hidden = !f.setup_url;
+  if (f.setup_url) $('#setup-link').href = f.setup_url;
+  $('#mcp-panel').hidden = !!f.setup_url;
+  $('#rest-panel').hidden = f.agent_rest === false;
+}
+
 function renderAll() {
+  applyFeatures();
   renderOverview();
   renderBoards();
   renderAgentsIntro();
@@ -83,11 +97,25 @@ function renderAll() {
 let refreshT;
 const softRefresh = () => { clearTimeout(refreshT); refreshT = setTimeout(refresh, 150); };
 
-function connect() {
+// A live stream, or (on hosts that keep nothing running between requests) asking /api/revision.
+async function connect() {
+  let r = null;
+  try { r = await api('/api/boards'); } catch {}
+  if (r && r.features && r.features.live === 'poll') { poll(); return; }
   const es = new EventSource('/api/stream');
   es.onopen = () => { $('#conn').className = 'conn on'; refresh(); };
   es.onerror = () => { $('#conn').className = 'conn off'; };
   es.onmessage = softRefresh;
+}
+
+let lastRevision = null;
+async function poll() {
+  try {
+    const { revision } = await api('/api/revision');
+    $('#conn').className = 'conn on';
+    if (revision !== lastRevision) { lastRevision = revision; await refresh(); }
+  } catch { $('#conn').className = 'conn off'; }
+  finally { setTimeout(poll, 3000); }
 }
 
 // ---------- overview ----------

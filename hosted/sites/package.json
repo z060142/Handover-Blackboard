@@ -1,0 +1,10 @@
+{
+  "name": "handover-blackboard-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/worker.test.mjs"
+  },
+  "engines": { "node": ">=22.13.0" }
+}

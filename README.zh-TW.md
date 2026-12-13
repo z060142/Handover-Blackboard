@@ -18,6 +18,12 @@ Windows 若跳出「未知的發行者」，按「其他資訊 → 仍要執行�
 
 **純伺服器版**（任何裝了 Node 18 以上的系統都能用）：在同一頁下載 `Handover-Blackboard-Server-x.y.z.zip`，解壓後執行 `start.bat`（Windows）或 `start.sh`（macOS / Linux）。主控台會印出一個登入網址，用瀏覽器開啟它就能使用黑板；沒開過這個網址的瀏覽器只能看。資料存在腳本旁邊的 `data` 資料夾，每次啟動都會印出新的登入網址。
 
+**雲端版（ChatGPT Sites）**：一個只有你（用 ChatGPT 登入）能開的私人網站，任何裝置都能看，別台電腦的 agent 也能連。把這個 repo（網址、某個分支或壓縮檔都可以）交給 ChatGPT，對它說：
+
+> 閱讀這份 Handover Blackboard 原始碼裡的 hosted/sites/DEPLOY.md，用 @Sites 幫我部署。
+
+它會照 [hosted/sites/DEPLOY.md](hosted/sites/DEPLOY.md) 的步驟做；之後要更新網站，說同一句話就行。部署好後從「連接 Agent」設定你的 agent（空白黑板上的連結，或 管理 → 連線設定）。雲端版沒有喚醒 agent，也不能用檔案路徑附加圖片（[說明](hosted/sites/README.md)）。
+
 ## 讓 agent 用上黑板
 
 第一次開啟時會出現「Agent 整合」頁，在你用的 agent 上按「加入」（或一次「加入所有已安裝的 agent」），再重新啟動那些 agent 就好。
@@ -70,13 +76,14 @@ Windows 若跳出「未知的發行者」，按「其他資訊 → 仍要執行�
 黑板只接受這台電腦的連線。要從手機連，請在前面架一個提供 HTTPS 的反向代理，讓代理保留原本的 Host 標頭，並把環境變數 `BLACKBOARD_ALLOWED_HOSTS` 設成代理的主機名稱（多個用逗號分隔）。手機要安裝成 App 也需要 HTTPS。沒開過登入網址的手機只能看。
 
 **可以給別台電腦的 agent 用嗎？**
-預設只接受本機連線，這是刻意的。
+預設只接受本機連線，這是刻意的。要讓任何地方的 agent 都能用，請部署雲端版（見「安裝」）。
 
 ## 給開發者
 
 - Agent 端規格：[AGENT_GUIDE.md](AGENT_GUIDE.md)，MCP 位址 `http://127.0.0.1:7790/mcp`（MCP 2026-07-28，相容舊版，並以 Skills 擴充提供 `handover-blackboard` skill）。
 - 開發執行：`npm install` 後 `npm run app:debug`（使用 `data-debug/` 測試資料），打包：`npm run dist`。
 - 不要桌面視窗、只跑服務：`npm start`。打包伺服器版（zip，在 Windows 上還有安裝檔）：`npm run dist:server`。
+- ChatGPT Sites 雲端版：[hosted/sites/](hosted/sites/README.md)。它跑的是同一套伺服器模組（兩邊共用的路由在 `server/routes.js`）；`node hosted/sites/make-site.mjs` 會建置並測試它。
 - 翻譯在 `public/i18n/<code>.json`；`node scripts/check-i18n.mjs` 會檢查各語言的鍵是否一致。
 
 ## 授權

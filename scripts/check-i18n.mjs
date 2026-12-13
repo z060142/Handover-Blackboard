@@ -122,6 +122,8 @@ if (!only.length) {
   const sources = [
     ...fs.readdirSync(path.join(root, 'public')).filter((f) => /\.(js|html)$/.test(f)).map((f) => path.join(root, 'public', f)),
     ...fs.readdirSync(path.join(root, 'desktop')).filter((f) => f.endsWith('.js')).map((f) => path.join(root, 'desktop', f)),
+    // The setup page of the ChatGPT Sites edition uses the same dictionaries.
+    ...fs.readdirSync(path.join(root, 'hosted', 'sites', 'web')).filter((f) => /\.(js|html)$/.test(f)).map((f) => path.join(root, 'hosted', 'sites', 'web', f)),
   ];
   const used = new Set();
   const prefixes = new Set();

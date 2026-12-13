@@ -1,0 +1,311 @@
+// Handover Blackboard on ChatGPT Sites (a Cloudflare Worker with D1 and R2).
+// Each request loads the board state from D1, runs the board's own server modules (server/*.js,
+// unchanged, through the small require below) and saves what changed. Built into one file by
+// scripts/build.mjs, which also defines `upstream`, `upstreamPackage`, `staticAssets` and `skillFiles`.
+import { Buffer } from 'node:buffer';
+import nodeCrypto from 'node:crypto';
+import * as eventModule from 'node:events';
+import posixPath from 'node:path/posix';
+import { currentRevision, loadState, saveState, stateSession, virtualFiles } from './state.mjs';
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg',
+  '.gif': 'image/gif', '.webp': 'image/webp', '.woff2': 'font/woff2',
+  '.webmanifest': 'application/manifest+json',
+};
+const dataDir = '/data';
+// Sites adds this header once the owner has signed in with ChatGPT; it is the trust boundary.
+const ownerHeader = 'oai-authenticated-user-id';
+const legacyDirectHeader = 'x-hb-agent-token';
+const setupPage = '/agent-setup';
+const setupHeaders = {
+  'Cache-Control': 'private, no-store',
+  'Content-Security-Policy': "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+  'Referrer-Policy': 'no-referrer',
+  'X-Content-Type-Options': 'nosniff',
+};
+const startedAt = Date.now();
+const discovery = new Set(['server/discover', 'tools/list', 'initialize', 'ping']);
+// What this host offers; the pages show or hide parts by it (see server/routes.js).
+const features = {
+  live: 'poll', wake: false, log: false, integrations: false, local_paths: false, agent_rest: false, setup_url: setupPage,
+};
+const hostedNote = 'Hosted edition: attach images with data_base64 and filename (the server cannot read paths on your computer). read_inbox waits at most 20 seconds; call it again to keep waiting.';
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status, headers: { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' },
+  });
+}
+
+function modulesFor(fs) {
+  const modules = new Map(Object.entries({
+    crypto: nodeCrypto, fs, path: posixPath, events: eventModule, '../package.json': upstreamPackage,
+  }));
+  function require(name) {
+    if (!modules.has(name)) {
+      if (!Object.hasOwn(upstream, name)) throw new Error(`Unexpected upstream import: ${name}`);
+      const module = { exports: {} };
+      upstream[name](require, module, module.exports, '/app/server');
+      modules.set(name, module.exports);
+    }
+    return modules.get(name);
+  }
+  return require;
+}
+
+function makeBoard(snapshot, origin) {
+  const bundled = new Map(Object.entries(skillFiles).map(([name, contents]) => [name, Buffer.from(contents)]));
+  const fs = virtualFiles(snapshot.files, bundled);
+  const require = modulesFor(fs);
+  const storeModule = require('./store');
+  const opsModule = require('./ops');
+  const { renderGuide } = require('./guide');
+  const { makeRoutes, agentToken } = require('./routes');
+  const { OpError } = opsModule;
+  const store = new storeModule.Store(dataDir);
+  store.sync = true; // nothing runs after the response, so write at once
+  store.settings.wake_agents = false;
+  try {
+    const runtime = JSON.parse(fs.readFileSync('/data/runtime/state.json', 'utf8'));
+    store.render = new Map(runtime.render.map(([sid, entries]) => [sid, new Map(entries)]));
+    store.feedHist = new Map(runtime.feed.map(([key, entries]) => [key, new Map(entries)]));
+  } catch { /* New Site. */ }
+
+  const baseUrl = () => origin;
+  const ops = opsModule.makeOps(store, { baseUrl });
+  const attachFile = ops.attachFile;
+  ops.attachFile = (board, args) => {
+    if (args.path) throw new OpError(400, 'Use data_base64 and filename with the hosted board.');
+    return attachFile(board, args);
+  };
+  // Waiting happens in waitForInbox below, across fresh loads of the state.
+  const readInbox = ops.readInbox;
+  ops.readInbox = (board, args) => readInbox(board, { ...args, wait_seconds: 0 });
+  const guideFor = (text, board) => renderGuide(text, {
+    trust: store.trust(board), maxPages: board ? store.maxPages(board) : store.settings.max_pages,
+  });
+  const spec = board => guideFor(skillFiles['/app/AGENT_GUIDE.md'], board);
+  const mcp = require('./mcp').makeMcp({ store, ops, spec, guideFor, baseUrl, stateless: true, note: hostedNote });
+  const route = makeRoutes({
+    store, ops, mcp, spec, baseUrl, features, startedAt, dataDir,
+    waker: { notify() {} },
+    readBody: async req => req.body,
+    isUser: req => Boolean(req.headers[ownerHeader]) && !req.url.startsWith('/mcp'),
+    readOnlyMessage: 'Sign in to your ChatGPT account to use the board.',
+    crossSite: req => Boolean(req.headers.origin && req.headers.origin !== origin),
+    revision: () => snapshot.revision,
+    status: () => ({
+      pid: '—', node: 'Cloudflare Workers', electron: null, data_dir: 'D1 + R2', log_file: '—', viewers: 0, memory_mb: 0,
+    }),
+    fallback: () => { throw new OpError(404, 'not found'); },
+  });
+  const tokenBoard = req => store.bySessionToken(String(agentToken(req))) || null;
+
+  function persistRuntime() {
+    for (const [sid] of store.render) if (!store.boards.has(sid)) store.render.delete(sid);
+    if (!store.render.size && !store.feedHist.size) {
+      fs.rmSync('/data/runtime/state.json');
+      return;
+    }
+    fs.writeFileSync('/data/runtime/state.json', JSON.stringify({
+      render: [...store.render].map(([sid, pages]) => [sid, [...pages]]),
+      feed: [...store.feedHist].map(([key, values]) => [key, [...values]]),
+    }));
+  }
+  return { store, fs, route, persistRuntime, tokenBoard, OpError };
+}
+
+function responseAdapter() {
+  let status = 200;
+  let headers = {};
+  let bytes = null;
+  return {
+    writeHead(code, raw = {}) { status = code; headers = raw; return this; },
+    end(value) { bytes = value ?? null; return this; },
+    result(head) {
+      return new Response(head ? null : bytes, { status, headers: { ...headers, 'Cache-Control': 'no-store' } });
+    },
+  };
+}
+
+async function readRequest(request, limit) {
+  if (!request.body) return '';
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  let size = 0;
+  let body = '';
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return body + decoder.decode();
+      size += value.byteLength;
+      if (size > limit) {
+        await reader.cancel();
+        throw new RangeError('Request body too large');
+      }
+      body += decoder.decode(value, { stream: true });
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+function messagesFrom(body) {
+  try {
+    const value = JSON.parse(body);
+    return Array.isArray(value) ? value : [value];
+  } catch { return []; }
+}
+
+// The agent key for /agent-mcp. Claude connectors only send header names Claude accepts, so the key
+// comes as Authorization: Bearer or X-API-Key (X-HB-Agent-Token is the old name). An Authorization
+// header that is present wins even when it is wrong: a bad value never falls back to another header.
+function validAgentToken(request, expected) {
+  if (typeof expected !== 'string' || expected.length < 32) return false;
+  const authorization = request.headers.get('authorization');
+  const token = authorization !== null
+    ? /^Bearer[ \t]+(\S+)$/i.exec(authorization)?.[1] ?? ''
+    : request.headers.get('x-api-key') ?? request.headers.get(legacyDirectHeader) ?? '';
+  const supplied = Buffer.from(token);
+  const secret = Buffer.from(expected);
+  return supplied.byteLength === secret.byteLength && nodeCrypto.timingSafeEqual(supplied, secret);
+}
+
+function agentCredentials(request, origin, env) {
+  if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
+  if (request.headers.get('origin') !== origin) return json({ error: 'same-origin request required' }, 403);
+  const sitesToken = env.HB_SITES_AUTHORIZATION;
+  const mcpToken = env.HB_MCP_TOKEN;
+  if (!/^Bearer \S+$/.test(sitesToken ?? '') || typeof mcpToken !== 'string' || mcpToken.length < 32) {
+    return json({ error: 'credentials_unavailable' }, 503);
+  }
+  return json({ HB_SITES_AUTHORIZATION: sitesToken, HB_MCP_TOKEN: mcpToken });
+}
+
+async function waitForInbox(db, snapshot, board, req, url, messages, signal) {
+  let sid, wait;
+  if (req.url === '/mcp' && messages.length === 1) {
+    const message = messages[0];
+    if (message?.method !== 'tools/call' || message.params?.name !== 'read_inbox') return snapshot;
+    ({ session_id: sid, wait_seconds: wait } = message.params.arguments ?? {});
+  } else if (url.pathname === '/api/agent/inbox' && req.method === 'GET') {
+    sid = board.tokenBoard(req)?.session_id;
+    if (!sid) return snapshot;
+    wait = url.searchParams.get('wait');
+  } else {
+    return snapshot;
+  }
+  const deadline = Date.now() + Math.min(20, Math.max(0, Number(wait) || 0)) * 1000;
+  while (Date.now() < deadline && !signal.aborted) {
+    const target = typeof sid === 'string' && board.store.get(sid.trim());
+    if (!target || target.inbox.some(event => !event.read_at)) break;
+    await new Promise(resolve => setTimeout(resolve, 750));
+    if (await currentRevision(db) === snapshot.revision) continue;
+    snapshot = await loadState(db);
+    board = makeBoard(snapshot, url.origin);
+  }
+  return snapshot;
+}
+
+async function publicAsset(request, url, env) {
+  const asset = url.pathname.match(/^\/assets\/[A-Za-z0-9_-]+\/[a-f0-9]{16}\.(png|jpg|gif|webp|svg)$/);
+  if (asset) {
+    const row = await stateSession(env.DB).prepare(
+      'SELECT contents FROM blackboard_files WHERE namespace = ? AND filename = ? AND part = 0',
+    ).bind('owner', dataDir + asset[0]).first();
+    const object = row && await env.BUCKET.get(Buffer.from(row.contents, 'base64').toString());
+    if (!object) return json({ error: 'not found' }, 404);
+    return new Response(request.method === 'HEAD' ? null : object.body, { headers: {
+      'Content-Type': MIME[posixPath.extname(asset[0])], 'Cache-Control': 'private, no-store',
+      'Content-Security-Policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'",
+      'X-Content-Type-Options': 'nosniff',
+    } });
+  }
+  const pathname = url.pathname === '/' ? '/index.html'
+    : url.pathname === setupPage ? '/agent-setup.html' : url.pathname;
+  if (!Object.hasOwn(staticAssets, pathname)) return json({ error: 'not found' }, 404);
+  const extension = posixPath.extname(pathname);
+  const headers = new Headers({
+    'Content-Type': MIME[extension] ?? 'application/octet-stream',
+    'Cache-Control': 'private, no-cache',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  if (extension === '.woff2') headers.set('Access-Control-Allow-Origin', '*');
+  if (pathname === '/agent-setup.html') {
+    for (const [name, value] of Object.entries(setupHeaders)) headers.set(name, value);
+  }
+  return new Response(request.method === 'HEAD' ? null : Buffer.from(staticAssets[pathname], 'base64'), { headers });
+}
+
+async function handle(request, env, context) {
+  const url = new URL(request.url);
+  const { pathname } = url;
+  const owner = request.headers.has(ownerHeader);
+  const direct = pathname === '/agent-mcp';
+  const mcp = direct || pathname === '/mcp';
+  const api = pathname.startsWith('/api/');
+  const safeMethod = ['GET', 'HEAD'].includes(request.method);
+  const feed = /^\/api\/feed\/[a-f0-9]{18}$/.test(pathname);
+  const origin = request.headers.get('origin');
+  if (origin && origin !== url.origin && !safeMethod) return json({ error: 'cross-site request refused' }, 403);
+  if (direct && !validAgentToken(request, env.HB_MCP_TOKEN)) return json({ error: 'invalid agent credential' }, 401);
+  if (!owner && !mcp && !feed && ['/', setupPage].includes(pathname) && safeMethod) {
+    const signIn = new URL('/signin-with-chatgpt', url);
+    if (pathname === setupPage) signIn.searchParams.set('return_to', setupPage);
+    return Response.redirect(signIn, 302);
+  }
+  if (!owner && !mcp && !feed) return json({ error: 'sign in required' }, 401);
+  if (pathname === '/api/agent-credentials') return agentCredentials(request, url.origin, env);
+  if (!mcp && !api) return safeMethod ? publicAsset(request, url, env) : json({ error: 'method not allowed' }, 405);
+  if (pathname === '/api/revision' && safeMethod) {
+    return json({ revision: await currentRevision(stateSession(env.DB)) });
+  }
+
+  let body;
+  try { body = await readRequest(request, feed ? 16_384 : 16 * 1024 * 1024); }
+  catch (error) {
+    return json({ error: error instanceof RangeError ? 'request body too large' : 'invalid UTF-8 request body' }, error instanceof RangeError ? 413 : 400);
+  }
+  const messages = mcp ? messagesFrom(body) : [];
+  const discoveryOnly = messages.length > 0 && messages.every(message => discovery.has(message?.method));
+  if (!owner && !direct && mcp && !discoveryOnly) return json({ error: 'authenticated Sites MCP connection required' }, 401);
+  if (!owner && feed && !request.headers.has('authorization')) return json({ error: 'feed token required' }, 401);
+  const req = {
+    method: request.method, url: mcp ? '/mcp' : pathname + url.search,
+    headers: Object.fromEntries(request.headers), body,
+  };
+  const db = discoveryOnly ? null : stateSession(env.DB);
+  let snapshot = db ? await loadState(db) : { revision: '', files: new Map() };
+  const inbox = messages.some(message => message?.params?.name === 'read_inbox') || pathname === '/api/agent/inbox';
+  if (db && (owner || direct) && inbox) {
+    snapshot = await waitForInbox(db, snapshot, makeBoard(snapshot, url.origin), req, url, messages, request.signal);
+  }
+
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const board = makeBoard(snapshot, url.origin);
+    const response = responseAdapter();
+    try { await board.route(req, response); }
+    catch (error) {
+      if (error instanceof board.OpError) return json({ error: error.message, ...error.details }, error.status);
+      throw error;
+    }
+    if (!db) return response.result(request.method === 'HEAD');
+    board.persistRuntime();
+    if (await saveState(db, snapshot, board.fs, env.BUCKET, context)) return response.result(request.method === 'HEAD');
+    snapshot = await loadState(db);
+  }
+  return json({ error: 'Board changed during the update. Retry the request.' }, 409);
+}
+
+export default {
+  async fetch(request, env, context) {
+    try { return await handle(request, env, context); }
+    catch (error) {
+      console.error(error);
+      return json({ error: 'internal error' }, 500);
+    }
+  },
+};

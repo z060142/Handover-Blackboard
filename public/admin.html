@@ -80,7 +80,13 @@
 
   <!-- connect -->
   <section id="connect" class="tab">
-    <div class="panel">
+    <!-- hosts that need a setup step for agents (keys, headers): see features.setup_url -->
+    <div class="panel" id="setup-panel" hidden>
+      <h2 data-i18n="viewer.ledge.setup">連接 Agent</h2>
+      <p class="muted" data-i18n="admin.connect.setupInfo">在這個主機上，agent 連線需要網址和金鑰。設定頁有可以複製的網址、金鑰和設定範例。</p>
+      <p><a id="setup-link" href="#" data-i18n="admin.connect.setupLink">開啟連接 Agent 設定頁 ↗</a></p>
+    </div>
+    <div class="panel" id="mcp-panel">
       <h2 data-i18n="admin.connect.mcpTitle">MCP（建議）</h2>
       <p class="muted" data-i18n="admin.connect.mcpDesc">服務本身就是 Streamable HTTP MCP server。在 Claude Code 執行：</p>
       <div class="copyline"><code id="cmd-mcp"></code><button type="button" data-copy="cmd-mcp" data-i18n="common.copy">複製</button></div>
@@ -94,7 +100,7 @@
 工作期間持續把進度、交接重點、需要我決定的事情更新在黑板上，保持在一個畫面內、刪掉過時內容。
 需要我回答時加上 choice 或 form 區塊、把 status 設成 waiting，再用 read_inbox 等我回覆。</pre><button type="button" data-copy="snippet" data-i18n="common.copy">複製</button></div>
     </div>
-    <div class="panel">
+    <div class="panel" id="rest-panel">
       <h2>HTTP API</h2>
       <p class="muted" data-i18n="admin.connect.httpDesc">不支援 MCP 的 agent 可以直接用 REST：</p>
       <div class="copyline block"><pre id="curl"></pre><button type="button" data-copy="curl" data-i18n="common.copy">複製</button></div>
@@ -125,8 +131,8 @@
       <!-- switch label text sits in <bdi>: ".switch span" in admin.css is the knob -->
       <div class="row"><label class="switch"><input type="checkbox" id="opt-trust"><span></span><bdi data-i18n="admin.perms.trust">放權模式：允許 agent 在區塊裡放自己的 HTML，以及替區塊加上自訂 popup</bdi></label></div>
       <p class="muted" data-i18n="admin.perms.trustDesc">agent 的 HTML 會在隔離的 iframe 裡執行：可以跑 JavaScript，但碰不到黑板、其他 agent 的資料，也不能連網路傳資料出去。關閉後這些區塊會改成提示文字，內容保留。</p>
-      <div class="row"><label class="switch"><input type="checkbox" id="opt-wake"><span></span><bdi data-i18n="admin.perms.wake">你在黑板上送出回答或留言時，喚醒正在等待的 Claude Code 或 Codex</bdi></label></div>
-      <p class="muted" data-i18n="admin.perms.wakeDesc">Claude Code 透過它的跨 session 訊息、Codex 透過它的訊息佇列（codex queue）收到一則提醒，請 agent 讀取收件匣；在 agent 讀取之前不會重複提醒。其他 agent 照舊在下次讀取時看到。</p>
+      <div class="row" id="wake-row"><label class="switch"><input type="checkbox" id="opt-wake"><span></span><bdi data-i18n="admin.perms.wake">你在黑板上送出回答或留言時，喚醒正在等待的 Claude Code 或 Codex</bdi></label></div>
+      <p class="muted" id="wake-desc" data-i18n="admin.perms.wakeDesc">Claude Code 透過它的跨 session 訊息、Codex 透過它的訊息佇列（codex queue）收到一則提醒，請 agent 讀取收件匣；在 agent 讀取之前不會重複提醒。其他 agent 照舊在下次讀取時看到。</p>
     </div>
     <div class="panel">
       <h2 data-i18n="admin.notify.title">通知</h2>

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Handover Blackboard</title>
+  <link rel="stylesheet" href="/agent-setup.css">
+  <script type="module" src="/agent-setup.js"></script>
+</head>
+<body>
+  <main>
+    <a class="back" href="/" data-i18n="setup.back">← 回黑板</a>
+    <h1 data-i18n="viewer.ledge.setup">連接 Agent</h1>
+    <section aria-labelledby="connection-title">
+      <h2 id="connection-title" data-i18n="setup.connTitle">連線資訊</h2>
+      <dl>
+        <dt data-i18n="setup.endpoint">MCP 網址</dt>
+        <dd><code id="endpoint"></code> <button type="button" id="copy-endpoint" data-i18n="common.copy">複製</button></dd>
+      </dl>
+      <p data-i18n="setup.keysDesc">按下按鈕取得兩把金鑰，下面每一種 agent 的設定都會用到。</p>
+      <button type="button" id="load-credentials" aria-controls="credentials" data-i18n="setup.load">取得金鑰</button>
+      <div id="credentials" hidden>
+        <div class="credential">
+          <label for="sites-secret"><code>HB_SITES_AUTHORIZATION</code> <span data-i18n="setup.sitesKey">Sites 存取憑證（含開頭的 Bearer）</span></label>
+          <input id="sites-secret" type="password" autocomplete="off" readonly>
+          <button type="button" id="copy-sites" data-i18n="common.copy">複製</button>
+        </div>
+        <div class="credential">
+          <label for="agent-secret"><code>HB_MCP_TOKEN</code> <span data-i18n="setup.agentKey">黑板的 agent 金鑰</span></label>
+          <input id="agent-secret" type="password" autocomplete="off" readonly>
+          <button type="button" id="copy-agent" data-i18n="common.copy">複製</button>
+        </div>
+        <button type="button" id="hide-credentials" data-i18n="setup.hide">隱藏並清除</button>
+      </div>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section aria-labelledby="how-title">
+      <h2 id="how-title" data-i18n="setup.howTitle">連線方式</h2>
+      <p data-i18n="setup.howDesc">任何支援遠端 MCP（Streamable HTTP）、可以自訂 header 的 agent 或應用都能連：網址填上面的 MCP 網址，再加上這兩個 header。</p>
+      <ul>
+        <li data-i18n-html="setup.headerSitesHtml"><code>OAI-Sites-Authorization</code>：<code>HB_SITES_AUTHORIZATION</code> 的值（含開頭的 Bearer）</li>
+        <li data-i18n-html="setup.headerKeyHtml"><code>X-API-Key</code>：<code>HB_MCP_TOKEN</code> 的值。也可以改用 <code>Authorization</code>，值寫成 Bearer 加上金鑰。</li>
+      </ul>
+      <p data-i18n-html="setup.headerNoteHtml">有些應用只允許標準的 header 名稱，這時金鑰請用 <code>X-API-Key</code> 送。不需要 OAuth。</p>
+    </section>
+
+    <section aria-labelledby="examples-title">
+      <h2 id="examples-title" data-i18n="setup.examplesTitle">設定範例</h2>
+      <details>
+        <summary data-i18n="setup.webTitle">在應用的設定畫面新增 connector</summary>
+        <ol>
+          <li data-i18n="setup.webStep1">新增一個遠端 MCP 伺服器（connector），網址填上面的 MCP 網址。</li>
+          <li data-i18n-html="setup.webStep2Html">驗證方式選 API key，用自訂 header 傳送，名稱填 <code>X-API-Key</code>，值貼 <code>HB_MCP_TOKEN</code>。</li>
+          <li data-i18n-html="setup.webStep3Html">另外加一個 header <code>OAI-Sites-Authorization</code>，值貼 <code>HB_SITES_AUTHORIZATION</code>（保留開頭的 Bearer）。</li>
+          <li data-i18n="setup.webStep4">不需要填 OAuth 的 client ID 或 secret。</li>
+        </ol>
+      </details>
+      <p data-i18n="setup.cliDesc">在執行 agent 的電腦上，把這兩把金鑰設成同名的環境變數，再加入下面的設定。</p>
+      <details>
+        <summary>Codex CLI · <code>~/.codex/config.toml</code></summary>
+        <pre><code id="codex-config"></code></pre>
+        <button type="button" id="copy-codex" data-i18n="common.copy">複製</button>
+      </details>
+      <details>
+        <summary>Claude Code · <code>.mcp.json</code></summary>
+        <pre><code id="claude-config"></code></pre>
+        <button type="button" id="copy-claude" data-i18n="common.copy">複製</button>
+      </details>
+    </section>
+
+    <section aria-labelledby="other-title">
+      <h2 id="other-title" data-i18n="setup.otherTitle">在別台電腦設定</h2>
+      <p data-i18n="setup.otherDesc">把這一頁的連結複製到那台電腦開啟，用你的 ChatGPT 帳號登入就能看到同樣的內容。</p>
+      <button type="button" id="copy-link" data-i18n="setup.copyLink">複製這一頁的連結</button>
+    </section>
+  </main>
+</body>
+</html>
