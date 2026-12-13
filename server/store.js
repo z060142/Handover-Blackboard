@@ -17,7 +17,7 @@ const INTERACTIVE_STORED = ['choice', 'form']; // html / popup sends are events 
 // UI languages (public/i18n/<code>.json). The setting is 'auto' (the browser picks) or one of these.
 const LANGUAGES = ['zh-TW', 'en', 'ja', 'ko', 'zh-CN', 'de', 'fr', 'es', 'it', 'pl', 'cs', 'he', 'ar'];
 const validLanguage = (v) => v === 'auto' || LANGUAGES.includes(v);
-const THEMES = ['blackboard', 'whiteboard', 'terminal', 'hud', 'legend', 'newspaper']; // looks of the viewer (public/themes.js)
+const THEMES = ['blackboard', 'whiteboard', 'terminal', 'hud', 'legend', 'newspaper', 'notes']; // looks of the viewer (public/themes.js)
 const DEFAULT_SETTINGS = { max_pages: 3, trust_mode: false, wake_agents: true, language: 'auto', theme: 'blackboard' };
 
 function fileKey(sid) {

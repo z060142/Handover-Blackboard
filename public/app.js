@@ -359,7 +359,8 @@ function renderBoard() {
         <span class="bh-meta"><b>${esc(b.name)}</b> · <span class="sid" title="${esc(b.session_id)}">${esc(b.session_id.slice(0, 8))}</span> · <span data-rel="${esc(b.updated_at)}">${esc(relTime(b.updated_at))}</span></span>
       </div>
     </header>`;
-  const blocks = doc.blocks.map((x) => [x.id, blockHtml(x, ctx)]);
+  // data-n: the block's place on the page, so a theme can tell blocks apart in the grid and in the focus view
+  const blocks = doc.blocks.map((x, i) => [x.id, blockHtml(x, { ...ctx, n: i })]);
   const grid = $('.grid', root);
   const ids = blocks.map(([id]) => id).join('\n');
   // Same page with the same blocks in the same order: replace only the blocks whose markup
@@ -414,11 +415,11 @@ function renderMonitor() {
   const grid = $('#board .grid');
   if (!grid || $('#board').dataset.page !== pkey()) return;
   const ctx = pageCtx(b, pg);
-  for (const blk of pg.doc.blocks) {
+  for (const [n, blk] of pg.doc.blocks.entries()) {
     if (!MONITOR_TYPES.includes(blk.type)) continue;
     const el = grid.querySelector(`:scope > [data-id="${CSS.escape(blk.id)}"]`);
     if (!el) continue;
-    const html = blockHtml(blk, ctx);
+    const html = blockHtml(blk, { ...ctx, n }); // same place number as renderBoard, or morph would drop it
     if (el._html === html) continue;
     morph(el, html);
     el._html = html;
@@ -752,7 +753,7 @@ function renderFocus() {
   const blk = pg && pkey() === f.page && pg.doc.blocks.find((x) => x.id === f.id);
   if (!blk) { closeFocus(); return; }
   const inner = $('#focus .focus-inner');
-  const html = blockHtml(blk, { ...pageCtx(b, pg), useAreas: false });
+  const html = blockHtml(blk, { ...pageCtx(b, pg), useAreas: false, n: pg.doc.blocks.indexOf(blk) });
   const el = inner.querySelector('.blk');
   if (el && el._html === html) return;
   if (el && MONITOR_TYPES.includes(blk.type)) morph(el, html); // in place, so needles and fills animate
