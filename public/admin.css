@@ -295,6 +295,15 @@ html:not(:lang(zh)) .grid-table :is(th, td) { padding-left: 7px; padding-right: 
 .swatch[data-swatch="legend"] .sw-board { border-width: 1px; border-radius: 0; clip-path: polygon(0 8px, 8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%); }
 .swatch[data-swatch="legend"] .sw-title { box-shadow: 0 0 6px #8cc4d6; }
 .swatch[data-swatch="legend"] .sw-ledge { margin: 2px -8px 0; border-radius: 0; }
+.swatch[data-swatch="newspaper"] {
+  --sw-room: linear-gradient(160deg, #46443f, #262422); --sw-tab: #cfc5aa; --sw-frame: #e5dcc4; --sw-board: linear-gradient(180deg, #ece4cf, #ddd3b9);
+  --sw-ink: #1f1c18; --sw-head: #1f1c18; --sw-a: #9a2c20; --sw-b: #24456a; --sw-c: #3d5a2b; --sw-d: #8a6410; --sw-ledge: linear-gradient(180deg, #d6cbad, #cdc1a2);
+}
+.swatch[data-swatch="newspaper"] .sw-tab { border-radius: 0; }
+.swatch[data-swatch="newspaper"] .sw-board { border-width: 0; border-radius: 0; box-shadow: inset 0 0 0 3px #e5dcc4, inset 0 0 0 4px rgba(31, 28, 24, .7); }
+.swatch[data-swatch="newspaper"] .sw-board i { border-radius: 0; }
+.swatch[data-swatch="newspaper"] .sw-title { height: 5px; align-self: center; box-shadow: 0 3px 0 -2px #1f1c18; }
+.swatch[data-swatch="newspaper"] .sw-ledge { border-radius: 0; box-shadow: inset 0 1px 0 rgba(31, 28, 24, .7); }
 
 /* ---------- right-to-left languages ---------- */
 [dir="rtl"] .switch span::after { left: auto; right: 3px; }

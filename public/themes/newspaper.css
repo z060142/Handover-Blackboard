@@ -1,0 +1,339 @@
+/* Theme: newspaper - a 19th-century broadsheet: newsprint, letterpress ink, a blackletter
+   masthead, column rules between the blocks and a second ink for the colours.
+   Loaded by the viewer, the version preview and the admin panel; active when <html data-theme="newspaper">.
+   Fonts come from Google Fonts (themes.js); offline it falls back to the system serif and Ming faces. */
+
+:root[data-theme="newspaper"] {
+  color-scheme: light;
+  /* letterpress black, never quite black, and the spot inks a printer kept for a second colour */
+  --chalk: #1f1c18;
+  --chalk-2: rgba(31, 28, 24, .82);
+  --chalk-dim: rgba(31, 28, 24, .6);
+  --chalk-line: rgba(31, 28, 24, .34);
+  --muted: rgba(31, 28, 24, .52);
+  --yellow: #8a6410;
+  --pink: #8f3a56;
+  --red: #9a2c20;
+  --blue: #24456a;
+  --green: #3d5a2b;
+  --orange: #9b4c1a;
+  --accent: var(--chalk);
+  --strong: #0f0d0a;
+  --bright: #0f0d0a;
+  --paper: #e5dcc4;
+  --paper-hi: #ece4cf;
+  --paper-lo: #d6cbad;
+  --rule: rgba(31, 28, 24, .72);
+  --slate: var(--paper);
+  --slate-deep: #dcd2b8;
+  --wood: #5b5853;
+  --wood-hi: #77736c;
+  --wood-lo: #3b3936;
+  --ink-shadow: 0 0 .4px rgba(31, 28, 24, .55);
+  --mark-bg: rgba(154, 44, 32, .16);
+  --code-bg: rgba(31, 28, 24, .07);
+  --pre-bg: rgba(31, 28, 24, .05);
+  --field-bg: transparent;
+  --field-bg-focus: rgba(31, 28, 24, .05);
+  --flow-fill: rgba(31, 28, 24, .04);
+  --link-hover: #0f2a48;
+  --veil: rgba(28, 27, 25, .66);
+  --veil-fg: #ece4cf;
+  --viewer-veil: rgba(28, 27, 25, .8);
+  --viewer-edge: #8c8676;
+  --viewer-bg: #e5dcc4;
+  --viewer-hint: #ece4cf;
+  --hand: 'Old Standard TT', 'Noto Serif TC', 'PMingLiU', 'Songti TC', 'MingLiU', Georgia, 'Times New Roman', serif;
+  --masthead: 'UnifrakturMaguntia', 'Noto Serif TC', 'PMingLiU', 'Songti TC', serif;
+  --squiggle: none;
+  --squiggle-head: none;
+  /* newsprint: a scanned sheet made to tile (themes/newsprint.jpg), with a soft uneven tone over it so the
+     repeat does not show */
+  --newsprint: linear-gradient(rgba(229, 220, 196, .3), rgba(229, 220, 196, .3)), url(/themes/newsprint.jpg) 0 0 / 360px 360px repeat;
+  --mottle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006' numOctaves='4' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .36 0 0 0 0 .2 0 0 0 .55 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3C/svg%3E");
+  /* admin */
+  --line: rgba(31, 28, 24, .2);
+  --slate-2: var(--paper-hi);
+
+  /* the imposing stone of a print shop: mottled dark stone under the sheet */
+  body {
+    background:
+      radial-gradient(ellipse 55% 45% at 22% 18%, rgba(255, 255, 255, .06), transparent 70%),
+      radial-gradient(ellipse 40% 50% at 85% 80%, rgba(0, 0, 0, .3), transparent 70%),
+      linear-gradient(160deg, #46443f, #2f2d2a 55%, #262422);
+  }
+
+  /* ---------- the sheet ---------- */
+  #frame {
+    padding: 0; border-radius: 0;
+    background:
+      /* folded in half once: a faint crease down the middle */
+      linear-gradient(90deg, transparent calc(50% - 1px), rgba(60, 48, 28, .07) 50%, rgba(255, 252, 240, .35) calc(50% + 1px), transparent calc(50% + 3px)),
+      /* yellowed toward the edges, as old newsprint does */
+      radial-gradient(ellipse 75% 70% at 50% 45%, transparent 55%, rgba(150, 115, 55, .16)),
+      linear-gradient(180deg, rgba(255, 250, 235, .3), transparent 40%, rgba(120, 95, 50, .12)),
+      var(--newsprint), var(--paper);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 16px 34px rgba(0, 0, 0, .5), 0 2px 4px rgba(0, 0, 0, .35);
+  }
+  #board { background: none; box-shadow: none; border-radius: 0; font-size: calc(var(--fs) * 1.04); padding: clamp(14px, 1.8vh, 24px) clamp(22px, 2vw, 34px) clamp(20px, 2.4vh, 30px); }
+  #board::before { background-image: var(--mottle); background-size: 1300px 1300px; opacity: .35; mix-blend-mode: multiply; }
+  #board.archived { filter: grayscale(.5) sepia(.25) opacity(.8); }
+
+  /* ---------- masthead and dateline ---------- */
+  .board-head {
+    display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center;
+    gap: .2em; padding: 0; margin-bottom: .75em; background: none;
+  }
+  .bh-main { display: contents; }
+  .chalk-title {
+    max-width: 100%; text-align: center;
+    /* 900 reaches only the Ming face that stands in for Chinese and Japanese (blackletter has one weight) */
+    font-family: var(--masthead); font-weight: 900; font-synthesis: none; letter-spacing: 0;
+    font-size: clamp(28px, min(3.4vw, 6vh), 64px); line-height: 1.05;
+    filter: url(#hb-press);
+  }
+  .bh-sub { max-width: 100%; text-align: center; font-style: italic; color: var(--chalk-2); margin: 0; }
+  /* the dateline: between a thin rule and a thick-and-thin one, agent on the left, status on the right */
+  .bh-side {
+    justify-self: stretch; flex-direction: row; align-items: center; justify-content: flex-end; gap: .8em;
+    margin-top: .25em; padding: .22em .1em .3em;
+    border-top: 1px solid var(--rule);
+  }
+  .bh-meta { order: -1; margin-inline-end: auto; color: var(--chalk-2); font-size: .84em; font-variant: small-caps; letter-spacing: .04em; }
+  .bh-meta b { color: var(--chalk); font-weight: 700; }
+  /* Chinese falls back to the Ming face, which sits higher in a line sized for the serif: a taller box
+     and the text nudged down keep it in the middle of the double rule */
+  .status, .bh-side .mon-badge {
+    box-sizing: border-box; display: inline-flex; align-items: center; height: 1.95em; line-height: 1; margin: 0;
+  }
+  .status {
+    padding: .13em .55em 0; font-size: .86em; font-weight: 700; font-variant: small-caps; letter-spacing: .06em;
+    border: 1px solid currentColor; border-radius: 0; transform: none; box-shadow: inset 0 0 0 2px var(--paper), inset 0 0 0 3px currentColor;
+  }
+  .st-waiting { animation: none; }
+  &:lang(zh), &:lang(ja), &:lang(ko) { .status { padding-top: .3em; } .bh-side .mon-badge { padding-top: .15em; } }
+  /* the gauge icon is a half circle drawn in the lower part of its box: lift it to the middle of the stamp */
+  .bh-side .mon-badge .mon-ico { position: relative; top: -.22em; }
+
+  /* ---------- columns: hairline rules midway in the gaps, a double rule round the type area ---------- */
+  .grid { outline: 3px double var(--rule); outline-offset: calc(var(--gap, 1rem) / 2 + 2px); }
+  .board-blank { font-style: italic; }
+  .blk { padding: .05em .15em; }
+  .blk::before { inset: calc(var(--gap, 1rem) / -2); border: 0; border-radius: 0; filter: none; box-shadow: 0 0 0 .5px var(--rule); }
+  .blk.bare::before { display: block; }
+  /* a column headline: centred, in capitals, closed by a short rule */
+  .blk-title {
+    align-self: center; text-align: center; margin: 0 0 .5em; padding: 0 0 .3em;
+    font-size: 1.02em; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--title);
+    background: linear-gradient(currentColor, currentColor) center bottom / 2.6em 1px no-repeat;
+  }
+  .md, .question, .msg-text { hyphens: auto; }
+  .md p { text-align: justify; text-indent: 1.2em; }
+  .md p:first-child { text-indent: 0; }
+  .md .md-h2 { color: var(--chalk); font-variant: small-caps; letter-spacing: .03em; }
+  .md .md-h3 { font-style: italic; }
+  .md ul > li::marker { color: var(--chalk); }
+  .md blockquote { border-inline-start: 0; padding-inline: 1em; font-style: italic; }
+  .md hr { height: 0; border-top: 1px solid var(--rule); width: 40%; margin: .6em auto; background: none; opacity: 1; }
+  mark { box-shadow: none; background: var(--mark-bg); padding: 0 .12em; }
+  code { border-radius: 0; }
+  .md-code, pre.code { border-radius: 0; border: 1px solid var(--chalk-line); background: var(--pre-bg); }
+  .circled { border-width: 1px; border-radius: 50%; transform: none; }
+  /* pictures are printed on the same sheet: white turns to paper, colours lose a little of their shine */
+  .md-img, .img-fig img { border-radius: 0; box-shadow: none; filter: sepia(.18) saturate(.85) contrast(1.04); mix-blend-mode: multiply; }
+  .img-missing { border-radius: 0; border-width: 1px; }
+
+  /* a question for the reader: a boxed notice with a double rule */
+  .blk-choice, .blk-form { padding: .5em .7em .6em; }
+  .blk-choice::after, .blk-form::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    border: 3px double var(--title);
+  }
+  .opt { border-radius: 0; }
+  .opt:hover { background: rgba(31, 28, 24, .05); }
+  .opt-mark { border-width: 1.2px; border-color: var(--chalk); }
+  .opt.on::after { display: none; }
+  .opt.on .opt-label { font-weight: 700; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .18em; }
+  .fields { align-items: end; }
+  .chalk-input {
+    box-sizing: border-box; height: 2em; margin: 0; padding: 0 .15em; line-height: 2em; vertical-align: bottom;
+    border: 0; border-bottom: 1px solid var(--chalk-2); border-radius: 0; background: transparent;
+  }
+  textarea.chalk-input { height: auto; min-height: 4em; line-height: 1.5; padding-block: .25em; }
+  .chalk-input:focus { border-bottom-color: var(--chalk); background: var(--field-bg-focus); }
+  .chalk-input:disabled { border-bottom-style: dotted; background: transparent; opacity: .9; }
+  select.chalk-input {
+    appearance: none; padding-inline-end: 1.5em; cursor: pointer;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0h10L5 6z' fill='%231f1c18'/%3E%3C/svg%3E") right .3em center / .6em no-repeat;
+  }
+  &[dir="rtl"] select.chalk-input { background-position: left .3em center; }
+  input[type="date"].chalk-input, input[type="time"].chalk-input, input[type="datetime-local"].chalk-input { padding-block: 0; }
+  .chalk-input::-webkit-calendar-picker-indicator { opacity: .55; }
+  .chalk-input::-webkit-datetime-edit { padding: 0; }
+  input.other { margin-top: .3em; }
+  /* buttons: a solid block of ink with the word cut out of it */
+  .chalk-btn {
+    border: 0; border-radius: 0; padding: .2em 1.1em; background: var(--chalk); color: var(--paper-hi);
+    font-variant: small-caps; letter-spacing: .08em; text-shadow: none;
+  }
+  .chalk-btn:hover { background: var(--red); }
+
+  /* ---------- the other blocks, set in type ---------- */
+  .stats { gap: 0; }
+  .stat { padding: 0 .6em; }
+  .stat + .stat { border-inline-start: 1px solid var(--chalk-line); }
+  .stat-value { font-weight: 700; letter-spacing: -.01em; }
+  .stat-label { font-variant: small-caps; letter-spacing: .04em; }
+  .tasks .box, .md li.task::before { border-radius: 0; border-width: 1.2px; }
+  .task-doing .box::after { border-radius: 0; }
+  .timeline li { border-inline-start-width: 1px; border-inline-start-color: var(--rule); }
+  .timeline li::before { border-radius: 0; width: .5em; height: .5em; inset-inline-start: -.27em; transform: rotate(45deg); background: var(--paper); border-width: 1px; }
+  .tl-time { color: var(--chalk-2); font-variant: small-caps; }
+  .chalk-table th { color: var(--chalk); font-variant: small-caps; letter-spacing: .04em; border-bottom: 3px double var(--rule); }
+  .chalk-table td { border-bottom: 1px solid var(--chalk-line); }
+  .kv dt { font-variant: small-caps; }
+  .pg-bar { border-radius: 0; border-width: 1px; border-color: var(--chalk); }
+  .pg-bar i { border-radius: 0; background: repeating-linear-gradient(90deg, var(--pg, var(--chalk)) 0 2px, transparent 2px 3px); opacity: .85; }
+  .links a::before { content: '\261E\00a0'; color: var(--chalk); }
+  .msg { border-radius: 0; border-width: 1px; }
+  .msg.from-user { font-style: italic; }
+  .cut-badge { border-radius: 0; background: var(--paper); color: var(--chalk); border-color: var(--chalk); }
+  .flow-label-bg { fill: var(--paper); }
+  iframe.html-frame { color-scheme: light; }
+  .toast { background: var(--paper-hi); color: var(--red); border-radius: 0; box-shadow: 0 3px 10px rgba(0, 0, 0, .3); }
+
+  /* ---------- name slips over the sheet ---------- */
+  /* the selected board's slip is cut from the sheet itself, with a rule of ink along its top */
+  /* a fixed height: Latin-only names would otherwise sit lower (the serif's line is shorter than the Ming face's) */
+  .plate {
+    box-sizing: border-box; height: 30px; padding-block: 0; line-height: 1.2;
+    border-radius: 0; background: #b5aa8e; color: #4a4338; opacity: 1;
+    box-shadow: inset 0 -2px 3px -2px rgba(0, 0, 0, .35); font-variant: small-caps; letter-spacing: .03em;
+  }
+  .plate:hover { background: #c6bb9f; color: var(--chalk); }
+  .plate.active { height: 32px; padding-bottom: 2px; background: linear-gradient(rgba(255, 250, 235, .3), rgba(255, 250, 235, .3)), var(--newsprint), var(--paper-hi); color: var(--chalk); font-weight: 700; box-shadow: inset 0 2px 0 var(--chalk); }
+  .plate .dot { border-radius: 0; box-shadow: none; }
+  .plate .new { border-radius: 0; background: var(--red); color: var(--paper-hi); }
+
+  /* ---------- the foot of the sheet: the imprint line ---------- */
+  #ledge {
+    margin: 0; border-radius: 0; color: var(--chalk);
+    background: linear-gradient(180deg, rgba(120, 95, 50, .1), rgba(90, 70, 35, .2)), var(--newsprint), var(--paper-lo);
+    box-shadow: inset 0 1px 0 var(--rule), inset 0 3px 0 var(--paper-lo), inset 0 4px 0 var(--rule), 0 16px 30px rgba(0, 0, 0, .45);
+  }
+  .chalks { display: none; }
+  .ledge-btn, .readonly-tag { box-sizing: border-box; display: inline-flex; align-items: center; gap: .35em; height: 28px; padding: 0 12px; line-height: 1; }
+  .ledge-btn { border-radius: 0; background: var(--chalk); color: var(--paper-hi); box-shadow: none; font-variant: small-caps; letter-spacing: .05em; font-weight: 700; }
+  .ledge-btn:hover:not(:disabled) { background: var(--red); }
+  .ledge-btn.ghost { background: transparent; color: var(--chalk); box-shadow: none; font-weight: 400; text-decoration-thickness: 1px; }
+  .ledge-btn.ghost:hover:not(:disabled) { background: transparent; color: var(--red); }
+  .ledge-btn.eraser { padding-top: 0; background: transparent; color: var(--chalk); box-shadow: inset 0 0 0 1px var(--chalk); }
+  .ledge-btn .count { margin: 0; line-height: 1.4; border-radius: 0; background: var(--red); color: var(--paper-hi); }
+  .ledge-info { color: var(--chalk-2); font-style: italic; }
+  .readonly-tag { border-radius: 0; color: var(--chalk); }
+  .conn.on { background: var(--green); }
+
+  /* ---------- pages: section slips hanging from the imprint line ---------- */
+  #pages { filter: none; gap: 6px; }
+  .page-tab, .page-tab[class*="st-"] {
+    clip-path: none; border-radius: 0; padding: 0 12px 2px;
+    background: var(--paper-hi); color: var(--chalk-2);
+    box-shadow: inset 0 0 0 1px var(--chalk-line), 0 2px 3px rgba(0, 0, 0, .2);
+    font-weight: 400; font-variant: small-caps; letter-spacing: .04em; opacity: .9;
+  }
+  .page-tab:hover { color: var(--chalk); }
+  .page-tab.active { opacity: 1; background: var(--chalk); color: var(--paper-hi); box-shadow: 0 3px 4px rgba(0, 0, 0, .3); }
+  .page-tab .dot { border-radius: 0; box-shadow: none; }
+  .page-tab.active .dot { box-shadow: 0 0 0 1px var(--paper-hi); }
+  .page-tab .new { border-radius: 0; background: var(--red); color: var(--paper-hi); }
+
+  /* ---------- drawer, dialogs ---------- */
+  /* the message slip: a double rule round the inside, the reply written in a ruled box */
+  #drawer { border: 0; border-radius: 0; padding: 22px 22px 20px; background: var(--newsprint), var(--paper); outline: 3px double var(--rule); outline-offset: -9px; box-shadow: 0 20px 46px rgba(0, 0, 0, .5), 0 0 0 1px rgba(0, 0, 0, .25); }
+  #drawer h2 { color: var(--chalk); }
+  #drawer .composer { align-items: stretch; gap: 0; }
+  #drawer .composer textarea { border: 1px solid var(--chalk); border-radius: 0; background: var(--paper-hi); padding: 6px 9px; }
+  #drawer .composer textarea:focus { background: #f2ebd8; }
+  #drawer .composer button { border: 1px solid var(--chalk); border-inline-start: 0; border-radius: 0; background: var(--chalk); color: var(--paper-hi); font-variant: small-caps; letter-spacing: .06em; }
+  #drawer .composer button:hover:not(:disabled) { background: var(--red); border-color: var(--red); }
+  .modal-inner { padding: 4px 34px 40px; }
+  .popup-html { max-width: 100%; }
+  .popup, .modal-inner .blk { border-radius: 0; background: var(--paper); box-shadow: 0 14px 34px rgba(0, 0, 0, .45), 0 0 0 1px rgba(0, 0, 0, .2); }
+  .modal-inner .blk::before { display: none; }
+
+  /* ---------- monitor pages ---------- */
+  /* Printed, not lit: no glows or chalk dust, outlines in black ink, fills in the second inks. */
+  .mon .ink { filter: none; }
+  .mon-badge { border-radius: 0; border-width: 1px; font-size: .86em; padding: .13em .55em 0; font-variant: small-caps; }
+  .mon-tag { border-radius: 0; border: 1px solid var(--chalk); background: var(--paper-hi); color: var(--chalk); font-style: italic; }
+  .mon.stale > .mon-tag { color: var(--red); border-color: var(--red); }
+  .g-arc { stroke: var(--chalk); stroke-width: 1.6; }
+  .g-ticks line { stroke: var(--chalk); }
+  .g-zone { opacity: .35; }
+  .mt-track::before { border-width: 1px; border-color: var(--chalk); border-radius: 0; }
+  .mt-zones span { opacity: .18; }
+  .th-glass, .th-ticks line { stroke: var(--chalk); }
+  .sp-line, .ln-line { stroke-width: 1.8; }
+  .sp-area { opacity: .12; }
+  .ln-axis { stroke: var(--chalk); }
+  .b-halo { filter: none; }
+  .bulb.on .b-halo { opacity: .25; }
+  .b-fill { opacity: .06; }
+  .b-ring { stroke-width: 2; opacity: .7; }
+  .bulb.on .b-fill { opacity: .9; }
+  .b-hi { stroke: var(--paper-hi); filter: none; }
+  .stg-dot { background: var(--paper); border-width: 1.4px; }
+  .stg.active .stg-dot { box-shadow: 0 0 0 .2em var(--mark-bg); }
+  .tk-shell { stroke: var(--chalk); stroke-width: 2; }
+  .tk-nub { stroke: var(--chalk); fill: var(--chalk); }
+  .tk-ticks line { stroke: var(--chalk); }
+  .tk-val { fill: var(--chalk); stroke: none; }
+  .bl-track::before { border-bottom-width: 1px; border-bottom-color: var(--chalk); }
+  .bl-zones span { opacity: .18; }
+  .bl-target { background: var(--strong); }
+  .sg { opacity: .1; }
+  .dg-card { background: linear-gradient(180deg, var(--paper-hi) 0 48%, var(--chalk-line) 48% 52%, var(--paper) 52%); border: 1px solid var(--chalk-line); border-radius: 0; box-shadow: 0 1px 2px rgba(0, 0, 0, .2); }
+  .ln-fill { opacity: .2; mix-blend-mode: multiply; }
+  .br.v .br-slot { border-bottom: 1px solid var(--chalk); }
+  .br.h .br-slot { border-inline-start: 1px solid var(--chalk); }
+  .br-slot i { border-radius: 0; }
+  .hs-cell { border-radius: 0; }
+  .dn-track { stroke: rgba(31, 28, 24, .1); }
+  .lg-row i { border-radius: 0; }
+  .sk-bar::before { border-width: 1px; border-color: var(--chalk); border-radius: 0; }
+  .sk-bar i + i { box-shadow: inset 1px 0 0 var(--paper); }
+  .lt th, .lt td { border-bottom-color: var(--chalk-line); }
+  .tc-ev.new span { background: var(--mark-bg); padding: 0 .15em; }
+  .rd-ring, .rd-spoke { stroke: rgba(31, 28, 24, .25); }
+  .rd-shape { fill-opacity: .15; stroke-width: 1.8; }
+
+  /* ---------- phones and narrow windows (responsive.css shrinks titles; a masthead stays large) ---------- */
+  @media (max-width: 720px), (max-height: 500px) {
+    &[data-theme] .chalk-title { font-size: 34px; white-space: normal; }
+  }
+
+  /* ---------- desktop window ---------- */
+  &.desktop #plates::before { color: rgba(221, 211, 187, .6); }
+
+  /* ---------- admin panel ---------- */
+  #bar { background: linear-gradient(rgba(255, 250, 235, .3), rgba(255, 250, 235, .3)), var(--newsprint), var(--paper-hi); color: var(--chalk); box-shadow: inset 0 -1px 0 var(--rule), inset 0 -3px 0 var(--paper-hi), inset 0 -4px 0 var(--rule), 0 6px 16px rgba(0, 0, 0, .35); }
+  #bar h1, #bar .title { font-family: var(--masthead); font-weight: 400; }
+  .back { color: var(--chalk-2); }
+  #tabs button { color: var(--chalk-2); border-radius: 0; font-variant: small-caps; letter-spacing: .04em; }
+  #tabs button:hover { background: rgba(31, 28, 24, .06); }
+  #tabs button.on { background: var(--chalk); color: var(--paper-hi); box-shadow: none; }
+  .panel { border-radius: 0; background: var(--newsprint), var(--paper); box-shadow: inset 0 0 0 1px var(--chalk-line), 0 4px 14px rgba(0, 0, 0, .3); }
+  .panel h2 { font-variant: small-caps; letter-spacing: .04em; }
+  .card, .table-wrap, .agent { border-radius: 0; background: var(--paper-hi); }
+  .grid-table th { background: var(--slate-deep); font-variant: small-caps; }
+  #search, .num-input, .copyline, .agent pre { border-radius: 0; background: rgba(31, 28, 24, .05); }
+  .switch span::after, .switch input:checked + span::after { background: var(--paper-hi); }
+  .logview { background: var(--paper-hi); color: var(--chalk-2); }
+  #sheet, #hist, .dialog { border-radius: 0; background: var(--paper); box-shadow: 0 20px 50px rgba(0, 0, 0, .5); }
+  #sheet pre { color: var(--chalk-2); }
+  #hist-frame { background: #3a3834; }
+  .hist-list li:hover { background: rgba(31, 28, 24, .05); }
+  #confirm { background: rgba(28, 27, 25, .55); }
+  #toast { border-radius: 0; background: var(--paper-hi); box-shadow: 0 8px 20px rgba(0, 0, 0, .35); }
+  #toast.err { background: #ecd6cc; }
+}

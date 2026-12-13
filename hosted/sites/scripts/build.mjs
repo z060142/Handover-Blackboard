@@ -48,8 +48,9 @@ const skillFiles = ${JSON.stringify(texts)};
 
 await mkdir(new URL('dist/server/', root), { recursive: true });
 await mkdir(new URL('dist/.openai/', root), { recursive: true });
-const state = (await read('worker/state.mjs')).replace(/^import .*\n/gm, '');
-const entry = (await read('worker/index.mjs')).replace(/^import .*from '\.\/state.mjs';\n/m, '');
+// \r?: a Windows checkout may have CRLF line ends
+const state = (await read('worker/state.mjs')).replace(/^import .*\r?\n/gm, '');
+const entry = (await read('worker/index.mjs')).replace(/^import .*from '\.\/state.mjs';\r?\n/m, '');
 await write('dist/server/index.js', entry + '\nconst path = posixPath;\n' + generated + state);
 await write('dist/server/wrangler.json', JSON.stringify({
   main: 'index.js', compatibility_date: '2026-12-11', compatibility_flags: ['nodejs_compat'],

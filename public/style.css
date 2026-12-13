@@ -274,8 +274,9 @@ pre code { background: none; padding: 0; font-size: 1em; }
 .task-note { color: var(--chalk-dim); font-size: .85em; }
 
 /* ---------- timeline ---------- */
-.timeline { list-style: none; margin: 0; padding: 0 0 0 .3em; }
-.timeline li { position: relative; display: grid; grid-template-columns: auto 1fr; gap: .2em .8em; padding-block: 0 .5em; padding-inline: 1.1em 0; border-inline-start: 2px solid var(--chalk-line); }
+/* one time column for the whole list (subgrid), so a short time like "next" does not pull its text left */
+.timeline { list-style: none; margin: 0; padding: 0 0 0 .3em; display: grid; grid-template-columns: auto minmax(0, 1fr); }
+.timeline li { position: relative; display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; gap: .2em .8em; padding-block: 0 .5em; padding-inline: 1.1em 0; border-inline-start: 2px solid var(--chalk-line); }
 .timeline li:last-child { border-inline-start-color: transparent; }
 .timeline li::before { content: ''; position: absolute; inset-inline-start: -.4em; top: .4em; width: .62em; height: .62em; border-radius: 50%; background: var(--slate); border: 2px solid var(--chalk-2); }
 .timeline li.tone-yellow::before { border-color: var(--yellow); } .timeline li.tone-pink::before { border-color: var(--pink); }
