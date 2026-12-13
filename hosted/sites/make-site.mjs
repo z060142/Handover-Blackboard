@@ -14,7 +14,7 @@ const site = path.resolve(process.argv[2] || path.join(here, 'site'));
 const node = process.execPath;
 
 // The parts of this directory a site needs. hosting.json is copied only into a new site.
-const own = ['package.json', 'README.md', 'DEPLOY_PROMPT.md', '.gitignore', 'drizzle', 'scripts', 'worker', 'web', 'vendor', 'tests'];
+const own = ['package.json', 'README.md', 'DEPLOY_PROMPT.md', '.gitignore', 'drizzle', 'scripts', 'worker', 'web', 'tests'];
 // The board's files the Worker is built from.
 const board = ['server', 'public', 'skill', 'AGENT_GUIDE.md', 'package.json', 'LICENSE'];
 
@@ -23,6 +23,8 @@ for (const name of own) {
   rmSync(path.join(site, name), { recursive: true, force: true });
   cpSync(path.join(here, name), path.join(site, name), { recursive: true });
 }
+// Left by earlier versions of the site (the QR code generator).
+rmSync(path.join(site, 'vendor'), { recursive: true, force: true });
 const hosting = path.join(site, '.openai', 'hosting.json');
 if (!existsSync(hosting)) cpSync(path.join(here, '.openai'), path.join(site, '.openai'), { recursive: true });
 

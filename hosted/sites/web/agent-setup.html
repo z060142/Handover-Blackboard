@@ -9,23 +9,15 @@
 </head>
 <body>
   <main>
-    <a class="back" href="/" data-i18n="setup.back">回黑板</a>
+    <a class="back" href="/" data-i18n="setup.back">← 回黑板</a>
     <h1 data-i18n="viewer.ledge.setup">連接 Agent</h1>
-    <section class="pair">
-      <img src="/agent-setup/qr.svg" width="222" height="222" alt="QR Code" data-i18n-alt="setup.qrAlt">
-      <div>
-        <h2 data-i18n="setup.pairTitle">在 agent 所在的電腦開啟這一頁</h2>
-        <p data-i18n="setup.pairDesc">掃描 QR Code，或把連結複製到執行 agent 的電腦。用你的 ChatGPT 帳號登入後就能取得連線資訊。</p>
-        <button type="button" id="copy-link" data-i18n="setup.copyLink">複製這一頁的連結</button>
-      </div>
-    </section>
     <section aria-labelledby="connection-title">
       <h2 id="connection-title" data-i18n="setup.connTitle">連線資訊</h2>
       <dl>
         <dt data-i18n="setup.endpoint">MCP 網址</dt>
         <dd><code id="endpoint"></code> <button type="button" id="copy-endpoint" data-i18n="common.copy">複製</button></dd>
       </dl>
-      <p data-i18n="setup.keysDesc">按下按鈕取得兩把金鑰。下面每一種 agent 的設定都會用到它們。</p>
+      <p data-i18n="setup.keysDesc">按下按鈕取得兩把金鑰，下面每一種 agent 的設定都會用到。</p>
       <button type="button" id="load-credentials" aria-controls="credentials" data-i18n="setup.load">取得金鑰</button>
       <div id="credentials" hidden>
         <div class="credential">
@@ -41,17 +33,29 @@
         <button type="button" id="hide-credentials" data-i18n="setup.hide">隱藏並清除</button>
       </div>
       <p id="status" class="status" role="status" aria-live="polite"></p>
+    </section>
 
-      <h3 data-i18n="setup.claudeTitle">Claude 自訂 connector（例如 Claude Duet）</h3>
-      <ol>
-        <li data-i18n="setup.claudeStep1">在 Claude 的 Connectors 新增自訂 Web connector，網址填上面的 MCP 網址。</li>
-        <li data-i18n-html="setup.claudeStep2Html">驗證方式選「API key」，傳送方式選「Custom header」，名稱填 <code>X-API-Key</code>，值貼 <code>HB_MCP_TOKEN</code>（只貼金鑰本身）。</li>
-        <li data-i18n-html="setup.claudeStep3Html">在 Other options 的 Add extra header 加入 <code>OAI-Sites-Authorization</code>，值貼 <code>HB_SITES_AUTHORIZATION</code>（保留開頭的 Bearer）。</li>
-        <li data-i18n="setup.claudeStep4">加入後在對話中啟用這個 connector。不需要填 OAuth 的 client ID 或 secret。</li>
-      </ol>
-      <p data-i18n-html="setup.claudeNoteHtml">Claude 只會送出它認可的 header 名稱，所以金鑰要用 <code>X-API-Key</code> 送，不能自訂名稱。</p>
+    <section aria-labelledby="how-title">
+      <h2 id="how-title" data-i18n="setup.howTitle">連線方式</h2>
+      <p data-i18n="setup.howDesc">任何支援遠端 MCP（Streamable HTTP）、可以自訂 header 的 agent 或應用都能連：網址填上面的 MCP 網址，再加上這兩個 header。</p>
+      <ul>
+        <li data-i18n-html="setup.headerSitesHtml"><code>OAI-Sites-Authorization</code>：<code>HB_SITES_AUTHORIZATION</code> 的值（含開頭的 Bearer）</li>
+        <li data-i18n-html="setup.headerKeyHtml"><code>X-API-Key</code>：<code>HB_MCP_TOKEN</code> 的值。也可以改用 <code>Authorization</code>，值寫成 Bearer 加上金鑰。</li>
+      </ul>
+      <p data-i18n-html="setup.headerNoteHtml">有些應用只允許標準的 header 名稱，這時金鑰請用 <code>X-API-Key</code> 送。不需要 OAuth。</p>
+    </section>
 
-      <h3 data-i18n="setup.cliTitle">Codex CLI 與 Claude Code</h3>
+    <section aria-labelledby="examples-title">
+      <h2 id="examples-title" data-i18n="setup.examplesTitle">設定範例</h2>
+      <details>
+        <summary data-i18n="setup.webTitle">在應用的設定畫面新增 connector</summary>
+        <ol>
+          <li data-i18n="setup.webStep1">新增一個遠端 MCP 伺服器（connector），網址填上面的 MCP 網址。</li>
+          <li data-i18n-html="setup.webStep2Html">驗證方式選 API key，用自訂 header 傳送，名稱填 <code>X-API-Key</code>，值貼 <code>HB_MCP_TOKEN</code>。</li>
+          <li data-i18n-html="setup.webStep3Html">另外加一個 header <code>OAI-Sites-Authorization</code>，值貼 <code>HB_SITES_AUTHORIZATION</code>（保留開頭的 Bearer）。</li>
+          <li data-i18n="setup.webStep4">不需要填 OAuth 的 client ID 或 secret。</li>
+        </ol>
+      </details>
       <p data-i18n="setup.cliDesc">在執行 agent 的電腦上，把這兩把金鑰設成同名的環境變數，再加入下面的設定。</p>
       <details>
         <summary>Codex CLI · <code>~/.codex/config.toml</code></summary>
@@ -63,6 +67,12 @@
         <pre><code id="claude-config"></code></pre>
         <button type="button" id="copy-claude" data-i18n="common.copy">複製</button>
       </details>
+    </section>
+
+    <section aria-labelledby="other-title">
+      <h2 id="other-title" data-i18n="setup.otherTitle">在別台電腦設定</h2>
+      <p data-i18n="setup.otherDesc">把這一頁的連結複製到那台電腦開啟，用你的 ChatGPT 帳號登入就能看到同樣的內容。</p>
+      <button type="button" id="copy-link" data-i18n="setup.copyLink">複製這一頁的連結</button>
     </section>
   </main>
 </body>

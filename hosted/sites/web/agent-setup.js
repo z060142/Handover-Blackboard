@@ -1,5 +1,5 @@
-// The "Connect agent" page of the Sites edition: the MCP address, the two keys (fetched only on
-// request, never put in the QR code or the address) and ready-made configs for each kind of agent.
+// The "Connect agents" page of the Sites edition: the MCP address, the two keys (fetched only on
+// request, never put in the address) and ready-made settings for agents.
 import { t, syncLang } from '/i18n.js';
 
 const find = (id) => document.getElementById(id);

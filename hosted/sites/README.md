@@ -15,7 +15,7 @@ npm install) makes the site's source folder, default `hosted/sites/site/`:
 |---|---|
 | `upstream/` | a copy of the board's own files: `server/`, `public/`, `skill/`, `AGENT_GUIDE.md`, `package.json`, `LICENSE`; `SOURCE.txt` names the version and commit |
 | `worker/` | the Worker: request handling, sign-in, agent keys (`index.mjs`); boards in D1, images in R2 (`state.mjs`) |
-| `web/` | the "Connect agents" page: QR code, keys, settings for each kind of agent |
+| `web/` | the "Connect agents" page: address, keys, example settings |
 | `scripts/build.mjs` | builds `dist/server/index.js`, one file with all of the above |
 | `tests/` | `npm test`, with stand-ins for D1 and R2 |
 | `drizzle/` | the D1 tables |
@@ -44,19 +44,16 @@ images are uploaded as base64 instead of read from a path, and there is no log o
 |---|---|
 | `/` | the board (owner) |
 | `/admin.html` | the admin panel (owner) |
-| `/agent-setup` | "Connect agents": QR code, keys, settings (owner) |
+| `/agent-setup` | "Connect agents": address, keys, example settings (owner) |
 | `/mcp` | MCP for the site's own ChatGPT plugin (Sites sign-in) |
-| `/agent-mcp` | MCP for Codex CLI, Claude Code and Claude connectors: header `OAI-Sites-Authorization` (`HB_SITES_AUTHORIZATION`) plus the agent key as `Authorization: Bearer <HB_MCP_TOKEN>` or `X-API-Key: <HB_MCP_TOKEN>` |
+| `/agent-mcp` | MCP for any agent or app that can add headers to a remote MCP server: header `OAI-Sites-Authorization` (`HB_SITES_AUTHORIZATION`) plus the agent key as `Authorization: Bearer <HB_MCP_TOKEN>` or `X-API-Key: <HB_MCP_TOKEN>` |
 | `/api/feed/<id>` | monitor feeds; scripts push with the feed token |
 
-Claude connectors (such as Claude Duet) only send header names Claude accepts, so they send the
-agent key as `X-API-Key`. A wrong `Authorization` header is refused even when `X-API-Key` is right.
+Some apps only send standard header names (Claude's custom connectors, for one), so the agent key
+can also come as `X-API-Key`. A wrong `Authorization` header is refused even when `X-API-Key` is right.
 
 ## Not available here
 
 - Waking a waiting agent: agents read the inbox; `read_inbox` waits at most 20 seconds per call.
 - Attaching an image by its path on your computer: use `data_base64` and `filename`.
 - The log and integrations tabs of the admin panel, and the HTTP API for agents (`/api/agent/*`).
-
-The QR code generator in `vendor/` is [QR Code Generator](https://github.com/kazuhikoarase/qrcode-generator)
-by Kazuhiko Arase, MIT license (`vendor/qrcode-LICENSE.txt`).

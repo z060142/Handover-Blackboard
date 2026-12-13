@@ -1,8 +1,7 @@
 // Handover Blackboard on ChatGPT Sites (a Cloudflare Worker with D1 and R2).
 // Each request loads the board state from D1, runs the board's own server modules (server/*.js,
 // unchanged, through the small require below) and saves what changed. Built into one file by
-// scripts/build.mjs, which also defines `upstream`, `upstreamPackage`, `staticAssets`, `skillFiles`
-// and `makeQrCode`.
+// scripts/build.mjs, which also defines `upstream`, `upstreamPackage`, `staticAssets` and `skillFiles`.
 import { Buffer } from 'node:buffer';
 import nodeCrypto from 'node:crypto';
 import * as eventModule from 'node:events';
@@ -175,16 +174,6 @@ function validAgentToken(request, expected) {
   return supplied.byteLength === secret.byteLength && nodeCrypto.timingSafeEqual(supplied, secret);
 }
 
-// The QR code holds only the address of the setup page, never a key.
-function setupQr(request, origin) {
-  const code = makeQrCode(0, 'M');
-  code.addData(new URL(setupPage, origin).href);
-  code.make();
-  return new Response(request.method === 'HEAD' ? null : code.createSvgTag({ cellSize: 6, margin: 24, scalable: true }), {
-    headers: { ...setupHeaders, 'Content-Type': MIME['.svg'] },
-  });
-}
-
 function agentCredentials(request, origin, env) {
   if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
   if (request.headers.get('origin') !== origin) return json({ error: 'same-origin request required' }, 403);
@@ -269,9 +258,6 @@ async function handle(request, env, context) {
     return Response.redirect(signIn, 302);
   }
   if (!owner && !mcp && !feed) return json({ error: 'sign in required' }, 401);
-  if (pathname === '/agent-setup/qr.svg') {
-    return safeMethod ? setupQr(request, url.origin) : json({ error: 'method not allowed' }, 405);
-  }
   if (pathname === '/api/agent-credentials') return agentCredentials(request, url.origin, env);
   if (!mcp && !api) return safeMethod ? publicAsset(request, url, env) : json({ error: 'method not allowed' }, 405);
   if (pathname === '/api/revision' && safeMethod) {

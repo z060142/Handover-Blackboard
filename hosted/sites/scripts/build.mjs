@@ -1,6 +1,6 @@
 // Build the Worker for ChatGPT Sites: dist/server/index.js holds the board's server modules from
 // upstream/server (as they are, loaded through the small require in worker/index.mjs), the web files
-// from upstream/public and web/, the agent guide, the QR code generator and worker/*.mjs.
+// from upstream/public and web/, the agent guide and worker/*.mjs.
 // upstream/ is filled by make-site.mjs from the Handover Blackboard repository.
 import { cp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -40,17 +40,10 @@ for (const filename of ['AGENT_GUIDE.md', 'skill/SKILL.md']) {
   texts[`/app/${filename}`] = (await read(`upstream/${filename}`)) + hostedGuide;
 }
 const metadata = JSON.parse(await read('upstream/package.json'));
-const qrSource = await read('vendor/qrcode.cjs');
 const generated = `const upstream = { ${wrappers.join(',\n')} };
 const upstreamPackage = ${JSON.stringify({ version: metadata.version })};
 const staticAssets = ${JSON.stringify(assets)};
 const skillFiles = ${JSON.stringify(texts)};
-const makeQrCode = (() => {
-  const module = { exports: {} };
-  const exports = module.exports;
-  ${qrSource}
-  return module.exports;
-})();
 `;
 
 await mkdir(new URL('dist/server/', root), { recursive: true });

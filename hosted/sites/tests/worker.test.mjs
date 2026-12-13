@@ -4,7 +4,6 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import vm from 'node:vm';
 import worker from '../dist/server/index.js';
-import qrCode from '../vendor/qrcode.cjs';
 
 const origin = 'https://blackboard.example';
 const identity = 'oai-authenticated-user-id';
@@ -289,29 +288,21 @@ test('a credentialed local Codex client writes to the same board store', async (
   })).status, 200);
 });
 
-test('the QR contains the setup URL, and only an owner action returns credentials', async () => {
+test('the setup page is private, and only an owner action returns credentials', async () => {
   const { request, env } = fixture();
   const login = await request('/agent-setup', undefined, { signedIn: false });
   assert.equal(new URL(login.headers.get('location')).searchParams.get('return_to'), '/agent-setup');
-  assert.equal((await request('/agent-setup/qr.svg', undefined, { signedIn: false })).status, 401);
   assert.equal((await (await request('/api/boards')).json()).features.setup_url, '/agent-setup');
   const page = await request('/agent-setup');
   assert.match(page.headers.get('cache-control'), /no-store/);
   const html = await page.text();
-  assert.match(html, /src="\/agent-setup\/qr.svg"/);
   assert.doesNotMatch(html, /test-only-/);
-  assert.match(html, /Claude Duet/);
   assert.match(html, /X-API-Key/);
   assert.match(html, /OAI-Sites-Authorization/);
   const setupScript = await (await request('/agent-setup.js')).text();
   assert.match(setupScript, /bearer_token_env_var = "HB_MCP_TOKEN"/);
   assert.match(setupScript, /Authorization: 'Bearer \$\{HB_MCP_TOKEN\}'/);
   assert.doesNotMatch(setupScript, /X-HB-Agent-Token/);
-  const qr = await request('/agent-setup/qr.svg');
-  const expected = qrCode(0, 'M');
-  expected.addData(origin + '/agent-setup');
-  expected.make();
-  assert.equal(await qr.text(), expected.createSvgTag({ cellSize: 6, margin: 24, scalable: true }));
   assert.equal((await request('/api/agent-credentials', {} , { signedIn: false })).status, 401);
   assert.equal((await request('/api/agent-credentials')).status, 405);
   assert.equal((await request('/api/agent-credentials', {})).status, 403);

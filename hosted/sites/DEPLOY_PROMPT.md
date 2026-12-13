@@ -31,8 +31,8 @@ not work as described here, stop and tell me what happened instead of changing c
 3. Commit the folder as the site's source and deploy it as a new version (the Worker entry is
    `dist/server/index.js`, its metadata `dist/server/wrangler.json`).
 4. Check:
-   - Signed in as me: `/` shows the board (empty at first), `/admin.html` opens, `/agent-setup` shows a
-     QR code, and its "Get the keys" button returns both keys.
+   - Signed in as me: `/` shows the board (empty at first), `/admin.html` opens, `/agent-setup` opens,
+     and its "Get the keys" button returns both keys.
    - Signed out: `/` sends me to sign in, and `/api/boards` answers 401.
    - If your tools can send headers without showing their values: a POST to `/agent-mcp` with the
      JSON-RPC request `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}`
