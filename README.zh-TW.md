@@ -18,9 +18,9 @@ Windows 若跳出「未知的發行者」，按「其他資訊 → 仍要執行�
 
 **純伺服器版**（任何裝了 Node 18 以上的系統都能用）：在同一頁下載 `Handover-Blackboard-Server-x.y.z.zip`，解壓後執行 `start.bat`（Windows）或 `start.sh`（macOS / Linux）。主控台會印出一個登入網址，用瀏覽器開啟它就能使用黑板；沒開過這個網址的瀏覽器只能看。資料存在腳本旁邊的 `data` 資料夾，每次啟動都會印出新的登入網址。
 
-**雲端版（ChatGPT Sites）**：一個只有你（用 ChatGPT 登入）能開的私人網站，任何裝置都能看，別台電腦的 agent 也能連。對 ChatGPT 說：
+**雲端版（ChatGPT Sites）**：一個只有你（用 ChatGPT 登入）能開的私人網站，任何裝置都能看，別台電腦的 agent 也能連。把這個 repo（網址、某個分支或壓縮檔都可以）交給 ChatGPT，對它說：
 
-> 閱讀 https://github.com/z060142/Handover-Blackboard/blob/main/hosted/sites/DEPLOY.md ，用 @Sites 幫我部署 Handover Blackboard。
+> 閱讀這份 Handover Blackboard 原始碼裡的 hosted/sites/DEPLOY.md，用 @Sites 幫我部署。
 
 它會照 [hosted/sites/DEPLOY.md](hosted/sites/DEPLOY.md) 的步驟做；之後要更新網站，說同一句話就行。部署好後在黑板下方按「連接 Agent」設定你的 agent。雲端版沒有喚醒 agent，也不能用檔案路徑附加圖片（[說明](hosted/sites/README.md)）。
 

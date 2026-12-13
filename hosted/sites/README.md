@@ -4,9 +4,9 @@ The blackboard as a private website on ChatGPT Sites, for using it from the clou
 own computer. Only the site's owner can open it (signed in with ChatGPT). Boards are stored in the
 site's D1 database and images in its R2 storage. The browser checks for changes every few seconds.
 
-To deploy it, ask ChatGPT:
+To deploy it, give ChatGPT this repository (its address, a branch or a zip) and ask:
 
-> Read https://github.com/z060142/Handover-Blackboard/blob/main/hosted/sites/DEPLOY.md and deploy Handover Blackboard for me with @Sites.
+> Read hosted/sites/DEPLOY.md in this Handover Blackboard source and deploy it for me with @Sites.
 
 [DEPLOY.md](DEPLOY.md) has the steps it follows; the same request updates a site deployed this way.
 

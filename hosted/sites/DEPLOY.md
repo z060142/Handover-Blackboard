@@ -3,9 +3,9 @@
 Instructions for the AI agent that deploys the board (ChatGPT with Sites). The user asked you to read
 this file and deploy, or update, their Handover Blackboard site with Sites.
 
-Source: https://github.com/z060142/Handover-Blackboard, branch main (or the repository and branch the
-user named). Everything the site needs is in that repository; [README.md](README.md) next to this file
-describes it. Do not edit any source file. If a step does not work as described here, stop and tell the
+Source: the Handover Blackboard repository, branch or archive the user gave you; this file is
+`hosted/sites/DEPLOY.md` in it. Everything the site needs is there; [README.md](README.md) next to this
+file describes it. Do not edit any source file. If a step does not work as described here, stop and tell the
 user what happened instead of changing code.
 
 1. Get the repository and run, with Node.js 22.13 or later (no npm install needed):
