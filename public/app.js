@@ -47,9 +47,6 @@ async function loadList(r = null) {
   state.user = !!r.user;
   $('#readonly').hidden = !!r.user;
   $('#btn-admin').hidden = !r.user;
-  // Hosts that need a setup step for agents (keys, headers) link to it from the ledge.
-  $('#btn-setup').hidden = !(r.user && state.features.setup_url);
-  if (state.features.setup_url) $('#btn-setup').href = state.features.setup_url;
   setTheme(r.theme);
   const visible = visibleList();
   if (!state.current || !state.list.some((b) => b.session_id === state.current)) {

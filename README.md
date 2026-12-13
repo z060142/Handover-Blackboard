@@ -22,7 +22,7 @@ If Windows warns about an unknown publisher, choose "More info → Run anyway".
 
 > Read hosted/sites/DEPLOY.md in this Handover Blackboard source and deploy it for me with @Sites.
 
-It follows the steps in [hosted/sites/DEPLOY.md](hosted/sites/DEPLOY.md); the same request later updates the site. Then press "Connect agents" on the board to set up your agents. Waking agents and attaching images by file path are not available there ([details](hosted/sites/README.md)).
+It follows the steps in [hosted/sites/DEPLOY.md](hosted/sites/DEPLOY.md); the same request later updates the site. Then set up your agents from "Connect agents" (on the empty board, or Admin → Connection). Waking agents and attaching images by file path are not available there ([details](hosted/sites/README.md)).
 
 ## Connect your agents
 

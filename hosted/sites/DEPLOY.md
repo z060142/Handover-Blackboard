@@ -35,5 +35,5 @@ user what happened instead of changing code.
      and the headers `OAI-Sites-Authorization: <HB_SITES_AUTHORIZATION>` and `X-API-Key: <HB_MCP_TOKEN>`
      returns the tools; without `X-API-Key` it answers 401.
 5. Tell the user the site address, the deployed version, and the Handover Blackboard version and commit
-   from `upstream/SOURCE.txt`. Then tell them to open the site and press "Connect agents" on the bottom
-   bar to set up their agents.
+   from `upstream/SOURCE.txt`. Then tell them to open the site and set up their agents from "Connect
+   agents" (a link on the empty board, or Admin → Connection).

@@ -22,7 +22,7 @@ Windows 若跳出「未知的發行者」，按「其他資訊 → 仍要執行�
 
 > 閱讀這份 Handover Blackboard 原始碼裡的 hosted/sites/DEPLOY.md，用 @Sites 幫我部署。
 
-它會照 [hosted/sites/DEPLOY.md](hosted/sites/DEPLOY.md) 的步驟做；之後要更新網站，說同一句話就行。部署好後在黑板下方按「連接 Agent」設定你的 agent。雲端版沒有喚醒 agent，也不能用檔案路徑附加圖片（[說明](hosted/sites/README.md)）。
+它會照 [hosted/sites/DEPLOY.md](hosted/sites/DEPLOY.md) 的步驟做；之後要更新網站，說同一句話就行。部署好後從「連接 Agent」設定你的 agent（空白黑板上的連結，或 管理 → 連線設定）。雲端版沒有喚醒 agent，也不能用檔案路徑附加圖片（[說明](hosted/sites/README.md)）。
 
 ## 讓 agent 用上黑板
 
