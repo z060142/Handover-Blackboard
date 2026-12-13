@@ -278,7 +278,7 @@ export function blockHtml(b, ctx) {
   const pop = b.popup && ctx.trust ? `<button type="button" class="popup-btn" data-act="popup">${esc(b.popup.label || t('block.popup.details'))}</button>` : '';
   // dir=auto: agent content keeps its own direction (English stays LTR in an RTL interface and
   // the other way round); only the board's grid follows the interface direction.
-  return `<article class="${cls}${pop && !b.title ? ' has-pop' : ''}${ctx.order && o === undefined ? ' unplaced' : ''}" dir="auto" data-id="${esc(b.id)}"${area}>
+  return `<article class="${cls}${pop && !b.title ? ' has-pop' : ''}${ctx.order && o === undefined ? ' unplaced' : ''}" dir="auto" data-id="${esc(b.id)}"${ctx.n !== undefined ? ` data-n="${ctx.n}"` : ''}${area}>
     ${b.title ? `<h3 class="blk-title">${inline(b.title)}${pop}</h3>` : pop}
     <div class="blk-body">${fn(b, ctx)}</div>
     <button type="button" class="cut-badge" data-act="expand" title="${esc(t('block.cut.title'))}">${esc(t('block.cut.expand'))}</button>

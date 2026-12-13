@@ -304,6 +304,15 @@ html:not(:lang(zh)) .grid-table :is(th, td) { padding-left: 7px; padding-right: 
 .swatch[data-swatch="newspaper"] .sw-board i { border-radius: 0; }
 .swatch[data-swatch="newspaper"] .sw-title { height: 5px; align-self: center; box-shadow: 0 3px 0 -2px #1f1c18; }
 .swatch[data-swatch="newspaper"] .sw-ledge { border-radius: 0; box-shadow: inset 0 1px 0 rgba(31, 28, 24, .7); }
+.swatch[data-swatch="notes"] {
+  --sw-room: linear-gradient(160deg, #4a433c, #2f2a26); --sw-tab: #e8d6a8; --sw-frame: #c4955f; --sw-board: #b98a5a;
+  --sw-ink: #2b2f36; --sw-head: #c8372d; --sw-a: #fbe98f; --sw-b: #f9c7d2; --sw-c: #cfae7e; --sw-d: #fdfcf7; --sw-ledge: linear-gradient(180deg, #dcb07a, #9a6c3c);
+}
+.swatch[data-swatch="notes"] .sw-board { border-width: 3px; border-color: #c4955f; border-radius: 1px;
+  background: radial-gradient(circle at 30% 40%, #c79a68, #b98a5a 60%); }
+.swatch[data-swatch="notes"] .sw-title { height: 7px; width: 44px; background: #fffdf6; box-shadow: 0 1px 1px rgba(0, 0, 0, .3); transform: rotate(-2deg); }
+.swatch[data-swatch="notes"] .sw-line { opacity: 1; height: 9px; width: 16px; background: #fbe98f; box-shadow: 0 1px 1px rgba(0, 0, 0, .3); transform: rotate(3deg); }
+.swatch[data-swatch="notes"] .sw-line.s { width: 14px; background: #f9c7d2; transform: rotate(-4deg); }
 
 /* ---------- right-to-left languages ---------- */
 [dir="rtl"] .switch span::after { left: auto; right: 3px; }
