@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Handover Blackboard</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="theme-color" content="#17120e">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -43,6 +43,7 @@
     <nav id="pages" aria-label="這個 agent 的頁面" data-i18n-aria-label="viewer.pages.aria" hidden></nav>
     <div class="ledge-side right">
       <button id="btn-archived" class="ledge-btn ghost" type="button" data-i18n="viewer.ledge.archived">已封存</button>
+      <a id="btn-setup" class="ledge-btn ghost" href="#" hidden data-i18n="viewer.ledge.setup">連接 Agent</a>
       <a id="btn-admin" class="ledge-btn ghost" href="/admin.html" title="管理面板" data-i18n="viewer.ledge.admin" data-i18n-title="common.adminPanel">管理</a>
       <button id="btn-archive" class="ledge-btn eraser" type="button" disabled title="封存這塊黑板" data-i18n="common.archive" data-i18n-title="viewer.ledge.archiveTitle">封存</button>
       <span id="readonly" class="readonly-tag" hidden title="這個視窗只能看：回答、留言和設定只能在 Handover Blackboard 程式裡做" data-i18n="viewer.readonly" data-i18n-title="viewer.readonlyTitle">只能看</span>

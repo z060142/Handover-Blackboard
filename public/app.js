@@ -2,7 +2,7 @@ import { blockHtml, threadHtml, inline, esc, md, htmlDoc, gridStyle } from './re
 import { MONITOR_TYPES, morph } from './monitor.js';
 import { keyHeader } from './key.js';
 import { openViewer, openSvgElement } from './zoom.js';
-import { t, relTime, apiError, onLangChange, syncLang } from './i18n.js';
+import { t, relTime, apiError, onLangChange, syncLang, setLang } from './i18n.js';
 import { applyTheme, themeWord } from './themes.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -15,6 +15,7 @@ const state = {
   list: [],
   boards: new Map(), // sid -> full board
   current: null,
+  features: {}, // what the host offers (from /api/boards), see server/routes.js
   // Kept across reloads (the admin panel links back to "/"), so you return to the board and page you left.
   page: new Map(Object.entries(JSON.parse(localStorage.getItem('hb.pages') || '{}'))), // sid -> selected page id
   showArchived: false,
@@ -38,13 +39,17 @@ async function api(path, opt = {}) {
   return data;
 }
 
-async function loadList() {
-  const r = await api('/api/boards');
+async function loadList(r = null) {
+  r ??= await api('/api/boards');
   state.list = r.boards;
+  state.features = r.features || {};
   // Without the user's key (a plain browser) the board can only be looked at; see server.js.
   state.user = !!r.user;
   $('#readonly').hidden = !!r.user;
   $('#btn-admin').hidden = !r.user;
+  // Hosts that need a setup step for agents (keys, headers) link to it from the ledge.
+  $('#btn-setup').hidden = !(r.user && state.features.setup_url);
+  if (state.features.setup_url) $('#btn-setup').href = state.features.setup_url;
   setTheme(r.theme);
   const visible = visibleList();
   if (!state.current || !state.list.some((b) => b.session_id === state.current)) {
@@ -137,7 +142,34 @@ function setConn(s = connState) {
   conn.title = t(`common.conn.${s}`);
 }
 
-function connect() {
+// The server says how pages hear about changes: a live stream, or (on hosts that keep nothing running
+// between requests) asking /api/revision every few seconds.
+async function connect() {
+  let r = null;
+  try { r = await api('/api/boards'); } catch {}
+  if (r && r.features && r.features.live === 'poll') poll(); else stream();
+}
+
+let lastRevision = null;
+async function poll() {
+  try {
+    const { revision } = await api('/api/revision');
+    setConn('on');
+    if (revision !== lastRevision) {
+      const r = await api('/api/boards');
+      if (lastRevision !== null) notifyChanges(state.list, r.boards);
+      await setLang(r.language);
+      await loadList(r);
+      lastRevision = revision; // only after a full round, so a failed one is tried again
+    }
+  } catch {
+    setConn('off');
+  } finally {
+    setTimeout(poll, document.hidden ? 7000 : 2000);
+  }
+}
+
+function stream() {
   const es = new EventSource('/api/stream');
   es.onopen = () => { setConn('on'); syncLang(); loadList(); };
   es.onerror = () => setConn('off');
@@ -157,17 +189,23 @@ let listTimer;
 function refreshList() {
   clearTimeout(listTimer);
   listTimer = setTimeout(async () => {
-    const prev = new Map(state.list.map((b) => [b.session_id, b]));
+    const prev = state.list;
     state.list = (await api('/api/boards')).boards;
-    for (const b of state.list) {
-      const old = prev.get(b.session_id);
-      if (!old || b.archived) continue;
-      if (b.status === 'waiting' && old.status !== 'waiting') notify(t('viewer.notify.waiting', { name: b.name }), b.title || '', b.session_id);
-      const m = b.last_agent_msg;
-      if (m && (!old.last_agent_msg || m.id > old.last_agent_msg.id)) notify(t('viewer.notify.replied', { name: b.name }), m.text, b.session_id);
-    }
+    notifyChanges(prev, state.list);
     renderPlates();
   }, 80);
+}
+
+// Desktop notifications for boards that started waiting or got a new agent message.
+function notifyChanges(prevList, list) {
+  const prev = new Map(prevList.map((b) => [b.session_id, b]));
+  for (const b of list) {
+    const old = prev.get(b.session_id);
+    if (!old || b.archived) continue;
+    if (b.status === 'waiting' && old.status !== 'waiting') notify(t('viewer.notify.waiting', { name: b.name }), b.title || '', b.session_id);
+    const m = b.last_agent_msg;
+    if (m && (!old.last_agent_msg || m.id > old.last_agent_msg.id)) notify(t('viewer.notify.replied', { name: b.name }), m.text, b.session_id);
+  }
 }
 
 // ---------- notifications ----------
@@ -256,6 +294,13 @@ document.addEventListener('dragend', async () => {
 // ---------- board ----------
 function emptyHtml() {
   const origin = location.origin;
+  const setup = state.features && state.features.setup_url;
+  if (setup && !state.showArchived) {
+    return `<div class="empty">
+    <h1 class="chalk-title">${esc(themeWord('empty'))}</h1>
+    <p>${esc(t('viewer.empty.setup')).replace('{link}', () => `<a href="${esc(setup)}">${esc(t('viewer.ledge.setup'))}</a>`)}</p>
+  </div>`;
+  }
   return `<div class="empty">
     <h1 class="chalk-title">${esc(themeWord(state.showArchived ? 'emptyArchived' : 'empty'))}</h1>
     ${state.showArchived ? '' : `<p>${esc(t('viewer.empty.hint'))}</p>

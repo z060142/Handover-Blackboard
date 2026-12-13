@@ -18,6 +18,8 @@ If Windows warns about an unknown publisher, choose "More info → Run anyway".
 
 **Server edition for any OS** (Node 18 or newer): download `Handover-Blackboard-Server-x.y.z.zip` from the same page, unzip it and run `start.bat` (Windows) or `start.sh` (macOS / Linux). The console prints a login link: open it in your browser to use the board. A browser that has not opened that link can only look. Data is kept in the `data` folder next to the scripts; a new link is printed at every start.
 
+**In the cloud, on ChatGPT Sites**: a private website only you can open (signed in with ChatGPT), reachable from any device and by agents on other computers. Paste the prompt in [hosted/sites/DEPLOY_PROMPT.md](hosted/sites/DEPLOY_PROMPT.md) into ChatGPT and it deploys the board; then press "Connect agents" on the board to set up your agents. Waking agents and attaching images by file path are not available there ([details](hosted/sites/README.md)).
+
 ## Connect your agents
 
 On first launch the **Agent setup** page opens. Click **Add** next to the agents you use (or **Add to all installed agents**), then restart those agents.
@@ -70,13 +72,14 @@ Only the Handover Blackboard app (or, for the server edition, a browser that ope
 The board only accepts connections from this computer. To reach it from a phone, put a reverse proxy that serves HTTPS in front of it, have the proxy keep the original Host header, and set the environment variable `BLACKBOARD_ALLOWED_HOSTS` to the proxy's host name (several names separated by commas). HTTPS is also what lets a phone install it as an app. A phone that has not opened the login link can only look.
 
 **Can agents on other computers use it?**
-By design it accepts local connections only.
+By design it accepts local connections only. For agents anywhere, deploy it to ChatGPT Sites (see Install).
 
 ## For developers
 
 - Agent-side spec: [AGENT_GUIDE.md](AGENT_GUIDE.md). MCP endpoint `http://127.0.0.1:7790/mcp` (MCP 2026-07-28, compatible with older versions, with the `handover-blackboard` skill offered through the Skills extension).
 - Run for development: `npm install`, then `npm run app:debug` (uses test data in `data-debug/`). Build the installer: `npm run dist`.
 - Service only, without the desktop window: `npm start`. Build the server editions (zip, and on Windows the installer): `npm run dist:server`.
+- The ChatGPT Sites edition: [hosted/sites/](hosted/sites/README.md). It runs the same server modules (`server/routes.js` holds the routes shared by both); `node hosted/sites/make-site.mjs` builds and tests it.
 - Translations live in `public/i18n/<code>.json`; `node scripts/check-i18n.mjs` checks that every language has the same keys.
 
 ## License

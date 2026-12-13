@@ -62,6 +62,8 @@ class Store extends EventEmitter {
     this.render = new Map(); // sid -> { page id -> last render report } (not persisted)
     this.feeds = new Map(); // feed id -> { sid, page } (monitor pages; the feed itself is stored on the page)
     this.feedHist = new Map(); // "<sid>\n<page>" -> Map(key -> [[time, value], ...]) (memory only)
+    // Write each change at once instead of a moment later: hosts that stop after each request set this.
+    this.sync = false;
     this.load();
   }
 
@@ -86,6 +88,7 @@ class Store extends EventEmitter {
   }
 
   save(sid) {
+    if (this.sync) { this.flush(sid); return; }
     clearTimeout(this.timers.get(sid));
     this.timers.set(sid, setTimeout(() => this.flush(sid), 150));
   }
@@ -278,7 +281,8 @@ class Store extends EventEmitter {
     f.pushes += 1;
     f.last_push_at = new Date(t).toISOString();
     // Saved at most every few seconds: a script may push many times a second.
-    if (!this.timers.has(b.session_id)) this.timers.set(b.session_id, setTimeout(() => this.flush(b.session_id), 3000));
+    if (this.sync) this.flush(b.session_id);
+    else if (!this.timers.has(b.session_id)) this.timers.set(b.session_id, setTimeout(() => this.flush(b.session_id), 3000));
     this.emit('feed', { sid: b.session_id, page: pg.id, values: out });
   }
 
