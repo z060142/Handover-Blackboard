@@ -18,7 +18,11 @@ If Windows warns about an unknown publisher, choose "More info → Run anyway".
 
 **Server edition for any OS** (Node 18 or newer): download `Handover-Blackboard-Server-x.y.z.zip` from the same page, unzip it and run `start.bat` (Windows) or `start.sh` (macOS / Linux). The console prints a login link: open it in your browser to use the board. A browser that has not opened that link can only look. Data is kept in the `data` folder next to the scripts; a new link is printed at every start.
 
-**In the cloud, on ChatGPT Sites**: a private website only you can open (signed in with ChatGPT), reachable from any device and by agents on other computers. Paste the prompt in [hosted/sites/DEPLOY_PROMPT.md](hosted/sites/DEPLOY_PROMPT.md) into ChatGPT and it deploys the board; then press "Connect agents" on the board to set up your agents. Waking agents and attaching images by file path are not available there ([details](hosted/sites/README.md)).
+**In the cloud, on ChatGPT Sites**: a private website only you can open (signed in with ChatGPT), reachable from any device and by agents on other computers. Ask ChatGPT:
+
+> Read https://github.com/z060142/Handover-Blackboard/blob/main/hosted/sites/DEPLOY.md and deploy Handover Blackboard for me with @Sites.
+
+It follows the steps in [hosted/sites/DEPLOY.md](hosted/sites/DEPLOY.md); the same request later updates the site. Then press "Connect agents" on the board to set up your agents. Waking agents and attaching images by file path are not available there ([details](hosted/sites/README.md)).
 
 ## Connect your agents
 

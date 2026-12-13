@@ -14,7 +14,7 @@ const site = path.resolve(process.argv[2] || path.join(here, 'site'));
 const node = process.execPath;
 
 // The parts of this directory a site needs. hosting.json is copied only into a new site.
-const own = ['package.json', 'README.md', 'DEPLOY_PROMPT.md', '.gitignore', 'drizzle', 'scripts', 'worker', 'web', 'tests'];
+const own = ['package.json', 'README.md', 'DEPLOY.md', '.gitignore', 'drizzle', 'scripts', 'worker', 'web', 'tests'];
 // The board's files the Worker is built from.
 const board = ['server', 'public', 'skill', 'AGENT_GUIDE.md', 'package.json', 'LICENSE'];
 
@@ -39,4 +39,4 @@ writeFileSync(path.join(site, 'upstream', 'SOURCE.txt'),
 rmSync(path.join(site, 'dist'), { recursive: true, force: true });
 execFileSync(node, ['scripts/build.mjs'], { cwd: site, stdio: 'inherit' });
 execFileSync(node, ['--test', 'tests/worker.test.mjs'], { cwd: site, stdio: 'inherit' });
-console.log(`\nSite source ready: ${site}\nDeploy dist/ with the Sites tools (see DEPLOY_PROMPT.md).`);
+console.log(`\nSite source ready: ${site}\nDeploy dist/ with the Sites tools (see DEPLOY.md).`);
