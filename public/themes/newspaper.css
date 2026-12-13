@@ -89,7 +89,9 @@
     max-width: 100%; text-align: center;
     /* 900 reaches only the Ming face that stands in for Chinese and Japanese (blackletter has one weight) */
     font-family: var(--masthead); font-weight: 900; font-synthesis: none; letter-spacing: 0;
-    font-size: clamp(28px, min(3.4vw, 6vh), 64px); line-height: 1.05;
+    /* room above and below: the Ming face rises higher than the line of the serif, and the title clips
+       what does not fit (so a long title can end in an ellipsis) */
+    font-size: clamp(28px, min(3.4vw, 6vh), 64px); line-height: 1.3; padding-block: .04em;
     filter: url(#hb-press);
   }
   .bh-sub { max-width: 100%; text-align: center; font-style: italic; color: var(--chalk-2); margin: 0; }
