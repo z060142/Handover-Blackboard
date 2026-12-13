@@ -258,12 +258,12 @@ export function gridStyle(doc) {
   const gap = { tight: '0.6rem', normal: '1rem', loose: '1.6rem' }[L.gap || 'normal'];
   const tr = (t) => (/fr$/.test(t) ? `minmax(0,${t})` : t);
   if (L.areas && L.areas.length) {
-    return `grid-template-areas:${L.areas.map((r) => `'${r}'`).join(' ')};grid-template-columns:${L.cols.map(tr).join(' ')};grid-template-rows:${L.rows.map(tr).join(' ')};gap:${gap}`;
+    return `grid-template-areas:${L.areas.map((r) => `'${r}'`).join(' ')};grid-template-columns:${L.cols.map(tr).join(' ')};grid-template-rows:${L.rows.map(tr).join(' ')};gap:${gap};--gap:${gap}`;
   }
   const n = doc.blocks.length || 1;
   const cols = n <= 3 ? n : n <= 4 ? 2 : 3;
   const rows = Math.ceil(n / cols);
-  return `grid-template-columns:repeat(${cols},minmax(0,1fr));grid-template-rows:repeat(${rows},minmax(0,1fr));gap:${gap}`;
+  return `grid-template-columns:repeat(${cols},minmax(0,1fr));grid-template-rows:repeat(${rows},minmax(0,1fr));gap:${gap};--gap:${gap}`;
 }
 
 export function blockHtml(b, ctx) {
