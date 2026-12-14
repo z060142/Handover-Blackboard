@@ -181,9 +181,10 @@
   .chalk-btn:hover { background: var(--red); }
 
   /* ---------- the other blocks, set in type ---------- */
-  .stats { gap: 0; }
-  .stat { padding: 0 .6em; }
-  .stat + .stat { border-inline-start: 1px solid var(--chalk-line); }
+  /* rules between stats: every stat has one on its leading side, shifted 1px out, and the row clips the
+     ones that land on its edge - so a stat that wraps to a new line starts without a rule */
+  .stats { gap: .6em 0; overflow: hidden; }
+  .stat { padding: 0 .6em; border-inline-start: 1px solid var(--chalk-line); margin-inline-start: -1px; }
   .stat-value { font-weight: 700; letter-spacing: -.01em; }
   .stat-label { font-variant: small-caps; letter-spacing: .04em; }
   .tasks .box, .md li.task::before { border-radius: 0; border-width: 1.2px; }

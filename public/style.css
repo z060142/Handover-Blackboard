@@ -247,8 +247,10 @@ pre code { background: none; padding: 0; font-size: 1em; }
 .blk-callout .md { font-size: 1.05em; }
 
 /* ---------- stats ---------- */
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5em, 1fr)); gap: .6em 1em; height: 100%; align-content: center; }
-.stat { text-align: center; min-width: 0; color: var(--chalk); }
+/* A row that wraps: each stat is at least as wide as its value (which never breaks), so a long value moves
+   to the next line instead of running into its neighbour; the ones that fit share the width equally. */
+.stats { display: flex; flex-wrap: wrap; justify-content: center; gap: .6em 1em; height: 100%; align-content: center; }
+.stat { flex: 1 1 6.5em; text-align: center; color: var(--chalk); }
 .stat-value { font-size: 2.4em; font-weight: 700; line-height: 1.1; white-space: nowrap; }
 .stat.tone-yellow .stat-value { color: var(--yellow); } .stat.tone-pink .stat-value { color: var(--pink); }
 .stat.tone-red .stat-value { color: var(--red); } .stat.tone-blue .stat-value { color: var(--blue); }
