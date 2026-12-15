@@ -14,6 +14,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { OpError } = require('./ops');
+const { guideTopic, TOPICS } = require('./guide');
 
 const MODERN = ['2026-07-28'];
 const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
@@ -32,15 +33,20 @@ Full guidance: the "handover-blackboard" skill (skill://handover-blackboard/SKIL
 // ---------- skill files ----------
 const ROOT = path.resolve(__dirname, '..');
 const SKILL_NAME = 'handover-blackboard';
+const GUIDE_FILE = path.join(ROOT, 'AGENT_GUIDE.md');
+// SKILL.md is enough for a usual board; the references are parts of the guide, read when needed.
+// references/GUIDE.md (the whole guide) stays for clients that still hold an older SKILL.md.
 const SKILL_FILES = [
   { uri: `skill://${SKILL_NAME}/SKILL.md`, file: path.join(ROOT, 'skill', 'SKILL.md'), mimeType: 'text/markdown' },
-  { uri: `skill://${SKILL_NAME}/references/GUIDE.md`, file: path.join(ROOT, 'AGENT_GUIDE.md'), mimeType: 'text/markdown' },
+  ...Object.entries(TOPICS).map(([topic, t]) => ({ uri: `skill://${SKILL_NAME}/references/${topic}.md`, file: GUIDE_FILE, topic, name: `references/${topic}.md`, description: t.about, mimeType: 'text/markdown' })),
+  { uri: `skill://${SKILL_NAME}/references/GUIDE.md`, file: GUIDE_FILE, name: 'references/GUIDE.md', description: 'The whole reference in one file (all of the references above).', mimeType: 'text/markdown' },
 ];
 
 let renderText = (t) => t; // set by makeMcp: applies the current settings to the skill files
 
 function readSkillFile(f) {
-  const buf = Buffer.from(renderText(fs.readFileSync(f.file, 'utf8')), 'utf8');
+  const full = renderText(fs.readFileSync(f.file, 'utf8'));
+  const buf = Buffer.from(f.topic ? guideTopic(full, f.topic) : full, 'utf8');
   return { buf, text: buf.toString('utf8'), digest: `sha256:${crypto.createHash('sha256').update(buf).digest('hex')}`, size: buf.length };
 }
 
@@ -55,8 +61,12 @@ function frontmatter(text) {
   return out;
 }
 
-function skillEntry() {
-  const files = SKILL_FILES.map((f) => ({ ...f, ...readSkillFile(f) }));
+// The files there are now: a part with nothing for the current settings (trust mode off) is left out.
+function skillFiles() {
+  return SKILL_FILES.map((f) => ({ ...f, ...readSkillFile(f) })).filter((f) => f.size > 0);
+}
+
+function skillEntry(files = skillFiles()) {
   return {
     uri: SKILL_FILES[0].uri,
     frontmatter: frontmatter(files[0].text),
@@ -100,8 +110,8 @@ const TOOLS = [
   {
     name: 'get_spec',
     title: 'Board reference',
-    description: 'Full reference: block types and their fields, layout grammar, board markdown, and layout tips. Pass your session_id to get it with your own limits.',
-    inputSchema: { type: 'object', properties: { session_id: sid } },
+    description: 'Board reference. Without topic, all of it; with topic, one part: "blocks" (fields of every block type, board markdown), "layout" (document, grid layout, pages, layout tips), "monitor" (monitor pages and their feed), "trust" (html blocks and popups, only in trust mode). Pass your session_id to get it with your own limits.',
+    inputSchema: { type: 'object', properties: { session_id: sid, topic: { type: 'string', enum: Object.keys(TOPICS) } } },
     annotations: { readOnlyHint: true },
   },
   {
@@ -256,7 +266,10 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note 
     args = args || {};
     if (name === 'get_spec') {
       const key = (typeof args.session_id === 'string' && args.session_id.trim()) || (sess && sess.sid);
-      return text(spec(key ? store.get(key) : null));
+      const full = spec(key ? store.get(key) : null);
+      if (!args.topic) return text(full);
+      if (!TOPICS[args.topic]) throw new OpError(400, `topic must be one of ${Object.keys(TOPICS).join('|')}`);
+      return text(guideTopic(full, args.topic) || (args.topic === 'trust' ? 'Trust mode is off for your board, so html blocks and popups are not available.' : 'Nothing in this part.'));
     }
     if (name === 'register') {
       const { board, result } = ops.register(args.session_id, args.name, args.wake_socket);
@@ -289,10 +302,9 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note 
   }
 
   function readResource(uri) {
-    const f = SKILL_FILES.find((x) => x.uri === uri);
+    const f = skillFiles().find((x) => x.uri === uri);
     if (!f) throw new RpcError(-32602, `Resource not found: ${uri}`, { uri });
-    const r = readSkillFile(f);
-    return { contents: [{ uri, mimeType: f.mimeType, text: r.text }], ...SKILL_CACHE };
+    return { contents: [{ uri, mimeType: f.mimeType, text: f.text }], ...SKILL_CACHE };
   }
 
   // Returns the JSON-RPC result object, or throws RpcError.
@@ -328,14 +340,15 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note 
         }
       }
       case 'resources/list': {
-        const entry = skillEntry();
+        const files = skillFiles();
+        const entry = skillEntry(files);
         return {
-          resources: SKILL_FILES.map((f, i) => ({
+          resources: files.map((f, i) => ({
             uri: f.uri,
-            name: i === 0 ? entry.frontmatter.name : 'references/GUIDE.md',
-            description: i === 0 ? entry.frontmatter.description : 'Full block, layout and markdown reference for the blackboard.',
+            name: i === 0 ? entry.frontmatter.name : f.name,
+            description: i === 0 ? entry.frontmatter.description : f.description,
             mimeType: f.mimeType,
-            size: entry.resources[i].size,
+            size: f.size,
           })),
           ...SKILL_CACHE,
         };

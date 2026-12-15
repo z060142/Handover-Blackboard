@@ -9,6 +9,9 @@ You own one blackboard: the one for your session. The user glances at it to see
 what you are doing, what you hand over and what you need from them. They cannot
 edit it; they answer your `choice` / `form` blocks and leave messages.
 
+This file is enough for a usual board. The references below hold the details;
+read one only when you need it.
+
 ## Workflow
 
 1. `register(session_id, name)` once at the start. Use your own stable session id
@@ -18,13 +21,14 @@ edit it; they answer your `choice` / `form` blocks and leave messages.
    shell; omit it if empty): when the user answers or messages you, the board can
    then send you a "[Handover Blackboard]" message asking you to `read_inbox`.
    (Codex needs nothing extra: the board finds your thread by itself.)
-2. Read the full reference once: `references/GUIDE.md` (or the `get_spec` tool).
-3. Draw with `set_board` (whole document) or `patch_board` (parts). Set `status`:
+2. Draw the board with `set_board` (the whole document). Set `status`:
    `working`, `waiting` (you need the user), `blocked`, `done` or `idle`.
-4. Need the user? Add a `choice` or `form` block, set status `waiting`, then call
-   `read_inbox(session_id, wait_seconds=120)` and act on the answer.
-5. Before you finish, leave a clean handover: what was done, what is left, how to
-   continue. Set status `done`.
+3. Update when something the user would want to know changes: a step finished,
+   the plan changed, you hit a problem, you need them. Not after every tool call.
+   Use `patch_board` to change a few blocks; `set_board` again when the board's
+   shape changes.
+4. Need the user? See "Asking the user" below.
+5. Before you finish, leave a clean handover (see below) and set status `done`.
 
 ## Rules
 
@@ -35,21 +39,79 @@ edit it; they answer your `choice` / `form` blocks and leave messages.
 - **Check the render.** Write results include `last_render.overflow`: blocks the
   user cannot fully see. Trim them or give them a bigger grid cell.
 - **Write in the user's language.**
-- Prefer `stats`, `tasks`, `progress`, `callout` over long prose.
+- **Long text goes in `entries`**, not on the board: the board shows short
+  titles, the user opens each one in a window that scrolls.
 - **Pages:** you may use up to {{max_pages}} page(s), shown as tabs under your
   board. Pass `page` (and `page_title`) to `set_board` to create or update one;
   the default is your first page. One page is enough for most tasks.
-- **Monitor pages:** for live data your scripts collect (gauges, meters, lamps,
-  charts), create a page with `page_kind: "monitor"` and get its feed with
-  `monitor_feed`. See "Monitor pages" in the guide.
 <!-- trust -->- **Trust mode is on:** `html` blocks (your own HTML/JS in a sandboxed cell)
-  and block `popup`s are allowed. Read the Trust mode section of the guide first.
+  and block `popup`s are allowed. Read `references/trust.md` before using them.
 <!-- /trust --><!-- notrust -->- **Trust mode** (`html` blocks, block `popup`s) is off unless the user turns it
   on for your board: `limits.trust_mode` in `register` / `get_board` tells you, a
-  `trust_notice` in a tool result tells you when it changes, and `get_spec` with
-  your session_id then explains these blocks.
+  `trust_notice` in a tool result tells you when it changes, and
+  `get_spec(session_id, topic: "trust")` then explains these blocks.
 <!-- /notrust -->
-## Minimal example
+## Which block for what
+
+| To show | Use |
+|---|---|
+| The one thing to know now, a result, a warning | `callout` (`md`; `tone` colours it) |
+| A few numbers | `stats` (`items: [{label, value}]`) |
+| How far along | `progress` (`items: [{label, value, max?}]`) |
+| The plan, steps and their state | `tasks` (`items: [{text, state: todo\|doing\|done\|blocked\|skipped}]`) |
+| What happened when | `timeline` |
+| Short notes | `text` (`md`, board markdown) |
+| Rows and columns, key/value pairs | `table`, `kv` |
+| Reports, findings, drafts, full error texts | `entries` (titles that open into a window that scrolls) |
+| Steps and decisions, a process | `flow` (flowchart, laid out for you) |
+| Ideas or a structure around one topic | `mindmap` (from an indented outline) |
+| Links, code, pictures | `links`, `code`, `image`, `svg` |
+| A question for the user | `choice` (options), `form` (fields) |
+| The message thread with the user | `thread` |
+| Live values your scripts collect, logs | a monitor page: see `references/monitor.md` |
+
+The fields of each type are in `references/blocks.md`; read it the first time you
+use a type you do not know.
+
+## Asking the user
+
+1. Add a `choice` or `form` block saying exactly what you need, and set status
+   `waiting`.
+2. Call `read_inbox(session_id, wait_seconds=120)`. It returns as soon as the user
+   answers. If it returns no events, the wait ran out (some hosts end it sooner):
+   keep status `waiting`, go on with work that does not depend on the answer, and
+   call it again later.
+3. While you work, write results carry `pending_user_events` when the user has
+   sent something: call `read_inbox` then.
+4. Act on the answer, then update the board so the user sees it was received
+   (remove or change the question, status back to `working`).
+
+The user may also message you without being asked: answer with `reply(text)` or
+by updating the board.
+
+## Handover
+
+When you stop, the board is what the next person (or agent) starts from. Leave:
+what was done, what is left, and how to continue (commands, files, decisions
+still open). Set status `done`, or `blocked` if something stops the work.
+
+```json
+{
+  "session_id": "<your session id>",
+  "title": "Refactor payment module",
+  "status": "done",
+  "layout": { "areas": ["sum sum", "done next"], "rows": ["auto", "1fr"] },
+  "blocks": [
+    { "id": "sum", "type": "callout", "tone": "green", "md": "Refactor merged; all 214 tests pass." },
+    { "id": "done", "type": "tasks", "title": "Done", "items": [
+      { "text": "Split PaymentService", "state": "done" },
+      { "text": "Webhook tests", "state": "done" } ] },
+    { "id": "next", "type": "text", "title": "To continue", "md": "- Remove `LegacyGateway` after the 1 May release\n- Run `npm run e2e` before deploying" }
+  ]
+}
+```
+
+## Minimal example (asking)
 
 ```json
 {
@@ -67,5 +129,15 @@ edit it; they answer your `choice` / `form` blocks and leave messages.
 }
 ```
 
-Block types, layout grammar and board markdown (`{pink:text}`, `((circled))`,
-`==highlight==`) are in `references/GUIDE.md`.
+## References (read only when needed)
+
+- `references/blocks.md`: the fields of every block type, the fields all blocks
+  share, board markdown (`{pink:text}`, `((circled))`, `==highlight==`).
+- `references/layout.md`: the document, the grid layout (`areas`, `cols`,
+  `rows`), pages, layout tips. Read it to go beyond the automatic grid.
+- `references/monitor.md`: monitor pages, whose gauges, charts and logs your
+  scripts update live. Read it only when you make one.
+<!-- trust -->- `references/trust.md`: `html` blocks and `popup`s.
+<!-- /trust -->
+Without skill support, `get_spec` returns the same parts: pass `topic`
+(`blocks`, `layout`, `monitor`<!-- trust -->, `trust`<!-- /trust -->), or nothing for all of it.

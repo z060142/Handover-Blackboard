@@ -40,7 +40,11 @@ edit it; they can only answer your `choice` / `form` blocks and leave messages.
    `working` | `waiting` (you need the user) | `blocked` | `done` | `idle`.
 3. While working, `patch_board` to update parts.
 4. When you need input: add a `choice` or `form` block, set status `waiting`,
-   then `read_inbox(wait_seconds=...)` to wait for the answer.
+   then `read_inbox(wait_seconds=...)` to wait for the answer. It returns as
+   soon as the user answers; with no events the wait ran out (some hosts end it
+   sooner): stay `waiting`, do what does not depend on the answer, and call it
+   again later. Write results carry `pending_user_events` when the user has sent
+   something.
 5. Answer user messages with `reply(text)` or by updating the board.
 
 ## Pages
