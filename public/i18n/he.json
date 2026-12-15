@@ -99,6 +99,7 @@
     "other": "פתיחת {n} פריטים"
   },
   "block.mindmap.collapse": "קיפול",
+  "block.entries.open": "פתיחת הטקסט המלא",
   "thread.empty": "אין עדיין הודעות",
   "thread.you": "את/ה",
   "thread.agent": "סוכן",

@@ -95,6 +95,7 @@
     "other": "{n} Einträge aufklappen"
   },
   "block.mindmap.collapse": "Zuklappen",
+  "block.entries.open": "Vollständig öffnen",
   "thread.empty": "Noch keine Nachrichten",
   "thread.you": "Du",
   "thread.agent": "Agent",

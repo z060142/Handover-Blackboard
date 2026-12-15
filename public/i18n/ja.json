@@ -83,6 +83,7 @@
   "block.mindmap.aria": "マインドマップ",
   "block.mindmap.expand": "{n} 項目を展開",
   "block.mindmap.collapse": "折りたたむ",
+  "block.entries.open": "全文を表示",
   "thread.empty": "まだメッセージはありません",
   "thread.you": "あなた",
   "thread.agent": "エージェント",

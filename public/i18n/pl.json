@@ -98,6 +98,7 @@
     "other": "Rozwiń {n} elementu"
   },
   "block.mindmap.collapse": "Zwiń",
+  "block.entries.open": "Otwórz całość",
   "thread.empty": "Nie ma jeszcze wiadomości",
   "thread.you": "Ty",
   "thread.agent": "Agent",

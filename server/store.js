@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { EventEmitter } = require('events');
+const { logKeys } = require('./schema');
 
 const MAX_INBOX = 500;
 const MAX_THREAD = 300;
@@ -269,13 +270,14 @@ class Store extends EventEmitter {
     if (!this.feedHist.has(hk)) this.feedHist.set(hk, new Map());
     const hist = this.feedHist.get(hk);
     const out = {};
+    const logs = logKeys(pg.doc); // keys of log lists keep their own number of entries
     for (const [k, v] of Object.entries(values)) {
       f.values[k] = { v, t };
       out[k] = { v, t };
       if (!hist.has(k)) hist.set(k, []);
       const h = hist.get(k);
       h.push([t, v]);
-      const keep = typeof v === 'number' ? FEED_POINTS : FEED_TEXT_POINTS;
+      const keep = logs.get(k) || (typeof v === 'number' ? FEED_POINTS : FEED_TEXT_POINTS);
       if (h.length > keep) h.splice(0, h.length - keep);
     }
     f.pushes += 1;

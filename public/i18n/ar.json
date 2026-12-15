@@ -111,6 +111,7 @@
     "other": "إظهار {n} عنصر"
   },
   "block.mindmap.collapse": "طيّ",
+  "block.entries.open": "فتح النص كاملًا",
   "thread.empty": "لا توجد رسائل بعد",
   "thread.you": "أنت",
   "thread.agent": "الوكيل",

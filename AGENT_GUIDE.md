@@ -122,6 +122,7 @@ layout, blocks, answers). Your messages thread and inbox are shared by all pages
 | `flow` | flowchart, laid out for you: `direction: LR|TB`, `nodes: [{id, label?, shape?, tone?, style?}]` (or strings), `edges: [{from, to, label?, style?, arrow?, tone?}]`. shape `box` `round` `pill` `diamond` `circle` `cylinder` `note`; node style `solid` `dashed`; edge style `solid` `dashed` `dotted` `thick`; arrow `end` (default) `start` `both` `none`. Label `
 ` breaks lines. Up to 40 nodes / 80 edges; keep it to ~12 nodes so text stays readable (too small is reported in `last_render.overflow`) |
 | `mindmap` | mind map around one topic, laid out for you. Write it as `outline: "Topic\n- branch\n  - item"` (first line the topic; indent to nest) or as `root: {label, children: [...]}`, every node `{label, tone?, note?, url?, collapsed?, id?, children?}` or just a string. `layout`: `both` (default, branches left and right) `right` `left` `down` (top-down tree). Each main branch gets its own colour, kept by its items; `tone` overrides. `note` shows on hover, `url` makes the item a link, `collapsed: true` starts a branch folded (the user can fold and unfold any branch). Up to 150 items, 6 levels below the topic; keep ~30 items in view so text stays readable (too small is reported in `last_render.overflow`) |
+| `entries` | long texts behind short titles: `items: [{title, md?, meta?, tone?}]` (up to 30; `md` up to 20000 chars, `meta` a short note such as a date). The board lists the titles (with a one-line peek); the user clicks one to read its `md` in full in a window that scrolls. Use it for reports, findings, drafts and full error texts that would not fit on the board. `md` is board markdown (no tables) Not fed by scripts (that is `logfeed`, on monitor pages) |
 | `links` | `items: [{label, url, desc?}]` |
 | `code` | `code`, `lang?` |
 | `progress` | `items: [{label, value, max=100, tone?}]` |
@@ -214,7 +215,7 @@ Rules:
   Removing the page revokes it too.
 - Nothing flows back: pushes never wake you, and the user cannot send anything
   to your scripts. If the user wants a script changed, they ask you.
-- Values: number, string (<= 200 chars), true/false or null. At most 64 keys per
+- Values: number, string (<= 200 chars; <= 2000 for a `logfeed` key), true/false or null. At most 64 keys per
   page, 16 KB per push, about 10 pushes per second (more gets HTTP 429). Push
   only when a value changes or every few seconds; the board keeps the last 600
   points of each key for the charts.
@@ -260,6 +261,7 @@ not only its frame: `{type: "gauge", tone: "blue", ...}`.
 | `histogram` | how a key's recent values are spread | `window` seconds (600), `bins` (12), `min`/`max` optional |
 | `livetable` | a table of feed values | `columns: ["Host", "CPU", ...]` (2-6, the first is the row label), `rows: [{label, cells: [{bind \| value, unit?, zones?, decimals?}]}]` (up to 12) |
 | `ticker` | the last few values of a key (text or numbers), newest first, with their age | `count` (4, up to 8). Text keys keep their last 20 values |
+| `logfeed` | a log: every value pushed to its key becomes a line, newest first, as many as fit; the user clicks a line to read it in full in a window that scrolls (multi-line values are fine: the first line is the summary). A leading level word (`ERROR`, `[warn]`, `ok:`, `debug` ...) colours the line | `bind` (required), `keep` (how many lines the key keeps, 10-100, default 50). Its key takes values up to 2000 chars. Only your scripts add lines: it has no `items` (to put texts there yourself, use `entries`) |
 | `radar` | several values on spokes, as one shape | `axes: [{bind \| value, label?, max?}]` (3-8), `min`/`max` for all axes |
 
 In `items`, `axes` and `cells`, a plain string is a key: `items: ["north", "south"]`.

@@ -95,6 +95,7 @@
     "other": "Unfold {n} items"
   },
   "block.mindmap.collapse": "Fold",
+  "block.entries.open": "Open in full",
   "thread.empty": "No messages yet",
   "thread.you": "You",
   "thread.agent": "Agent",

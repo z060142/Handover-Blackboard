@@ -95,6 +95,7 @@
     "other": "Desplegar {n} elementos"
   },
   "block.mindmap.collapse": "Plegar",
+  "block.entries.open": "Ver completo",
   "thread.empty": "Aún no hay mensajes",
   "thread.you": "Tú",
   "thread.agent": "Agente",

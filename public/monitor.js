@@ -6,7 +6,7 @@ import { t } from './i18n.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export const MONITOR_TYPES = ['metric', 'gauge', 'meter', 'ring', 'lamp', 'lamps', 'stages', 'timer', 'spark', 'line',
-  'tank', 'bullet', 'digits', 'area', 'bars', 'heatstrip', 'donut', 'stack', 'histogram', 'livetable', 'ticker', 'radar'];
+  'tank', 'bullet', 'digits', 'area', 'bars', 'heatstrip', 'donut', 'stack', 'histogram', 'livetable', 'ticker', 'radar', 'logfeed'];
 
 // ---------- values ----------
 // { v, t, has, stale, waiting }: t is the push time (ms) or null for the block's own value.
@@ -533,6 +533,28 @@ function ticker(b, ctx) {
   return shell('ticker', st, `${b.label ? `<div class="mon-label">${esc(b.label)}</div>` : ''}<ol class="tc-list">${items}</ol>`, b.tone);
 }
 
+// logfeed: the lines pushed to one key, newest first, as many as fit; a click opens one in full (app.js).
+// A leading level word (ERROR, [warn], ok: ...) colours the line.
+const LEVELS = [[/^(fatal|crit|critical|err|error|fail|failed|failure)$/i, 'red'], [/^(warn|warning)$/i, 'orange'],
+  [/^(ok|success|done|pass|passed)$/i, 'green'], [/^(info|notice)$/i, 'blue'], [/^(debug|trace|verbose)$/i, 'muted']];
+export function logLevel(v) {
+  const w = (/^\s*[[(]?([A-Za-z]{2,8})[\])]?(?=[\s:\]-]|$)/.exec(String(v ?? '')) || [])[1];
+  const hit = w && LEVELS.find(([re]) => re.test(w));
+  return hit ? hit[1] : null;
+}
+const logClock = (tm) => new Date(tm).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+function logfeed(b, ctx) {
+  const st = read(ctx, b.bind, undefined, b.stale_after);
+  const h = ((ctx.feed && ctx.feed.history[b.bind]) || []).slice(-b.keep).reverse();
+  const rows = h.map(([tm, v]) => {
+    const text = typeof v === 'string' ? v : fmt(v);
+    const lines = text.split('\n');
+    const lvl = logLevel(text);
+    return `<li class="lf-row${lvl ? ` lv-${lvl}` : ''}"${lvl ? ` style="--lc:${toneVar(lvl)}"` : ''}><button type="button" class="lf-open" data-open="log" data-t="${tm}" title="${esc(t('block.entries.open'))}"><time>${tm ? esc(logClock(tm)) : ''}</time><span class="lf-text">${esc(lines[0])}</span>${lines.length > 1 ? `<span class="lf-more">+${lines.length - 1}</span>` : ''}</button></li>`;
+  }).join('');
+  return shell('logfeed', { ...st, waiting: !h.length }, `${b.label ? `<div class="mon-label">${esc(b.label)}</div>` : ''}<ol class="lf-list">${rows}</ol>`);
+}
+
 // radar: several values on spokes, as one shape
 function radar(b, ctx) {
   const rows = b.axes.map((a) => { const st = read(ctx, a.bind, a.value, b.stale_after); return { a, st, n: toNum(st.v) }; });
@@ -554,7 +576,7 @@ function radar(b, ctx) {
 // Other callers (the admin panel's version preview) may pass no feed and no clock.
 export const MONITOR_RENDERERS = Object.fromEntries(Object.entries({
   metric, gauge, meter, ring, lamp, lamps, stages, timer, spark, line,
-  tank, bullet, digits, area: (b, ctx) => line(b, ctx, 'area'), bars, heatstrip, donut, stack, histogram, livetable, ticker, radar,
+  tank, bullet, digits, area: (b, ctx) => line(b, ctx, 'area'), bars, heatstrip, donut, stack, histogram, livetable, ticker, radar, logfeed,
 })
   .map(([k, fn]) => [k, (b, ctx = {}) => fn(b, { ...ctx, now: ctx.now ?? Date.now() })]));
 

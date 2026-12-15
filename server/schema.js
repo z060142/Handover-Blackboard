@@ -7,10 +7,10 @@ const STATUSES = ['working', 'waiting', 'blocked', 'done', 'idle'];
 const TASK_STATES = ['todo', 'doing', 'done', 'blocked', 'skipped'];
 const FIELD_TYPES = ['text', 'textarea', 'number', 'select', 'radio', 'checkbox', 'date'];
 const BLOCK_TYPES = ['text', 'callout', 'stats', 'tasks', 'timeline', 'table', 'kv', 'image',
-  'links', 'code', 'progress', 'choice', 'form', 'thread', 'svg', 'flow', 'mindmap', 'html'];
+  'links', 'code', 'progress', 'choice', 'form', 'thread', 'svg', 'flow', 'mindmap', 'entries', 'html'];
 // Monitor components: only on monitor pages; scripts feed their values (see store.js, feed).
 const MONITOR_TYPES = ['metric', 'gauge', 'meter', 'ring', 'lamp', 'lamps', 'stages', 'timer', 'spark', 'line',
-  'tank', 'bullet', 'digits', 'area', 'bars', 'heatstrip', 'donut', 'stack', 'histogram', 'livetable', 'ticker', 'radar'];
+  'tank', 'bullet', 'digits', 'area', 'bars', 'heatstrip', 'donut', 'stack', 'histogram', 'livetable', 'ticker', 'radar', 'logfeed'];
 const KEY_RE = /^[A-Za-z_][A-Za-z0-9_.-]{0,63}$/;
 // Names every JS object already has (constructor, toString, __proto__...) would clash with lookups.
 const RESERVED_KEYS = new Set(Object.getOwnPropertyNames(Object.prototype));
@@ -25,6 +25,11 @@ const TRACK_RE = /^(\d+(\.\d+)?fr|auto|min-content|max-content|\d+(\.\d+)?(px|%)
 const MAX_BLOCKS = 24;
 const MAX_GRID = 12;
 
+const ENTRIES_MAX = 30;
+const ENTRY_TEXT = 20000;
+// A logfeed keeps the last `keep` entries of its key (at most LOG_KEEP_MAX), each up to LOG_TEXT chars.
+const LOG_KEEP_MAX = 100;
+const LOG_TEXT = 2000;
 const MINDMAP_NODES = 150;
 const MINDMAP_DEPTH = 6;
 
@@ -314,6 +319,22 @@ const NORMALIZERS = {
     if (cut) c.warn(p, `only the first ${MINDMAP_NODES} items are kept`);
     return { layout: enm(b.layout, `${p}.layout`, ['both', 'right', 'left', 'down'], c, 'both'), root };
   },
+  // Entries: a list of titles the user opens one by one, each into a window that scrolls - the place
+  // for long texts (reports, findings, drafts) that would not fit on the board.
+  entries(b, p, c) {
+    return {
+      items: list(b.items, `${p}.items`, ENTRIES_MAX, c, { required: true, min: 1 }).map((it, i) => {
+        const q = `${p}.items[${i}]`;
+        if (!obj(it, q, c)) return null;
+        return {
+          title: str(it.title, `${q}.title`, 120, c, { required: true, def: '' }),
+          md: str(mdOf(it) ?? it.body, `${q}.md`, ENTRY_TEXT, c, { def: '' }),
+          meta: str(it.meta ?? it.time, `${q}.meta`, 40, c),
+          tone: enm(it.tone, `${q}.tone`, TONES, c),
+        };
+      }).filter(Boolean),
+    };
+  },
   progress(b, p, c) {
     return {
       items: list(b.items, `${p}.items`, 10, c, { required: true }).map((it, i) => {
@@ -590,6 +611,17 @@ const MONITOR = {
     }).filter(Boolean);
     return { columns, rows, zones: base.zones, unit: base.unit, decimals: base.decimals, stale_after: base.stale_after };
   },
+  // logfeed: the entries pushed to one key, newest first; each opens in full. Only the feed adds entries.
+  logfeed(b, p, c) {
+    if (b.items !== undefined || b.value !== undefined) c.err(p, 'a logfeed only shows what scripts push to its feed key (bind); to put texts on the board yourself, use an "entries" block');
+    const bind = feedKey(b.bind, `${p}.bind`, c, false);
+    if (bind === undefined) c.err(`${p}.bind`, 'is required: the feed key the log lines are pushed to');
+    return {
+      bind, label: str(b.label, `${p}.label`, 60, c),
+      keep: intIn(b.keep, `${p}.keep`, c, 10, LOG_KEEP_MAX, 50),
+      stale_after: Math.max(0, Math.min(86400, num(b.stale_after, `${p}.stale_after`, c, 0))),
+    };
+  },
   ticker(b, p, c) {
     const base = monitorBase(b, p, c);
     needBind(base, p, c, 'a ticker lists the recent values of a feed key');
@@ -614,6 +646,15 @@ for (const t of MONITOR_TYPES) {
     if (!c.monitor) { c.err(`${p}.type`, `"${t}" ${MONITOR_OFF}`); return {}; }
     return MONITOR[t](b, p, c);
   };
+}
+
+// Keys shown by logfeed blocks, with how many entries to keep (the largest keep if several share one).
+function logKeys(doc) {
+  const out = new Map();
+  for (const b of (doc && doc.blocks) || []) {
+    if (b.type === 'logfeed' && b.bind) out.set(b.bind, Math.max(out.get(b.bind) || 0, b.keep || 50));
+  }
+  return out;
 }
 
 // The feed keys a page's components show (for get_board and the monitor_feed example).
@@ -793,6 +834,6 @@ function validateResponse(block, value) {
 }
 
 module.exports = {
-  validateDoc, validateResponse, safeUrl, boundKeys,
+  validateDoc, validateResponse, safeUrl, boundKeys, logKeys, LOG_TEXT,
   BLOCK_TYPES, MONITOR_TYPES, validKey, INTERACTIVE, TONES, STATUSES, ID_RE, MAX_HTML,
 };

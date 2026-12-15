@@ -103,6 +103,7 @@
     "other": "Rozbalit {n} položek"
   },
   "block.mindmap.collapse": "Sbalit",
+  "block.entries.open": "Otevřít celé",
   "thread.empty": "Zatím žádné zprávy",
   "thread.you": "Vy",
   "thread.agent": "Agent",

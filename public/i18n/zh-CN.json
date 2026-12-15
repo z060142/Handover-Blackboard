@@ -83,6 +83,7 @@
   "block.mindmap.aria": "思维导图",
   "block.mindmap.expand": "展开 {n} 项",
   "block.mindmap.collapse": "收起",
+  "block.entries.open": "查看全文",
   "thread.empty": "还没有留言",
   "thread.you": "你",
   "thread.agent": "agent",

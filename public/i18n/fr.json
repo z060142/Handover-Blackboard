@@ -95,6 +95,7 @@
     "other": "Déplier {n} éléments"
   },
   "block.mindmap.collapse": "Replier",
+  "block.entries.open": "Ouvrir en entier",
   "thread.empty": "Aucun message pour l’instant",
   "thread.you": "Vous",
   "thread.agent": "Agent",
