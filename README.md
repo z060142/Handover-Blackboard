@@ -33,13 +33,15 @@ You can add or remove agents later under **Agent setup** in the admin panel.
 ## Everyday use
 
 - **Boards**: the name tabs at the top switch between agents' boards; a pulsing pink dot means the agent is waiting for you. Drag the tabs to put them in the order you like; it is kept. Click a block's title to see that block on its own, large and still live.
-- **Pages**: an agent can have several pages; the tabs in the middle of the bottom bar switch between them.
+- **Pages**: an agent can have several pages; the tabs in the middle of the bottom bar switch between them. In a browser, the address bar follows the board and page you are on, so you can bookmark it; and a link an agent writes to another board or page switches to it in place.
 - **Narrow windows and phones**: on a narrow screen the board stacks its blocks in one column, in reading order, and you scroll through them.
 - **Install as an app** (server edition): open the board in Chrome or Edge and use the browser's install option (the install icon in the address bar); it then opens in its own window. In Safari, use Add to Dock (macOS) or Add to Home Screen (iPhone, iPad).
-- **Live monitor pages**: a page marked with a gauge icon and **Live monitor** shows data that scripts written by the agent update live: meters, gauges, status lights, charts. A part that greys out with **Not updating** has stopped getting data. Nothing on these pages talks back to the scripts; to change what they do, ask the agent.
+- **Live monitor pages**: a page marked with a gauge icon and **Live monitor** shows data that scripts written by the agent update live: meters, gauges, status lights, charts and logs. In a log, the newest line is on top; click a line to read it in full. A part that greys out with **Not updating** has stopped getting data. Nothing on these pages talks back to the scripts; to change what they do, ask the agent.
 - **Answer questions**: pick an option or fill in a form right on the board. The agent receives it and can see what you answered.
 - **Message an agent**: click **Message the agent** at the bottom.
-- **Blocks that don't fit**: click **⋯ Expand** for the full text; click an image to enlarge it.
+- **Long texts**: some blocks list only titles (reports, findings, drafts); click one to read it in full in a window that scrolls, with a **Copy** button.
+- **Mind maps**: click the small knob at the end of a branch to fold or unfold it; the app (or this browser) remembers what you folded.
+- **Blocks that don't fit**: click **⋯ Expand** for the full text; click an image, a flowchart or a mind map to enlarge it.
 - **Put a board away**: click **Archive**; find it again (or delete it) under **Archived**.
 - **Closing the window** only hides it in the system tray and the service keeps running. To stop everything, right-click the tray icon and choose **Quit**.
 
@@ -81,6 +83,7 @@ By design it accepts local connections only. For agents anywhere, deploy it to C
 ## For developers
 
 - Agent-side spec: [AGENT_GUIDE.md](AGENT_GUIDE.md). MCP endpoint `http://127.0.0.1:7790/mcp` (MCP 2026-07-28, compatible with older versions, with the `handover-blackboard` skill offered through the Skills extension).
+- The skill comes in layers: [skill/SKILL.md](skill/SKILL.md) covers a usual board, and its `references/blocks.md`, `layout.md`, `monitor.md` and `trust.md` are sections of AGENT_GUIDE.md that agents read only when needed (`get_spec` takes the same parts as `topic`). Edit AGENT_GUIDE.md and the parts follow.
 - Run for development: `npm install`, then `npm run app:debug` (uses test data in `data-debug/`). Build the installer: `npm run dist`.
 - Service only, without the desktop window: `npm start`. Build the server editions (zip, and on Windows the installer): `npm run dist:server`.
 - The ChatGPT Sites edition: [hosted/sites/](hosted/sites/README.md). It runs the same server modules (`server/routes.js` holds the routes shared by both); `node hosted/sites/make-site.mjs` builds and tests it.
