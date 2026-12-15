@@ -34,7 +34,7 @@ for (const name of ['agent-setup.html', 'agent-setup.css', 'agent-setup.js']) {
   assets['/' + name] = (await read('web/' + name, null)).toString('base64');
 }
 
-const hostedGuide = '\n\n## Hosted edition (ChatGPT Sites)\nAttach images with `data_base64` and `filename`: the server cannot read paths on your computer. Read the inbox to receive user replies; `read_inbox` waits at most 20 seconds, so call it again to keep waiting.\n';
+const hostedGuide = '\n\n## Hosted edition (ChatGPT Sites)\nAttach images with `data_base64` and `filename`: the server cannot read paths on your computer. Read the inbox to receive user replies; `read_inbox` waits at most 20 seconds, so call it again to keep waiting. To wait for the user, use `wait_for_user`: if your client supports MCP tasks it returns a task that completes when the user acts, so you can keep working; otherwise it also waits at most 20 seconds.\n';
 const texts = {};
 for (const filename of ['AGENT_GUIDE.md', 'skill/SKILL.md']) {
   texts[`/app/${filename}`] = (await read(`upstream/${filename}`)) + hostedGuide;

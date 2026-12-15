@@ -32,7 +32,7 @@ const discovery = new Set(['server/discover', 'tools/list', 'initialize', 'ping'
 const features = {
   live: 'poll', wake: false, log: false, integrations: false, local_paths: false, agent_rest: false, setup_url: setupPage,
 };
-const hostedNote = 'Hosted edition: attach images with data_base64 and filename (the server cannot read paths on your computer). read_inbox waits at most 20 seconds; call it again to keep waiting.';
+const hostedNote = 'Hosted edition: attach images with data_base64 and filename (the server cannot read paths on your computer). read_inbox waits at most 20 seconds; call it again to keep waiting. wait_for_user is the way to wait: with MCP tasks it returns a task that completes when the user acts, otherwise it also waits at most 20 seconds.';
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -88,7 +88,9 @@ function makeBoard(snapshot, origin) {
     trust: store.trust(board), maxPages: board ? store.maxPages(board) : store.settings.max_pages,
   });
   const spec = board => guideFor(skillFiles['/app/AGENT_GUIDE.md'], board);
-  const mcp = require('./mcp').makeMcp({ store, ops, spec, guideFor, baseUrl, stateless: true, note: hostedNote });
+  // wait_for_user tasks for every client that supports them: the only way the hosted board can wake an agent.
+  // Each poll loads the state from D1, so clients are asked to poll every 15 s.
+  const mcp = require('./mcp').makeMcp({ store, ops, spec, guideFor, baseUrl, stateless: true, note: hostedNote, pollMs: 15000 });
   const route = makeRoutes({
     store, ops, mcp, spec, baseUrl, features, startedAt, dataDir,
     waker: { notify() {} },
@@ -189,8 +191,13 @@ async function waitForInbox(db, snapshot, board, req, url, messages, signal) {
   let sid, wait;
   if (req.url === '/mcp' && messages.length === 1) {
     const message = messages[0];
-    if (message?.method !== 'tools/call' || message.params?.name !== 'read_inbox') return snapshot;
+    const name = message?.method === 'tools/call' ? message.params?.name : null;
+    if (name !== 'read_inbox' && name !== 'wait_for_user') return snapshot;
+    // wait_for_user answers a client that supports MCP tasks with a task at once: nothing to hold.
+    const caps = message.params?._meta?.['io.modelcontextprotocol/clientCapabilities'];
+    if (name === 'wait_for_user' && caps?.extensions?.['io.modelcontextprotocol/tasks']) return snapshot;
     ({ session_id: sid, wait_seconds: wait } = message.params.arguments ?? {});
+    if (name === 'wait_for_user') wait ??= 300;
   } else if (url.pathname === '/api/agent/inbox' && req.method === 'GET') {
     sid = board.tokenBoard(req)?.session_id;
     if (!sid) return snapshot;

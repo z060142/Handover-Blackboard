@@ -388,3 +388,25 @@ test('the skill is served in layers: SKILL.md, then the guide in parts', async (
   const spec = await rpc('tools/call', { name: 'get_spec', arguments: { topic: 'monitor' } });
   assert.match(spec.result.content[0].text, /^# Handover Blackboard - Monitor pages/);
 });
+
+test('wait_for_user wakes a client with MCP tasks: the task completes when the user acts', async () => {
+  const { rpc, request } = fixture();
+  const tasks = { [protocol]: '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': { extensions: { 'io.modelcontextprotocol/tasks': {} } } };
+  const discover = await rpc('server/discover');
+  assert.ok(discover.result.capabilities.extensions['io.modelcontextprotocol/tasks']);
+  await rpc('tools/call', { name: 'register', arguments: { session_id: 'remote-claude-0001', name: 'Claude' } });
+  const started = Date.now();
+  const wait = await rpc('tools/call', { name: 'wait_for_user', arguments: { session_id: 'remote-claude-0001' }, _meta: tasks });
+  assert.equal(wait.result.resultType, 'task', JSON.stringify(wait));
+  assert.ok(Date.now() - started < 5000, 'a task is answered at once, not held like read_inbox');
+  assert.equal(wait.result.pollIntervalMs, 15000);
+  const get = () => rpc('tasks/get', { taskId: wait.result.taskId, _meta: tasks });
+  assert.equal((await get()).result.status, 'working');
+  const sent = await request('/api/boards/remote-claude-0001/messages', { text: 'go ahead' });
+  assert.equal(sent.status, 200);
+  const done = await get();
+  assert.equal(done.result.status, 'completed');
+  assert.equal(JSON.parse(done.result.result.content[0].text).events[0].value.text, 'go ahead');
+  const noCap = await rpc('tasks/get', { taskId: wait.result.taskId });
+  assert.equal(noCap.error.code, -32021);
+});

@@ -115,6 +115,8 @@ function makeWaker(store, log = () => {}) {
   // ev: the inbox event just pushed. wake: whether this kind of event may wake the agent.
   async function notify(b, ev, wake) {
     if (!wake || !store.settings.wake_agents) return;
+    // An agent waiting in an MCP task (wait_for_user) gets the input through the task: no second wake.
+    if (b.wait_task && b.wait_task.status === 'working') return;
     if (Date.now() - (pending.get(b.session_id) || 0) < REWAKE_MS) return;
     if (Date.now() - (seen.get(b.session_id) || 0) < SEEN_MS) {
       pending.set(b.session_id, Date.now());
@@ -166,7 +168,11 @@ function makeWaker(store, log = () => {}) {
     });
   }
 
-  return { notify, cleared, listen };
+  // A live Claude Code session for this board: it is woken through its socket, so the local server
+  // does not answer its wait_for_user with an MCP task.
+  const hasPeer = (b) => !!((b.wake_socket && findPeer(b.wake_socket)) || findPeer(null, b.session_id));
+
+  return { notify, cleared, listen, hasPeer };
 }
 
 module.exports = { makeWaker };

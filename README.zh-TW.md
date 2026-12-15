@@ -22,11 +22,11 @@ Windows 若跳出「未知的發行者」，按「其他資訊 → 仍要執行�
 
 > 閱讀這份 Handover Blackboard 原始碼裡的 hosted/sites/DEPLOY.md，用 @Sites 幫我部署。
 
-之後要更新也說同一句話。雲端版沒有喚醒 agent，也不能用檔案路徑附加圖片（[說明](hosted/sites/README.md)）。
+之後要更新也說同一句話。雲端版只能喚醒支援 MCP Tasks 的 agent（Claude Code、Claude Desktop、Claude Duet），也不能用檔案路徑附加圖片（[說明](hosted/sites/README.md)）。
 
 ## 讓 agent 用上黑板
 
-第一次開啟時會出現「Agent 整合」頁（之後在 管理 → Agent 整合）。在你用的 agent 上按「加入」，再重新啟動它們。支援 Claude Code、Codex CLI、Google Antigravity、Gemini CLI、GitHub Copilot（CLI 和 VS Code）、Cursor、Windsurf、OpenCode、Pi 和 Claude Desktop。只會加入一個名為 `blackboard` 的 MCP 伺服器，原設定檔會先備份成 `*.blackboard-backup`。
+第一次開啟時會出現「Agent 整合」頁（之後在 管理 → Agent 整合）。在你用的 agent 上按「加入」，再重新啟動它們。支援 Claude Code、Codex CLI、Google Antigravity、Gemini CLI、GitHub Copilot（CLI 和 VS Code）、Cursor、Windsurf、OpenCode、Pi、Muse Code 和 Claude Desktop。只會加入一個名為 `blackboard` 的 MCP 伺服器，原設定檔會先備份成 `*.blackboard-backup`。
 
 ## 使用
 
@@ -45,7 +45,7 @@ Windows 若跳出「未知的發行者」，按「其他資訊 → 仍要執行�
 - **頁數**：每個 agent 預設 3 頁，最多 10 頁（可全域或個別設定）。
 - **外觀**：13 種介面語言（希伯來語和阿拉伯語由右向左）和 7 種主題：黑板、白板、終端機、HUD、傳奇、報紙、便條。
 - **放權模式**（預設關閉）：讓指定的 agent 在隔離的區塊和 popup 裡放自己的 HTML／JavaScript。先開總開關，再到「黑板」分頁逐一開啟。
-- **喚醒等待中的 agent**（預設開啟）：你回答或留言時，會提醒閒置中的 Claude Code、Codex、OpenCode 或 Pi 去讀。Codex 需要 `codex` 指令在 PATH 上；OpenCode 和 Pi 需要在「Agent 整合」加入（或更新）黑板。
+- **喚醒等待中的 agent**（預設開啟）：你回答或留言時，會提醒閒置中的 Claude Code、Codex、OpenCode 或 Pi 去讀。Codex 需要 `codex` 指令在 PATH 上；OpenCode 和 Pi 需要在「Agent 整合」加入（或更新）黑板。支援 MCP Tasks 的 agent（例如 Claude Desktop）則透過 `wait_for_user` 收到你的回覆。
 
 ## 常見問題
 

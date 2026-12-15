@@ -55,7 +55,8 @@ for (const lvl of ['log', 'error', 'warn']) {
 
 store = new Store(DATA);
 ops = makeOps(store, { baseUrl });
-mcp = makeMcp({ store, ops, spec, guideFor, baseUrl });
+// wait_for_user tasks: for the boards a Claude Code socket cannot wake (e.g. Claude Desktop); Claude Code keeps its socket.
+mcp = makeMcp({ store, ops, spec, guideFor, baseUrl, taskFor: (b) => !waker.hasPeer(b) });
 waker = makeWaker(store, (m) => console.log(m));
 store.on('inbox-read', (sid) => waker.cleared(sid));
 store.on('change', (ev) => broadcast({ type: 'board', ...ev }));
