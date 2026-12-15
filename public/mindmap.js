@@ -233,9 +233,12 @@ function hardBox(n, mode) {
     return `<path d="${frame(L - 5, T - 5, n.w + 10, n.h + 10, c + 3)}" style="fill:none;stroke:${ink};stroke-opacity:.4" stroke-width="1"/>`
       + `<path d="${frame(L, T, n.w, n.h, c)}" style="fill:var(--flow-fill);stroke:${ink}" stroke-width="1.5"/>`;
   }
+  // The strip stays inside the frame: it stops where a cut corner begins (top left, bottom right).
   const strip = down(mode)
-    ? `<rect x="${r1(L)}" y="${r1(T)}" width="${r1(n.w)}" height="3" style="fill:${ink}"/>`
-    : `<rect x="${r1(n.dir > 0 ? L : L + n.w - 3)}" y="${r1(T)}" width="3" height="${r1(n.h)}" style="fill:${ink}"/>`;
+    ? `<rect x="${r1(L + c)}" y="${r1(T)}" width="${r1(n.w - c)}" height="3" style="fill:${ink}"/>`
+    : n.dir > 0
+      ? `<rect x="${r1(L)}" y="${r1(T + c)}" width="3" height="${r1(n.h - c)}" style="fill:${ink}"/>`
+      : `<rect x="${r1(L + n.w - 3)}" y="${r1(T)}" width="3" height="${r1(n.h - c)}" style="fill:${ink}"/>`;
   const fill = n.depth === 1 ? `color-mix(in srgb, ${ink} 11%, transparent)` : 'none';
   return `<path d="${frame(L, T, n.w, n.h, n.depth === 1 ? c : 0)}" style="fill:${fill};stroke:color-mix(in srgb, ${ink} 70%, transparent)" stroke-width="1"/>${n.depth === 1 ? strip : ''}`;
 }
