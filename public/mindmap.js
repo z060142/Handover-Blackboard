@@ -22,6 +22,8 @@ const DOWN_MAIN = [54, 44, 36]; // top-down layout: the same, rotated
 const DOWN_CROSS = [28, 18, 12];
 const LINE_W = [4.6, 3, 2];     // branch line width, by the parent's level
 const KNOB = 7;
+// Hard themes fan the main branches out of the topic as separate traces, which need more room.
+const gapMain = (d) => (S && S.hard && d === 0 ? 92 : pick(GAP_MAIN, d));
 
 // ---------- folding, remembered per board page and block ----------
 const STORE = 'hb.mindmap';
@@ -83,7 +85,7 @@ function layoutSide(n, dir) {
     const kids = m.kids.reduce((s, k) => s + span(k), 0) + pick(GAP_CROSS, m.depth) * Math.max(0, m.kids.length - 1);
     let y = top + (span(m) - kids) / 2;
     for (const k of m.kids) {
-      place(k, x + dir * (m.w / 2 + pick(GAP_MAIN, m.depth) + k.w / 2), y);
+      place(k, x + dir * (m.w / 2 + gapMain(m.depth) + k.w / 2), y);
       y += span(k) + pick(GAP_CROSS, m.depth);
     }
   };
@@ -105,7 +107,7 @@ function layout(root, mode) {
       const kids = m.kids.reduce((s, k) => s + span(k), 0) + pick(DOWN_CROSS, m.depth) * Math.max(0, m.kids.length - 1);
       let x = left + (span(m) - kids) / 2;
       // Items of one node share the top line of their boxes.
-      const below = y + m.h / 2 + pick(DOWN_MAIN, m.depth);
+      const below = y + m.h / 2 + (S && S.hard && m.depth === 0 ? 80 : pick(DOWN_MAIN, m.depth));
       for (const k of m.kids) {
         place(k, x, below + k.h / 2);
         x += span(k) + pick(DOWN_CROSS, m.depth);
@@ -135,7 +137,7 @@ function layout(root, mode) {
     const tall = group.reduce((s, k) => s + side.span(k), 0) + GAP_CROSS[0] * Math.max(0, group.length - 1);
     let y = -tall / 2;
     for (const k of group) {
-      side.place(k, dir * (root.w / 2 + GAP_MAIN[0] + k.w / 2), y);
+      side.place(k, dir * (root.w / 2 + gapMain(0) + k.w / 2), y);
       y += side.span(k) + GAP_CROSS[0];
     }
   }
@@ -160,27 +162,64 @@ function knobAt(n, mode) {
 // ---------- drawing ----------
 let S;
 
-// Hard themes (HUD, terminal) draw circuit traces: a short lead straight out of the node into a trunk
-// its items share, a 45° bend towards the item, and straight in to it. Thin, even lines; a small dot
-// where a trace reaches its item, like a via. (a = along the tree's direction, c = across it.)
+// Hard themes (HUD, terminal) draw circuit traces that never lie on top of each other. Under a node, one
+// trunk in its colour, and every item branches off it once (the outermost two round the corner with a 45°
+// cut). From the topic, each main branch leaves at its own point on the frame and runs as its own trace,
+// staggered so they neither overlap nor cross. (a = along the tree's direction, c = across it.)
 const HARD_W = [1.7, 1.3, 1];
-function trace(p1, p2, vert, stroke, width) {
+function hardLinks(n, mode) {
+  const vert = down(mode);
   const A = (p) => (vert ? p.y : p.x), C = (p) => (vert ? p.x : p.y);
   const pt = (a, c) => (vert ? `${r1(c)},${r1(a)}` : `${r1(a)},${r1(c)}`);
-  const a1 = A(p1), a2 = A(p2), c1 = C(p1), c2 = C(p2);
-  const dir = Math.sign(a2 - a1) || 1;
-  const span = Math.abs(a2 - a1);
-  const lead = Math.min(14, span * 0.3);
-  const room = Math.max(0, span - lead - Math.min(12, span * 0.25));
-  const dc = c2 - c1, s = Math.sign(dc);
-  const bend = Math.min(Math.abs(dc), room);
-  const aT = a1 + dir * lead;
-  const pts = [pt(a1, c1), pt(aT, c1)];
-  if (Math.abs(dc) > bend) pts.push(pt(aT, c2 - s * bend));
-  if (bend > 0) pts.push(pt(aT + dir * bend, c2));
-  pts.push(pt(a2, c2));
-  return `<path d="M${pts.join(' L')}" ${strokeAttr(stroke)} stroke-width="${width}"/>`
-    + `<circle cx="${r1(p2.x)}" cy="${r1(p2.y)}" r="2.4" style="fill:${stroke};stroke:none"/>`;
+  const path = (pts, ink, w) => `<path d="M${pts.map(([a, c]) => pt(a, c)).join(' L')}" ${strokeAttr(ink)} stroke-width="${w}"/>`;
+  const w = pick(HARD_W, n.depth);
+  const ink = color(n.tone);
+  let out = '';
+  for (const side of [1, -1]) {
+    const kids = n.kids.filter((k) => vert || k.dir === side);
+    if (!kids.length || (vert && side < 0)) continue;
+    const a1 = A(outAt(n, kids[0], mode));
+    const dir = Math.sign(A(inAt(kids[0], mode)) - a1) || 1;
+    const ends = kids.map((k) => ({ k, a: A(inAt(k, mode)), c: C(inAt(k, mode)) })).sort((x, y) => x.c - y.c);
+    const gap = Math.min(...ends.map((e) => Math.abs(e.a - a1)));
+    if (n.depth === 0) {
+      // Fan: ports spread along the frame in the same order as the branches.
+      const cut = S.chamfer || 0;
+      const room = (vert ? n.w : n.h) - 2 * cut - 10;
+      const sp = ends.length > 1 ? Math.min(12, room / (ends.length - 1)) : 0;
+      const c0 = vert ? n.x : n.y;
+      ends.forEach((e, i) => { e.p = c0 + (i - (ends.length - 1) / 2) * sp; });
+      const up = ends.filter((e) => e.c < e.p - 0.5);
+      const dn = ends.filter((e) => e.c > e.p + 0.5).reverse();
+      const ranks = Math.max(up.length, dn.length, 1);
+      const st = Math.min(16, Math.max(4, (gap - 44) / ranks));
+      for (const e of ends) {
+        const r = up.includes(e) ? up.indexOf(e) : dn.includes(e) ? dn.indexOf(e) : -1;
+        if (r < 0) { out += path([[a1, e.p], [e.a, e.c]], color(e.k.tone), w); continue; }
+        const aT = a1 + dir * (20 + r * st);
+        const s = Math.sign(e.c - e.p), k = Math.min(6, Math.abs(e.c - e.p) / 2);
+        out += path([[a1, e.p], [aT - dir * k, e.p], [aT, e.p + s * k], [aT, e.c - s * k], [aT + dir * k, e.c], [e.a, e.c]], color(e.k.tone), w);
+      }
+      continue;
+    }
+    // Trunk: out past the knob, then along the items.
+    const c0 = C(outAt(n, kids[0], mode));
+    const aT = a1 + dir * Math.min(22, gap * 0.6);
+    const cs = ends.map((e) => e.c);
+    const top = Math.min(...cs), bot = Math.max(...cs);
+    if (ends.length === 1 && Math.abs(top - c0) < 1) { out += path([[a1, c0], [ends[0].a, top]], color(ends[0].k.tone), w); continue; }
+    const k = Math.min(6, (Math.max(bot, c0) - Math.min(top, c0)) / 2);
+    const tTop = top < c0 - 0.5 ? top + k : c0, tBot = bot > c0 + 0.5 ? bot - k : c0;
+    out += path([[a1, c0], [aT, c0]], ink, w);
+    if (tBot > tTop) out += path([[aT, tTop], [aT, tBot]], ink, w);
+    for (const e of ends) {
+      const kink = color(e.k.tone);
+      if (e.c === top && top < c0 - 0.5) out += path([[aT, e.c + k], [aT + dir * k, e.c], [e.a, e.c]], kink, w);
+      else if (e.c === bot && bot > c0 + 0.5) out += path([[aT, e.c - k], [aT + dir * k, e.c], [e.a, e.c]], kink, w);
+      else out += path([[aT, e.c], [e.a, e.c]], kink, w);
+    }
+  }
+  return out;
 }
 
 // Hard themes' boxes: thin outlines with corners cut like the theme's panels. The topic gets a second,
@@ -203,7 +242,6 @@ function hardBox(n, mode) {
 
 function branch(p1, p2, mode, stroke, width, seed) {
   const vert = down(mode);
-  if (S.hard) return trace(p1, p2, vert, stroke, width);
   const k = vert ? (p2.y - p1.y) / 2 : (p2.x - p1.x) / 2;
   const c1 = vert ? { x: p1.x, y: p1.y + k } : { x: p1.x + k, y: p1.y };
   const c2 = vert ? { x: p2.x, y: p2.y - k } : { x: p2.x - k, y: p2.y };
@@ -282,9 +320,8 @@ export function mindmapSvg(b, ctxKey, narrow = false) {
   const grow = (x, y) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
   for (const n of all) {
     grow(n.x - n.w / 2, n.y - n.h / 2); grow(n.x + n.w / 2, n.y + n.h / 2);
-    for (const k of n.kids) {
-      edges += branch(outAt(n, k, mode), inAt(k, mode), mode, color(k.tone), S.hard ? pick(HARD_W, n.depth) : pick(LINE_W, n.depth), `${seed}|${k.key}`);
-    }
+    if (S.hard) edges += hardLinks(n, mode);
+    else for (const k of n.kids) edges += branch(outAt(n, k, mode), inAt(k, mode), mode, color(k.tone), pick(LINE_W, n.depth), `${seed}|${k.key}`);
     const shape = n.depth > 1 ? 'box' : n.depth === 0 ? 'pill' : 'round';
     if (n.box) shapes += S.hard ? hardBox(n, mode) : shapeSvg({ id: n.key, x: n.x, y: n.y, w: n.w, h: n.h, shape, tone: n.tone || undefined }, seed);
     else edges += underline(n, `${seed}|${n.key}`);
