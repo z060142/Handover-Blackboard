@@ -14,12 +14,12 @@ const NODE_GAP = 24;
 const CJK = /[⺀-鿿가-힯豈-﫿＀-￯]/;
 const TONES = ['yellow', 'pink', 'red', 'blue', 'green', 'orange', 'muted'];
 
-const color = (tone, def = 'var(--chalk)') => (tone === 'muted' ? 'var(--chalk-dim)' : TONES.includes(tone) ? `var(--${tone})` : def);
+export const color = (tone, def = 'var(--chalk)') => (tone === 'muted' ? 'var(--chalk-dim)' : TONES.includes(tone) ? `var(--${tone})` : def);
 const charW = (ch) => (CJK.test(ch) ? FS : FS * 0.58);
-const textW = (s) => [...s].reduce((w, ch) => w + charW(ch), 0);
+export const textW = (s) => [...s].reduce((w, ch) => w + charW(ch), 0);
 
 // Greedy wrap: CJK may break anywhere, latin breaks at the last space when possible.
-function wrap(label, maxW = MAX_TEXT_W) {
+export function wrap(label, maxW = MAX_TEXT_W) {
   const out = [];
   for (const para of String(label).split('\n')) {
     let line = '';
@@ -213,7 +213,7 @@ function layout(doc) {
 // Deliberately untidy: every stroke is drawn twice with different jitter, straight lines bow
 // a little and overshoot their corners, closed curves overlap where they start. The jitter is
 // seeded from ids, so a board re-render draws exactly the same sketch.
-function rng(seedStr) {
+export function rng(seedStr) {
   let h = 2166136261;
   for (const ch of seedStr) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
   return () => {
@@ -224,15 +224,17 @@ function rng(seedStr) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-const r1 = (v) => Math.round(v * 10) / 10;
+export const r1 = (v) => Math.round(v * 10) / 10;
 // Stroke style of the active theme (set per drawing by flowSvg): rough scales every jitter
 // (1 = chalk, 0 = ruler-straight), twice keeps the sketchy second stroke, w scales stroke widths.
 let S = { rough: 1, twice: true, w: 1 };
-const sw = (v) => r1(v * S.w);
-const J = (rand, a) => (rand() * 2 - 1) * a * S.rough;
+// For other diagrams drawn with these strokes (mindmap.js): take the active theme's style.
+export function useStroke() { S = flowStyle(); return S; }
+export const sw = (v) => r1(v * S.w);
+export const J = (rand, a) => (rand() * 2 - 1) * a * S.rough;
 
 // One rough straight line: jittered ends, overshoot, bowed middle.
-function roughLine(a, b, rand, { amp = 2.2, over = 4 } = {}) {
+export function roughLine(a, b, rand, { amp = 2.2, over = 4 } = {}) {
   const dx = b.x - a.x, dy = b.y - a.y;
   const len = Math.hypot(dx, dy) || 1;
   const ux = dx / len, uy = dy / len;
@@ -245,7 +247,7 @@ function roughLine(a, b, rand, { amp = 2.2, over = 4 } = {}) {
 }
 
 // Smooth rough curve through points (quadratic through midpoints).
-function roughCurve(pts, rand, { amp = 1.4, closed = false } = {}) {
+export function roughCurve(pts, rand, { amp = 1.4, closed = false } = {}) {
   let p = pts.map((q) => ({ x: q.x + J(rand, amp), y: q.y + J(rand, amp) }));
   if (closed) {
     // Run past the start so the loop overlaps instead of closing neatly.
@@ -280,7 +282,7 @@ function roundRectPts(L, T, w, h, r) {
   return pts;
 }
 
-function strokeAttr(color, extra = '') {
+export function strokeAttr(color, extra = '') {
   return `style="stroke:${color};fill:none" stroke-linecap="round" stroke-linejoin="round"${extra}`;
 }
 
@@ -300,7 +302,7 @@ function cleanShape({ x, y, w, h, shape }) {
   }
 }
 
-function shapeSvg(n, seed) {
+export function shapeSvg(n, seed) {
   const { x, y, w, h } = n;
   const L = x - w / 2, T = y - h / 2;
   const rand = rng(`${seed}|${n.id}`);
@@ -350,7 +352,7 @@ function shapeSvg(n, seed) {
     + (S.twice ? `<path d="${strokes[1]}" ${strokeAttr(stroke, dash)} stroke-width="${sw(1.2)}" opacity=".55"/>` : '');
 }
 
-function bezier(p1, c1, c2, p2, t) {
+export function bezier(p1, c1, c2, p2, t) {
   const u = 1 - t;
   return {
     x: u * u * u * p1.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * p2.x,

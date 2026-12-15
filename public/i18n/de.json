@@ -89,6 +89,13 @@
   "block.cut.title": "Inhalt passt nicht ganz hinein – zum Aufklappen klicken",
   "block.cut.expand": "⋯ Aufklappen",
   "block.flow.aria": "Flussdiagramm",
+  "block.mindmap.aria": "Mindmap",
+  "block.mindmap.expand": {
+    "one": "{n} Eintrag aufklappen",
+    "other": "{n} Einträge aufklappen"
+  },
+  "block.mindmap.collapse": "Zuklappen",
+  "block.entries.open": "Vollständig öffnen",
   "thread.empty": "Noch keine Nachrichten",
   "thread.you": "Du",
   "thread.agent": "Agent",

@@ -89,6 +89,13 @@
   "block.cut.title": "Doesn't fit — click to expand",
   "block.cut.expand": "⋯ Expand",
   "block.flow.aria": "Flowchart",
+  "block.mindmap.aria": "Mind map",
+  "block.mindmap.expand": {
+    "one": "Unfold {n} item",
+    "other": "Unfold {n} items"
+  },
+  "block.mindmap.collapse": "Fold",
+  "block.entries.open": "Open in full",
   "thread.empty": "No messages yet",
   "thread.you": "You",
   "thread.agent": "Agent",

@@ -297,7 +297,13 @@ pre code { background: none; padding: 0; font-size: 1em; }
 
 /* ---------- image ---------- */
 .blk-image .blk-body, .blk-svg .blk-body { display: flex; }
-.blk-flow .blk-body { display: flex; }
+.blk-flow .blk-body, .blk-mindmap .blk-body { display: flex; }
+/* mind map fold knobs: quiet until pointed at; a folded one stays solid */
+.mm-knob { cursor: pointer; opacity: .55; transition: opacity .15s; }
+.mm-knob:hover, .mm-knob:focus-visible, .mm-knob.folded { opacity: 1; }
+.mm-knob:focus-visible { outline: none; }
+.mm-knob:focus-visible :is(circle, rect) { stroke-width: 3; }
+svg.mindmap a { cursor: pointer; }
 svg.flow { flex: 1; width: 100%; min-height: 0; overflow: visible; font-size: 14px; cursor: zoom-in; }
 .flow-label-bg { fill: var(--slate-deep, #1f3328); opacity: .9; }
 .flow-edge-label { font-size: 12px; }
@@ -851,6 +857,16 @@ html.desktop .plate { -webkit-app-region: no-drag; app-region: no-drag; }
 
 /* ticker */
 .tc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .2em; } /* no clipping here: a cut-off line must reach the render report */
+/* logfeed: newest line first, as many as fit (older ones are cut off at the bottom, on purpose) */
+.mon-logfeed { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.lf-list { list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0; overflow: hidden; font-family: var(--mono); font-size: .8em; mask-image: linear-gradient(to bottom, #000 calc(100% - 2.4em), transparent); }
+.lf-row { border-inline-start: 2px solid var(--lc, transparent); }
+.lf-row + .lf-row { border-top: 1px solid color-mix(in srgb, var(--chalk) 8%, transparent); }
+.lf-open { display: flex; align-items: baseline; gap: .7em; width: 100%; padding: .2em .5em; background: none; border: 0; color: var(--lc, var(--chalk)); font: inherit; text-align: start; cursor: pointer; }
+.lf-open:hover, .lf-open:focus-visible { background: color-mix(in srgb, var(--chalk) 9%, transparent); outline: none; }
+.lf-open time { flex: none; color: var(--chalk-dim); font-variant-numeric: tabular-nums; }
+.lf-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-more { flex: none; color: var(--chalk-dim); font-size: .85em; }
 .tc-ev { display: flex; gap: .7em; align-items: baseline; min-width: 0; color: var(--chalk-dim); }
 .tc-ev time { flex: none; min-width: 2.6em; font-family: var(--mono); font-size: .8em; text-align: end; }
 .tc-ev span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -863,3 +879,25 @@ html.desktop .plate { -webkit-app-region: no-drag; app-region: no-drag; }
 .rd-label { fill: var(--chalk-2); font-size: 18px; } /* in drawing units: the radar is usually scaled down */
 .rd-val { fill: var(--mt); font-weight: 700; }
 .rd-label.stale { opacity: .38; }
+
+/* entries: titles that open, one at a time, into a window that scrolls */
+.entries { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .35em; }
+.en-open { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: .8em; width: 100%; padding: .35em .6em; text-align: start; font: inherit; color: var(--chalk); background: color-mix(in srgb, var(--chalk) 5%, transparent); border: 0; border-inline-start: 3px solid var(--ec, var(--chalk-line)); border-radius: 3px; }
+button.en-open { cursor: pointer; }
+button.en-open:hover, button.en-open:focus-visible { background: color-mix(in srgb, var(--accent) 13%, transparent); outline: none; }
+.en-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.en-row.toned .en-title { color: var(--ec); }
+.en-meta { align-self: center; color: var(--chalk-dim); font-size: .82em; white-space: nowrap; }
+.en-peek { grid-column: 1 / -1; color: var(--chalk-dim); font-size: .82em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* detail window (an entry or a log line in full): a fixed head, the text scrolls under it */
+.modal-inner:has(> .popup-detail) { overflow: visible; }
+.popup-detail { display: flex; flex-direction: column; width: min(880px, 90vw); max-height: 86vh; }
+.popup-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: .3em .9em; padding-bottom: .55em; border-bottom: 1px solid color-mix(in srgb, var(--chalk) 18%, transparent); }
+.popup-head .popup-title { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.popup-detail.toned .popup-title { color: var(--pc); }
+.popup-meta { color: var(--chalk-dim); font-size: .85em; }
+.popup-head .popup-copy { float: none; margin: 0; }
+.popup-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; margin-top: .7em; padding-inline-end: .5em; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--chalk) 35%, transparent) transparent; }
+.popup-scroll:focus-visible { outline: 1px dashed var(--chalk-dim); outline-offset: 4px; }
+.log-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono); font-size: .88em; line-height: 1.55; color: var(--chalk); }

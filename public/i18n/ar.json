@@ -101,6 +101,17 @@
   "block.cut.title": "لا يتّسع — انقر للتوسيع",
   "block.cut.expand": "⋯ توسيع",
   "block.flow.aria": "مخطط انسيابي",
+  "block.mindmap.aria": "خريطة ذهنية",
+  "block.mindmap.expand": {
+    "zero": "لا توجد عناصر لإظهارها",
+    "one": "إظهار عنصر واحد",
+    "two": "إظهار عنصرين",
+    "few": "إظهار {n} عناصر",
+    "many": "إظهار {n} عنصرًا",
+    "other": "إظهار {n} عنصر"
+  },
+  "block.mindmap.collapse": "طيّ",
+  "block.entries.open": "فتح النص كاملًا",
   "thread.empty": "لا توجد رسائل بعد",
   "thread.you": "أنت",
   "thread.agent": "الوكيل",

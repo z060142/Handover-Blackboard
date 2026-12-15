@@ -3,6 +3,7 @@
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 import { flowSvg } from './flow.js';
+import { mindmapSvg } from './mindmap.js';
 import { t, fmtClock } from './i18n.js';
 import { themeVars, themeFrame } from './themes.js';
 import { MONITOR_RENDERERS, MONITOR_TYPES } from './monitor.js';
@@ -143,6 +144,16 @@ const R = {
   svg: (b) => R.image({ src: svgDataUri(b.svg), alt: b.alt, caption: b.caption, fit: b.fit }),
 
   flow: (b) => flowSvg(b),
+  // ctx.sid (board and page) keys the folds the user made, so each page keeps its own
+  mindmap: (b, ctx) => mindmapSvg(b, ctx && ctx.sid, ctx && ctx.narrow),
+
+  // entries: titles that open, one at a time, into a window that scrolls (app.js openDetail)
+  entries: (b) => `<ul class="entries">${b.items.map((it, i) => {
+    const plain = String(it.md || '').replace(/[#>*_\x60~|[\]()!-]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const head = `<span class="en-title">${esc(it.title)}</span>${it.meta ? `<span class="en-meta">${esc(it.meta)}</span>` : ''}${plain ? `<span class="en-peek">${esc(plain.slice(0, 160))}</span>` : ''}`;
+    const tone = it.tone && it.tone !== 'default' ? ` style="--ec:var(--${it.tone === 'muted' ? 'chalk-dim' : it.tone})"` : '';
+    return `<li class="en-row${it.tone && it.tone !== 'default' ? ' toned' : ''}"${tone}>${it.md ? `<button type="button" class="en-open" data-open="entry" data-i="${i}" title="${esc(t('block.entries.open'))}">${head}</button>` : `<div class="en-open">${head}</div>`}</li>`;
+  }).join('')}</ul>`,
 
   links: (b) => `<ul class="links">${b.items.map((it) => {
     const h = safeHref(it.url);

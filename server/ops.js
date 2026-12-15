@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { validateDoc, boundKeys, validKey } = require('./schema');
+const { validateDoc, boundKeys, validKey, logKeys, LOG_TEXT } = require('./schema');
 
 class OpError extends Error {
   constructor(status, message, details) { super(message); this.status = status; this.details = details; }
@@ -242,11 +242,12 @@ function makeOps(store, { baseUrl = () => '' } = {}) {
     const entries = Object.entries(body);
     if (!entries.length) throw new OpError(400, 'no values in the body');
     const out = {};
+    const logs = logKeys(pg.doc); // a log line may be longer than other text values
     for (const [k, v] of entries) {
       if (!validKey(k)) throw new OpError(400, `key "${k.slice(0, 70)}" must match /^[A-Za-z_][A-Za-z0-9_.-]{0,63}$/ and not be a built-in name such as "constructor"`);
       if (typeof v === 'number' && !Number.isFinite(v)) throw new OpError(400, `"${k}": numbers must be finite`);
       if (v !== null && !['number', 'string', 'boolean'].includes(typeof v)) throw new OpError(400, `"${k}": values must be a number, a string, true/false or null (no objects or arrays)`);
-      out[k] = typeof v === 'string' ? v.slice(0, 200) : v;
+      out[k] = typeof v === 'string' ? v.slice(0, logs.has(k) ? LOG_TEXT : 200) : v;
     }
     const total = new Set([...Object.keys(pg.feed.values), ...Object.keys(out)]).size;
     if (total > MAX_FEED_KEYS) throw new OpError(413, `a page keeps at most ${MAX_FEED_KEYS} keys; this push would make ${total}`);

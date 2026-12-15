@@ -89,6 +89,13 @@
   "block.cut.title": "Contenu tronqué : cliquez pour tout afficher",
   "block.cut.expand": "⋯ Voir tout",
   "block.flow.aria": "Diagramme de flux",
+  "block.mindmap.aria": "Carte mentale",
+  "block.mindmap.expand": {
+    "one": "Déplier {n} élément",
+    "other": "Déplier {n} éléments"
+  },
+  "block.mindmap.collapse": "Replier",
+  "block.entries.open": "Ouvrir en entier",
   "thread.empty": "Aucun message pour l’instant",
   "thread.you": "Vous",
   "thread.agent": "Agent",

@@ -1,7 +1,8 @@
 import { blockHtml, threadHtml, inline, esc, md, htmlDoc, gridStyle } from './render.js';
-import { MONITOR_TYPES, morph } from './monitor.js';
+import { MONITOR_TYPES, morph, logLevel } from './monitor.js';
 import { keyHeader } from './key.js';
 import { openViewer, openSvgElement } from './zoom.js';
+import { toggleMindmap } from './mindmap.js';
 import { t, relTime, apiError, onLangChange, syncLang, setLang } from './i18n.js';
 import { applyTheme, themeWord } from './themes.js';
 
@@ -350,11 +351,14 @@ function restoreFocus(f, root = $('#board')) {
 }
 
 // What block renderers get for one page of a board.
-const pageCtx = (b, pg) => ({ board: b, sid: pkey(), responses: pg.responses, trust: !!b.trust, drafts: state.drafts, editing: state.editing, useAreas: !!(pg.doc.layout && pg.doc.layout.areas && pg.doc.layout.areas.length), order: readingOrder(pg.doc), feed: pg.feed, now: Date.now() });
+const pageCtx = (b, pg) => ({ board: b, sid: pkey(), responses: pg.responses, trust: !!b.trust, drafts: state.drafts, editing: state.editing, useAreas: !!(pg.doc.layout && pg.doc.layout.areas && pg.doc.layout.areas.length), order: readingOrder(pg.doc), feed: pg.feed, now: Date.now(), narrow: NARROW.matches });
 // Narrow screens (phones, narrow windows) stack the blocks in one column that scrolls (responsive.css,
 // same media query). Their order is the reading order of the grid: rows top to bottom, each row left to
 // right, a block counted where it first appears. Without named areas the document order already is.
 const NARROW = matchMedia('(max-width: 720px), (max-height: 500px)');
+// Some blocks draw differently on a narrow screen (a mind map puts all its branches on one side):
+// redraw when the window crosses over.
+NARROW.addEventListener('change', () => { $('#board').dataset.page = ''; renderBoard(); renderFocus(); });
 function readingOrder(doc) {
   const areas = doc.layout && doc.layout.areas;
   if (!areas || !areas.length) return null;
@@ -464,7 +468,9 @@ function onFeed(ev) {
     pg.feed.values[k] = x;
     const h = pg.feed.history[k] || (pg.feed.history[k] = []);
     h.push([x.t, x.v]);
-    const keep = typeof x.v === 'number' ? FEED_POINTS : 20; // text: a short list for tickers (as on the server)
+    // As on the server: a log list's key keeps its own number of lines; other text a short list for tickers.
+    const log = pg.doc.blocks.filter((blk) => blk.type === 'logfeed' && blk.bind === k).reduce((m, blk) => Math.max(m, blk.keep || 50), 0);
+    const keep = log || (typeof x.v === 'number' ? FEED_POINTS : 20);
     if (h.length > keep) h.splice(0, h.length - keep);
   }
   if (ev.sid === state.current) renderMonitor();
@@ -541,7 +547,7 @@ function fitAll(live = false) {
       if (over) overflow.push(blk.dataset.id);
       continue;
     }
-    if (blk.classList.contains('blk-flow')) {
+    if (blk.classList.contains('blk-flow') || blk.classList.contains('blk-mindmap')) {
       // Vector: always fits; report when the scale-down makes its text hard to read.
       const svg = blk.querySelector('svg.flow');
       const vb = svg && svg.viewBox.baseVal;
@@ -735,7 +741,74 @@ function toast(msg, near) {
   setTimeout(() => t.remove(), 3500);
 }
 
+// ---------- detail window: one entry or log line in full, in a window that scrolls ----------
+let detailText = '';
+function openDetail({ title, meta, tone, md: mdText, text }) {
+  detailText = mdText ?? text ?? '';
+  const inner = $('#modal .modal-inner');
+  const pc = tone && tone !== 'default' ? ` style="--pc:var(--${tone === 'muted' ? 'chalk-dim' : tone})"` : '';
+  inner.innerHTML = `<p class="modal-hint">${esc(t('viewer.modal.closeHint'))}</p><div class="popup popup-detail${tone && tone !== 'default' ? ' toned' : ''}" role="dialog" aria-label="${esc(title)}"${pc}>
+    <div class="popup-head"><h2 class="popup-title">${esc(title)}</h2>${meta ? `<span class="popup-meta">${esc(meta)}</span>` : ''}<button type="button" class="popup-btn popup-copy" data-copy>${esc(t('common.copy'))}</button></div>
+    <div class="popup-scroll" tabindex="0">${mdText !== undefined ? `<div class="md">${md(mdText)}</div>` : `<pre class="log-text">${esc(text)}</pre>`}</div>
+  </div>`;
+  $('#modal').hidden = false;
+  inner.querySelector('.popup-scroll').focus({ preventScroll: true });
+}
+async function copyDetail(btn) {
+  try { await navigator.clipboard.writeText(detailText); }
+  catch {
+    // Without a secure context (http on the LAN) there is no clipboard API: the old way.
+    const ta = Object.assign(document.createElement('textarea'), { value: detailText });
+    ta.style.cssText = 'position:fixed;opacity:0';
+    document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove();
+  }
+  toast(t('common.copied'), btn.closest('.popup'));
+}
+// A row of an entries or logfeed block: open it. Returns true when the click was one.
+function detailClick(e) {
+  const row = e.target.closest('[data-open]');
+  const blk = row && row.closest('[data-id]');
+  const b = blk && state.boards.get(state.current);
+  if (!b) return false;
+  const pg = curPage(b);
+  const x = pg.doc.blocks.find((y) => y.id === blk.dataset.id);
+  if (!x) return true;
+  if (row.dataset.open === 'entry') {
+    const it = x.items && x.items[Number(row.dataset.i)];
+    if (it) openDetail({ title: it.title, meta: it.meta, tone: it.tone, md: it.md });
+  } else {
+    const tm = Number(row.dataset.t);
+    const hit = ((pg.feed && pg.feed.history[x.bind]) || []).find(([at]) => at === tm);
+    if (hit) {
+      const text = typeof hit[1] === 'string' ? hit[1] : String(hit[1]);
+      openDetail({ title: x.label || x.title || x.bind, meta: new Date(tm).toLocaleString(), tone: logLevel(text), text });
+    }
+  }
+  return true;
+}
+
+// Mind map knobs fold and unfold a branch; links inside a diagram open (instead of the zoom viewer).
+// Returns true when the click was one of those.
+function diagramClick(e) {
+  const knob = e.target.closest('.mm-knob');
+  if (knob) {
+    toggleMindmap(knob.dataset.mm, knob.dataset.path, knob.dataset.folded === '1');
+    renderBoard();
+    renderFocus();
+    if (e.type === 'keydown') {
+      const again = [...document.querySelectorAll('.mm-knob')].filter((k) => k.dataset.mm === knob.dataset.mm && k.dataset.path === knob.dataset.path).pop();
+      if (again) again.focus();
+    }
+    return true;
+  }
+  return !!e.target.closest('svg.flow a');
+}
+document.addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('.mm-knob')) { e.preventDefault(); diagramClick(e); }
+});
+
 board.addEventListener('click', (e) => {
+  if (diagramClick(e) || detailClick(e)) return;
   const act = e.target.closest('[data-act]');
   const blk = e.target.closest('[data-id]');
   // A block's title opens that block on its own (links and the popup button in it keep working).
@@ -760,7 +833,7 @@ board.addEventListener('click', (e) => {
 // Opened from a block's title (or the "cut" badge): the block large, in a dialog, and live - it is
 // redrawn with the board (forms work, monitor components keep moving). Closes when the block or
 // the page goes away.
-const FILL = (blk) => MONITOR_TYPES.includes(blk.type) || ['html', 'flow', 'svg', 'image'].includes(blk.type);
+const FILL = (blk) => MONITOR_TYPES.includes(blk.type) || ['html', 'flow', 'mindmap', 'svg', 'image'].includes(blk.type);
 function openFocus(id) {
   state.focus = { page: pkey(), id };
   $('#focus .focus-inner').innerHTML = '';
@@ -817,6 +890,7 @@ function fitFocus() {
 }
 $('#focus').addEventListener('click', (e) => {
   if (e.target.id === 'focus') { closeFocus(); return; }
+  if (diagramClick(e) || detailClick(e)) return;
   const img = e.target.closest('img[data-zoom]');
   if (img) { openViewer(img.src, img.alt); return; }
   const flow = e.target.closest('svg.flow');
@@ -866,6 +940,8 @@ addEventListener('message', (e) => {
   }
 });
 $('#modal').addEventListener('click', (e) => {
+  const copy = e.target.closest('[data-copy]');
+  if (copy) { copyDetail(copy); return; }
   const img = e.target.closest('img[data-zoom]');
   if (img) { openViewer(img.src, img.alt); return; }
   const flow = e.target.closest('svg.flow');

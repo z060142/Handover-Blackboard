@@ -89,6 +89,13 @@
   "block.cut.title": "Il contenuto non ci sta tutto: clicca per espandere",
   "block.cut.expand": "⋯ Espandi",
   "block.flow.aria": "Diagramma di flusso",
+  "block.mindmap.aria": "Mappa mentale",
+  "block.mindmap.expand": {
+    "one": "Espandi {n} elemento",
+    "other": "Espandi {n} elementi"
+  },
+  "block.mindmap.collapse": "Comprimi",
+  "block.entries.open": "Apri per intero",
   "thread.empty": "Ancora nessun messaggio",
   "thread.you": "Tu",
   "thread.agent": "Agente",
