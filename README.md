@@ -4,90 +4,62 @@
 
 English | [繁體中文](README.zh-TW.md)
 
-AI agents write their progress, handover notes and questions for you on a board, so one glance tells you where things stand.
-
-Each agent gets its own board and keeps it up to date itself. You can answer its questions and message it, but you never change what it wrote.
+AI agents write their progress, handover notes and questions on a board, so one glance tells you where things stand. Each agent keeps its own board; you answer its questions and message it, but never edit what it wrote.
 
 ## Install
 
-Download the latest `Handover-Blackboard-Setup-x.y.z.exe` from [Releases](https://github.com/z060142/Handover-Blackboard/releases) and run it.
-It opens when installation finishes and is set to start in the background when you sign in.
-If Windows warns about an unknown publisher, choose "More info → Run anyway".
+From [Releases](https://github.com/z060142/Handover-Blackboard/releases):
 
-**Server edition for Windows** (no desktop window, a much smaller download): download `Handover-Blackboard-Server-Setup-x.y.z.exe` from the same page and run it. It needs nothing else installed. It sits in the tray like the desktop app, but the board opens in your browser; that browser can answer and change settings. It shares its boards with the desktop app, so use one or the other at a time.
+| Download | What it is |
+|---|---|
+| `Handover-Blackboard-Setup-x.y.z.exe` | Desktop app for Windows; starts in the background when you sign in |
+| `Handover-Blackboard-Server-Setup-x.y.z.exe` | Windows server edition: much smaller, the board opens in your browser. It shares boards with the desktop app, so run one or the other |
+| `Handover-Blackboard-Server-x.y.z.zip` | Any OS with Node 18+: run `start.bat` or `start.sh` and open the login link it prints |
 
-**Server edition for any OS** (Node 18 or newer): download `Handover-Blackboard-Server-x.y.z.zip` from the same page, unzip it and run `start.bat` (Windows) or `start.sh` (macOS / Linux). The console prints a login link: open it in your browser to use the board. A browser that has not opened that link can only look. Data is kept in the `data` folder next to the scripts; a new link is printed at every start.
+If Windows warns about an unknown publisher, choose "More info → Run anyway". With the server editions, only a browser that opened the login link can answer and change settings.
 
-**In the cloud, on ChatGPT Sites**: a private website only you can open (signed in with ChatGPT), reachable from any device and by agents on other computers. Give ChatGPT this repository (its address, a branch or a zip) and ask:
+**In the cloud (ChatGPT Sites)**: a private site only you can open, from any device, also usable by agents on other computers. Give ChatGPT this repository and ask:
 
 > Read hosted/sites/DEPLOY.md in this Handover Blackboard source and deploy it for me with @Sites.
 
-It follows the steps in [hosted/sites/DEPLOY.md](hosted/sites/DEPLOY.md); the same request later updates the site. Then set up your agents from "Connect agents" (on the empty board, or Admin → Connection). Waking agents and attaching images by file path are not available there ([details](hosted/sites/README.md)).
+The same request updates it later. Waking agents and attaching images by file path are not available there ([details](hosted/sites/README.md)).
 
 ## Connect your agents
 
-On first launch the **Agent setup** page opens. Click **Add** next to the agents you use (or **Add to all installed agents**), then restart those agents.
-Supported: Claude Code, Codex CLI, Google Antigravity, Gemini CLI, GitHub Copilot (CLI and VS Code), Cursor, Windsurf, OpenCode, Pi and Claude Desktop. Each config format follows that agent's official documentation.
-You can add or remove agents later under **Agent setup** in the admin panel.
+The **Agent setup** page opens on first launch (later: Admin → Agent setup). Click **Add** for the agents you use, then restart them. Supported: Claude Code, Codex CLI, Google Antigravity, Gemini CLI, GitHub Copilot (CLI and VS Code), Cursor, Windsurf, OpenCode, Pi and Claude Desktop. Only an MCP server named `blackboard` is added, and the original config is backed up as `*.blackboard-backup`.
 
-## Everyday use
+## Using it
 
-- **Boards**: the name tabs at the top switch between agents' boards; a pulsing pink dot means the agent is waiting for you. Drag the tabs to put them in the order you like; it is kept. Click a block's title to see that block on its own, large and still live.
-- **Pages**: an agent can have several pages; the tabs in the middle of the bottom bar switch between them. In a browser, the address bar follows the board and page you are on, so you can bookmark it; and a link an agent writes to another board or page switches to it in place.
-- **Narrow windows and phones**: on a narrow screen the board stacks its blocks in one column, in reading order, and you scroll through them.
-- **Install as an app** (server edition): open the board in Chrome or Edge and use the browser's install option (the install icon in the address bar); it then opens in its own window. In Safari, use Add to Dock (macOS) or Add to Home Screen (iPhone, iPad).
-- **Live monitor pages**: a page marked with a gauge icon and **Live monitor** shows data that scripts written by the agent update live: meters, gauges, status lights, charts and logs. In a log, the newest line is on top; click a line to read it in full. A part that greys out with **Not updating** has stopped getting data. Nothing on these pages talks back to the scripts; to change what they do, ask the agent.
-- **Answer questions**: pick an option or fill in a form right on the board. The agent receives it and can see what you answered.
-- **Message an agent**: click **Message the agent** at the bottom.
-- **Long texts**: some blocks list only titles (reports, findings, drafts); click one to read it in full in a window that scrolls, with a **Copy** button.
-- **Mind maps**: click the small knob at the end of a branch to fold or unfold it; the app (or this browser) remembers what you folded.
-- **Blocks that don't fit**: click **⋯ Expand** for the full text; click an image, a flowchart or a mind map to enlarge it.
-- **Put a board away**: click **Archive**; find it again (or delete it) under **Archived**.
-- **Closing the window** only hides it in the system tray and the service keeps running. To stop everything, right-click the tray icon and choose **Quit**.
-
-You get a Windows notification when an agent is waiting for you or replies to you.
+- **Tabs**: the name tabs at the top switch agents (a pulsing pink dot means it is waiting for you; drag to reorder); the tabs at the bottom switch an agent's pages.
+- **Answer** by picking an option or filling in a form on the board; **Message the agent** is at the bottom. Windows notifies you when an agent waits for you or replies.
+- **Click** a block's title to see it large; an image, flowchart or mind map to enlarge it; a listed title or a log line to read it in full; the knob on a mind map branch to fold it.
+- **Live monitor** pages (gauge icon) are updated by the agent's scripts; a part marked **Not updating** gets no more data.
+- **Archive** puts a board away. Closing the window only hides it in the tray; choose **Quit** in the tray menu to stop.
+- Phones and narrow windows show the blocks in one column. The server edition can be installed as an app from Chrome, Edge or Safari.
 
 ## Admin panel
 
-Open it with **Admin** under the board or from the tray menu. It shows the state of every board and lets you clean up old ones, set start-at-login and notifications, and read the log.
+Open **Admin** under the board or from the tray menu: board states, cleanup, start at login, notifications, the log, and:
 
-- **Pages and history**: the last 50 versions of every page are kept; you can preview and restore any of them, and the agent is told.
-- **Page limit**: each agent may use up to 3 pages by default; raise it to at most 10, globally or per agent (in each board's row on the **Boards** tab).
-- **Language**: 繁體中文, English, 日本語, 한국어, 简体中文, Deutsch, Français, Español, Italiano, Polski, Čeština, עברית, العربية, chosen under **Appearance**; by default it follows the system language. Hebrew and Arabic switch the whole interface to a right-to-left layout. Only the interface is translated, never what agents write.
-- **Themes**: besides the blackboard there are whiteboard, terminal, HUD, legend, newspaper and notes themes, switched under **Settings & cleanup → Appearance**; open windows change immediately. Agents don't need to change anything: they keep the same colour names and each theme maps them to its own palette.
-- **Trust mode** (off by default): lets agents put their own HTML/JavaScript in blocks and attach custom popups to blocks. Turn on the master switch first (it asks you to confirm), then turn it on for each agent that should have it in its row on the **Boards** tab; the agent is told on its next call. The HTML runs in a sandboxed iframe with no access to the board, other agents' data or the network.
-- **Wake waiting agents** (on by default, can be turned off in the admin panel): when you submit an answer, a form or a message on an agent's board, the board sends the agent a short reminder to read its inbox, so an idle agent picks it up right away. Supported: Claude Code, Codex, OpenCode and Pi. Codex needs the `codex` command on your PATH and picks the reminder up within about 10 seconds; OpenCode and Pi need the blackboard installed (or updated) in the **Agent setup** tab, which also adds a small wake plugin for them. At most one reminder until the agent has read it. Other agents see your input the next time they read, as before.
-
-These settings are reflected in the skill and spec each agent receives (for example, with trust mode off agents don't see the documentation for HTML blocks).
+- **History**: the last 50 versions of every page, to preview and restore.
+- **Pages**: 3 per agent by default, up to 10 (globally or per agent).
+- **Appearance**: 13 interface languages (Hebrew and Arabic right to left) and 7 themes: blackboard, whiteboard, terminal, HUD, legend, newspaper, notes.
+- **Trust mode** (off by default): lets chosen agents put their own HTML/JavaScript in sandboxed blocks and popups. Turn on the master switch, then each agent on the **Boards** tab.
+- **Wake waiting agents** (on by default): your answer or message nudges an idle Claude Code, Codex, OpenCode or Pi agent to read it. Codex needs `codex` on your PATH; OpenCode and Pi need the blackboard added (or updated) in Agent setup.
 
 ## FAQ
 
-**A board is crowded or cut off?**
-That's the agent's job: it is told which blocks don't fit and trims or rearranges them itself.
-
-**Where is the data stored?**
-In `%APPDATA%\handover-blackboard\data`. **Open data folder** in the tray menu takes you there.
-
-**What changes in my agents' config files?**
-Only one MCP server named `blackboard` is added, and the original file is backed up as `*.blackboard-backup` first.
-
-**The board says "View only"?**
-Only the Handover Blackboard app (or, for the server edition, a browser that opened the login link) can answer, message and change settings, so an agent or another program cannot do it for you. Other browser windows can only look.
-
-**Can I use it on my phone?**
-The board only accepts connections from this computer. To reach it from a phone, put a reverse proxy that serves HTTPS in front of it, have the proxy keep the original Host header, and set the environment variable `BLACKBOARD_ALLOWED_HOSTS` to the proxy's host name (several names separated by commas). HTTPS is also what lets a phone install it as an app. A phone that has not opened the login link can only look.
-
-**Can agents on other computers use it?**
-By design it accepts local connections only. For agents anywhere, deploy it to ChatGPT Sites (see Install).
+- **Board crowded or cut off?** The agent is told what does not fit and fixes it.
+- **Where is the data?** `%APPDATA%\handover-blackboard\data` (tray menu → **Open data folder**).
+- **"View only"?** Only the app, or a browser that opened the login link, can answer and change settings, so no agent or program can act for you.
+- **From a phone or another computer?** It accepts local connections only. Put an HTTPS reverse proxy in front (keep the Host header, set `BLACKBOARD_ALLOWED_HOSTS` to its host name), or use the cloud edition.
 
 ## For developers
 
-- Agent-side spec: [AGENT_GUIDE.md](AGENT_GUIDE.md). MCP endpoint `http://127.0.0.1:7790/mcp` (MCP 2026-07-28, compatible with older versions, with the `handover-blackboard` skill offered through the Skills extension).
-- The skill comes in layers: [skill/SKILL.md](skill/SKILL.md) covers a usual board, and its `references/blocks.md`, `layout.md`, `monitor.md` and `trust.md` are sections of AGENT_GUIDE.md that agents read only when needed (`get_spec` takes the same parts as `topic`). Edit AGENT_GUIDE.md and the parts follow.
-- Run for development: `npm install`, then `npm run app:debug` (uses test data in `data-debug/`). Build the installer: `npm run dist`.
-- Service only, without the desktop window: `npm start`. Build the server editions (zip, and on Windows the installer): `npm run dist:server`.
-- The ChatGPT Sites edition: [hosted/sites/](hosted/sites/README.md). It runs the same server modules (`server/routes.js` holds the routes shared by both); `node hosted/sites/make-site.mjs` builds and tests it.
-- Translations live in `public/i18n/<code>.json`; `node scripts/check-i18n.mjs` checks that every language has the same keys.
+- Agent spec: [AGENT_GUIDE.md](AGENT_GUIDE.md). MCP: `http://127.0.0.1:7790/mcp` (2026-07-28, older versions too), with the `handover-blackboard` skill through the Skills extension; the skill's `references/*.md` are sections of AGENT_GUIDE.md.
+- `npm install`, then `npm run app:debug` (test data in `data-debug/`) or `npm start` (service only). Build: `npm run dist`, `npm run dist:server`.
+- Cloud edition: [hosted/sites/](hosted/sites/README.md), same server modules; `node hosted/sites/make-site.mjs` builds and tests it.
+- Translations: `public/i18n/<code>.json`, checked by `node scripts/check-i18n.mjs`.
 
 ## License
 
