@@ -11,4 +11,24 @@ function renderGuide(text, { trust, maxPages }) {
     .replace(/\{\{max_pages\}\}/g, String(maxPages));
 }
 
-module.exports = { renderGuide };
+// The guide in parts, so an agent reads only what it needs (the skill's references/*.md and
+// get_spec's topic). Each part is a few of the guide's "## " sections; the guide stays the one source.
+const TOPICS = {
+  blocks: { title: 'Blocks', sections: ['Common block fields', 'Block types', 'Board markdown'], about: 'Fields of every block type, the fields all blocks share, and board markdown.' },
+  layout: { title: 'Layout and pages', sections: ['Document', 'Pages', 'Layout tips'], about: 'The document, the grid layout (areas, cols, rows), pages, and layout tips.' },
+  monitor: { title: 'Monitor pages', sections: ['Monitor pages'], about: 'Monitor pages: components your scripts update live through a feed.' },
+  trust: { title: 'Trust mode', sections: ['Trust mode'], about: 'Trust mode: html blocks and block popups.' },
+};
+// text: the guide already rendered for the reader. Empty when the topic has nothing for them (trust
+// mode off).
+function guideTopic(text, topic) {
+  const t = TOPICS[topic];
+  if (!t) return '';
+  const parts = String(text).split(/\r?\n(?=## )/).filter((p) => {
+    const m = p.match(/^## (.+)/);
+    return m && t.sections.includes(m[1].trim());
+  });
+  return parts.length ? `# Handover Blackboard - ${t.title}\n\n${parts.join('\n\n').trim()}\n` : '';
+}
+
+module.exports = { renderGuide, guideTopic, TOPICS };

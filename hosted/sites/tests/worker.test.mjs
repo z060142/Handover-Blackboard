@@ -371,3 +371,20 @@ test('pages arrive with the saved theme already on <html>', async () => {
   }
   assert.doesNotMatch(await (await request('/agent-setup')).text(), /data-theme/);
 });
+
+test('the skill is served in layers: SKILL.md, then the guide in parts', async () => {
+  const { rpc } = fixture();
+  const list = await rpc('resources/list');
+  const names = list.result.resources.map((r) => r.name);
+  assert.deepEqual(names, ['handover-blackboard', 'references/blocks.md', 'references/layout.md', 'references/monitor.md', 'references/GUIDE.md']);
+  const skill = await rpc('resources/read', { uri: 'skill://handover-blackboard/SKILL.md' });
+  const text = skill.result.contents[0].text;
+  assert.match(text, /references\/blocks\.md/);
+  assert.match(text, /at most 20 seconds/); // the hosted note is in the layer every agent reads
+  assert.doesNotMatch(text, /<!--|\{\{/);
+  const blocks = await rpc('resources/read', { uri: 'skill://handover-blackboard/references/blocks.md' });
+  assert.match(blocks.result.contents[0].text, /^# Handover Blackboard - Blocks/);
+  assert.match(blocks.result.contents[0].text, /`mindmap`/);
+  const spec = await rpc('tools/call', { name: 'get_spec', arguments: { topic: 'monitor' } });
+  assert.match(spec.result.content[0].text, /^# Handover Blackboard - Monitor pages/);
+});

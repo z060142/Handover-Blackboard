@@ -116,7 +116,13 @@ function makeOps(store, { baseUrl = () => '' } = {}) {
       warnings.push('page_title: a monitor page\'s tab label should say what it is, e.g. "CPU Monitor", "Build 監控", "Live status", so the user knows scripts update it');
     }
     const cleared = store.setDoc(b, pg, doc);
-    return { ok: true, page: pg.id, rev: b.rev, warnings, ...(cleared.length ? { responses_cleared: cleared } : {}), ...(isNew ? { note: `page "${pg.id}" created (${b.pages.length}/${store.maxPages(b)})` } : {}), ...renderInfo(b, pg), ...trustNotice(b) };
+    return { ok: true, page: pg.id, rev: b.rev, warnings, ...(cleared.length ? { responses_cleared: cleared } : {}), ...(isNew ? { note: `page "${pg.id}" created (${b.pages.length}/${store.maxPages(b)})` } : {}), ...renderInfo(b, pg), ...unread(b), ...trustNotice(b) };
+  }
+
+  // User input waiting in the inbox, told in write results so an agent at work notices it.
+  function unread(b) {
+    const n = b.inbox.filter((e) => !e.read_at).length;
+    return n ? { pending_user_events: n, inbox_hint: 'The user sent something: call read_inbox.' } : {};
   }
 
   function renderInfo(b, pg) {
