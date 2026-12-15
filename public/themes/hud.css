@@ -156,6 +156,8 @@
   .stat-value.circled { padding: .02em .4em; border-width: 1px; }
   .md-img, .img-fig img { border-radius: 0; }
   .img-fig img { filter: drop-shadow(0 0 10px rgba(86, 228, 255, .25)); }
+  /* mind maps: the traces and frames glow faintly, like the rest of the display */
+  svg.mindmap :is(.flow-edges, .flow-shapes, .mm-knobs) { filter: drop-shadow(0 0 2.5px rgba(86, 228, 255, .4)); }
 
   .blk-callout { background: linear-gradient(90deg, color-mix(in srgb, var(--title) 16%, transparent), transparent 70%), var(--hud-panel); }
   .callout-icon { text-shadow: 0 0 12px var(--title); }

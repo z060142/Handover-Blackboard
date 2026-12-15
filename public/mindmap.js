@@ -160,25 +160,50 @@ function knobAt(n, mode) {
 // ---------- drawing ----------
 let S;
 
-// Hard themes (HUD, terminal): out along the node's axis, across at the middle of the gap, in along the
-// axis - all items of one node turn at the same place, so they share one trunk. Corners are cut at 45°
-// where the theme cuts its box corners (chamfer), otherwise square.
-function elbow(p1, p2, vert, stroke, width) {
-  const q = (x, y) => `${r1(x)},${r1(y)}`;
-  const m = vert ? (p1.y + p2.y) / 2 : (p1.x + p2.x) / 2;
-  const cross = vert ? p2.x - p1.x : p2.y - p1.y;
-  const along = vert ? Math.sign(p2.y - p1.y) : Math.sign(p2.x - p1.x);
-  const c = Math.min(S.chamfer || 0, Math.abs(cross) / 2, Math.abs(vert ? p2.y - m : p2.x - m));
-  const s = Math.sign(cross) * c;
-  const d = vert
-    ? `M${q(p1.x, p1.y)} V${r1(m - along * c)} L${q(p1.x + s, m)} H${r1(p2.x - s)} L${q(p2.x, m + along * c)} V${r1(p2.y)}`
-    : `M${q(p1.x, p1.y)} H${r1(m - along * c)} L${q(m, p1.y + s)} V${r1(p2.y - s)} L${q(m + along * c, p2.y)} H${r1(p2.x)}`;
-  return `<path d="${d}" ${strokeAttr(stroke)} stroke-linecap="square" stroke-width="${sw(width)}"/>`;
+// Hard themes (HUD, terminal) draw circuit traces: a short lead straight out of the node into a trunk
+// its items share, a 45° bend towards the item, and straight in to it. Thin, even lines; a small dot
+// where a trace reaches its item, like a via. (a = along the tree's direction, c = across it.)
+const HARD_W = [1.7, 1.3, 1];
+function trace(p1, p2, vert, stroke, width) {
+  const A = (p) => (vert ? p.y : p.x), C = (p) => (vert ? p.x : p.y);
+  const pt = (a, c) => (vert ? `${r1(c)},${r1(a)}` : `${r1(a)},${r1(c)}`);
+  const a1 = A(p1), a2 = A(p2), c1 = C(p1), c2 = C(p2);
+  const dir = Math.sign(a2 - a1) || 1;
+  const span = Math.abs(a2 - a1);
+  const lead = Math.min(14, span * 0.3);
+  const room = Math.max(0, span - lead - Math.min(12, span * 0.25));
+  const dc = c2 - c1, s = Math.sign(dc);
+  const bend = Math.min(Math.abs(dc), room);
+  const aT = a1 + dir * lead;
+  const pts = [pt(a1, c1), pt(aT, c1)];
+  if (Math.abs(dc) > bend) pts.push(pt(aT, c2 - s * bend));
+  if (bend > 0) pts.push(pt(aT + dir * bend, c2));
+  pts.push(pt(a2, c2));
+  return `<path d="M${pts.join(' L')}" ${strokeAttr(stroke)} stroke-width="${width}"/>`
+    + `<circle cx="${r1(p2.x)}" cy="${r1(p2.y)}" r="2.4" style="fill:${stroke};stroke:none"/>`;
+}
+
+// Hard themes' boxes: thin outlines with corners cut like the theme's panels. The topic gets a second,
+// fainter frame; a main branch a tinted panel with a solid strip on the side its trace comes in.
+function hardBox(n, mode) {
+  const c = S.chamfer || 0;
+  const frame = (l, t, w, h, k) => (k ? `M${r1(l + k)},${r1(t)} H${r1(l + w)} V${r1(t + h - k)} L${r1(l + w - k)},${r1(t + h)} H${r1(l)} V${r1(t + k)} Z` : `M${r1(l)},${r1(t)} H${r1(l + w)} V${r1(t + h)} H${r1(l)} Z`);
+  const L = n.x - n.w / 2, T = n.y - n.h / 2;
+  const ink = color(n.tone);
+  if (n.depth === 0) {
+    return `<path d="${frame(L - 5, T - 5, n.w + 10, n.h + 10, c + 3)}" style="fill:none;stroke:${ink};stroke-opacity:.4" stroke-width="1"/>`
+      + `<path d="${frame(L, T, n.w, n.h, c)}" style="fill:var(--flow-fill);stroke:${ink}" stroke-width="1.5"/>`;
+  }
+  const strip = down(mode)
+    ? `<rect x="${r1(L)}" y="${r1(T)}" width="${r1(n.w)}" height="3" style="fill:${ink}"/>`
+    : `<rect x="${r1(n.dir > 0 ? L : L + n.w - 3)}" y="${r1(T)}" width="3" height="${r1(n.h)}" style="fill:${ink}"/>`;
+  const fill = n.depth === 1 ? `color-mix(in srgb, ${ink} 11%, transparent)` : 'none';
+  return `<path d="${frame(L, T, n.w, n.h, n.depth === 1 ? c : 0)}" style="fill:${fill};stroke:color-mix(in srgb, ${ink} 70%, transparent)" stroke-width="1"/>${n.depth === 1 ? strip : ''}`;
 }
 
 function branch(p1, p2, mode, stroke, width, seed) {
   const vert = down(mode);
-  if (S.hard) return elbow(p1, p2, vert, stroke, width);
+  if (S.hard) return trace(p1, p2, vert, stroke, width);
   const k = vert ? (p2.y - p1.y) / 2 : (p2.x - p1.x) / 2;
   const c1 = vert ? { x: p1.x, y: p1.y + k } : { x: p1.x + k, y: p1.y };
   const c2 = vert ? { x: p2.x, y: p2.y - k } : { x: p2.x - k, y: p2.y };
@@ -197,7 +222,8 @@ function underline(n, seed) {
   const y = n.y + n.h / 2;
   const a = { x: n.x - n.w / 2, y }, b = { x: n.x + n.w / 2, y };
   const stroke = color(n.tone);
-  const width = pick(LINE_W, n.depth - 1);
+  const width = S.hard ? pick(HARD_W, n.depth - 1) : pick(LINE_W, n.depth - 1);
+  if (S.hard) return `<path d="M${r1(a.x)},${r1(y)} H${r1(b.x)}" ${strokeAttr(stroke)} stroke-width="${width}"/>`;
   if (!S.rough) return `<path d="M${r1(a.x)},${r1(y)} H${r1(b.x)}" ${strokeAttr(stroke)} stroke-width="${sw(width)}"/>`;
   return `<path d="${roughLine(a, b, rng(`${seed}|u`), { amp: 1, over: 2 })}" ${strokeAttr(stroke)} stroke-width="${sw(width)}"/>`;
 }
@@ -210,7 +236,8 @@ function label(n) {
   const url = n.node.url;
   const fill = url ? 'var(--blue)' : n.depth === 0 ? 'var(--strong, var(--chalk))' : 'var(--chalk)';
   const tip = n.node.note ? `<title>${esc(n.node.note)}</title>` : '';
-  const text = `<text text-anchor="${anchor}" dominant-baseline="central" font-size="${L.fs}" font-weight="${L.weight}" style="fill:${fill}"${url ? ' text-decoration="underline"' : ''}>${tip}${n.lines.map((l, i) => `<tspan x="${r1(x)}" y="${r1(top + i * n.lh)}">${esc(l)}</tspan>`).join('')}</text>`;
+  const spaced = S.hard && n.depth < 2 ? ' letter-spacing=".04em"' : '';
+  const text = `<text text-anchor="${anchor}" dominant-baseline="central" font-size="${L.fs}" font-weight="${S.hard && n.depth === 0 ? 600 : L.weight}"${spaced} style="fill:${fill}"${url ? ' text-decoration="underline"' : ''}>${tip}${n.lines.map((l, i) => `<tspan x="${r1(x)}" y="${r1(top + i * n.lh)}">${esc(l)}</tspan>`).join('')}</text>`;
   return url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${text}</a>` : text;
 }
 
@@ -220,18 +247,20 @@ function knob(n, map, mode) {
   const stroke = color(n.tone);
   const label = n.folded ? t('block.mindmap.expand', { n: n.hidden }) : t('block.mindmap.collapse');
   const attrs = `class="mm-knob${n.folded ? ' folded' : ''}" role="button" tabindex="0" aria-label="${esc(label)}" data-mm="${esc(map)}" data-path="${esc(n.key)}" data-folded="${n.folded ? 1 : 0}"`;
+  if (S.hard) {
+    if (n.folded) {
+      const txt = n.hidden > 99 ? '99+' : String(n.hidden);
+      const w = 8 + txt.length * 6.5;
+      return `<g ${attrs}><title>${esc(label)}</title><rect x="${r1(x - w / 2)}" y="${r1(y - 7)}" width="${r1(w)}" height="14" style="fill:var(--slate);stroke:${stroke}" stroke-width="1"/><text x="${r1(x)}" y="${r1(y)}" text-anchor="middle" dominant-baseline="central" font-size="10" font-weight="600" style="fill:${stroke}">${txt}</text></g>`;
+    }
+    return `<g ${attrs}><title>${esc(label)}</title><rect x="${r1(x - 4.5)}" y="${r1(y - 4.5)}" width="9" height="9" style="fill:var(--slate);stroke:${stroke}" stroke-width="1"/><path d="M${r1(x - 2.2)},${r1(y)} H${r1(x + 2.2)}" style="stroke:${stroke};fill:none" stroke-width="1"/></g>`;
+  }
   if (n.folded) {
     const txt = n.hidden > 99 ? '99+' : String(n.hidden);
     const r = KNOB + (txt.length > 1 ? 3 : 1);
-    const dot = S.hard
-      ? `<rect x="${r1(x - r)}" y="${r1(y - r)}" width="${2 * r}" height="${2 * r}" style="fill:${stroke};stroke:none"/>`
-      : `<circle cx="${r1(x)}" cy="${r1(y)}" r="${r}" style="fill:${stroke};stroke:none"/>`;
-    return `<g ${attrs}><title>${esc(label)}</title>${dot}<text x="${r1(x)}" y="${r1(y)}" text-anchor="middle" dominant-baseline="central" font-size="10.5" font-weight="700" style="fill:var(--slate)">${txt}</text></g>`;
+    return `<g ${attrs}><title>${esc(label)}</title><circle cx="${r1(x)}" cy="${r1(y)}" r="${r}" style="fill:${stroke};stroke:none"/><text x="${r1(x)}" y="${r1(y)}" text-anchor="middle" dominant-baseline="central" font-size="10.5" font-weight="700" style="fill:var(--slate)">${txt}</text></g>`;
   }
-  const ring = S.hard
-    ? `<rect x="${r1(x - KNOB + 1)}" y="${r1(y - KNOB + 1)}" width="${2 * KNOB - 2}" height="${2 * KNOB - 2}" style="fill:var(--slate);stroke:${stroke}" stroke-width="1.6"/>`
-    : `<circle cx="${r1(x)}" cy="${r1(y)}" r="${KNOB - 1}" style="fill:var(--slate);stroke:${stroke}" stroke-width="1.6"/>`;
-  return `<g ${attrs}><title>${esc(label)}</title>${ring}<path d="M${r1(x - 3.2)},${r1(y)} H${r1(x + 3.2)}" ${strokeAttr(stroke)} stroke-width="1.6"/></g>`;
+  return `<g ${attrs}><title>${esc(label)}</title><circle cx="${r1(x)}" cy="${r1(y)}" r="${KNOB - 1}" style="fill:var(--slate);stroke:${stroke}" stroke-width="1.6"/><path d="M${r1(x - 3.2)},${r1(y)} H${r1(x + 3.2)}" ${strokeAttr(stroke)} stroke-width="1.6"/></g>`;
 }
 
 // narrow: a phone or narrow window. A map with branches on both sides is wide; there it puts all of
@@ -254,10 +283,10 @@ export function mindmapSvg(b, ctxKey, narrow = false) {
   for (const n of all) {
     grow(n.x - n.w / 2, n.y - n.h / 2); grow(n.x + n.w / 2, n.y + n.h / 2);
     for (const k of n.kids) {
-      edges += branch(outAt(n, k, mode), inAt(k, mode), mode, color(k.tone), pick(LINE_W, n.depth), `${seed}|${k.key}`);
+      edges += branch(outAt(n, k, mode), inAt(k, mode), mode, color(k.tone), S.hard ? pick(HARD_W, n.depth) : pick(LINE_W, n.depth), `${seed}|${k.key}`);
     }
-    const shape = S.hard || n.depth > 1 ? 'box' : n.depth === 0 ? 'pill' : 'round';
-    if (n.box) shapes += shapeSvg({ id: n.key, x: n.x, y: n.y, w: n.w, h: n.h, shape, tone: n.tone || undefined }, seed);
+    const shape = n.depth > 1 ? 'box' : n.depth === 0 ? 'pill' : 'round';
+    if (n.box) shapes += S.hard ? hardBox(n, mode) : shapeSvg({ id: n.key, x: n.x, y: n.y, w: n.w, h: n.h, shape, tone: n.tone || undefined }, seed);
     else edges += underline(n, `${seed}|${n.key}`);
     if (n.hasKids && n.depth > 0) {
       knobs += knob(n, map, mode);
