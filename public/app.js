@@ -2,6 +2,7 @@ import { blockHtml, threadHtml, inline, esc, md, htmlDoc, gridStyle } from './re
 import { MONITOR_TYPES, morph } from './monitor.js';
 import { keyHeader } from './key.js';
 import { openViewer, openSvgElement } from './zoom.js';
+import { toggleMindmap } from './mindmap.js';
 import { t, relTime, apiError, onLangChange, syncLang, setLang } from './i18n.js';
 import { applyTheme, themeWord } from './themes.js';
 
@@ -350,11 +351,14 @@ function restoreFocus(f, root = $('#board')) {
 }
 
 // What block renderers get for one page of a board.
-const pageCtx = (b, pg) => ({ board: b, sid: pkey(), responses: pg.responses, trust: !!b.trust, drafts: state.drafts, editing: state.editing, useAreas: !!(pg.doc.layout && pg.doc.layout.areas && pg.doc.layout.areas.length), order: readingOrder(pg.doc), feed: pg.feed, now: Date.now() });
+const pageCtx = (b, pg) => ({ board: b, sid: pkey(), responses: pg.responses, trust: !!b.trust, drafts: state.drafts, editing: state.editing, useAreas: !!(pg.doc.layout && pg.doc.layout.areas && pg.doc.layout.areas.length), order: readingOrder(pg.doc), feed: pg.feed, now: Date.now(), narrow: NARROW.matches });
 // Narrow screens (phones, narrow windows) stack the blocks in one column that scrolls (responsive.css,
 // same media query). Their order is the reading order of the grid: rows top to bottom, each row left to
 // right, a block counted where it first appears. Without named areas the document order already is.
 const NARROW = matchMedia('(max-width: 720px), (max-height: 500px)');
+// Some blocks draw differently on a narrow screen (a mind map puts all its branches on one side):
+// redraw when the window crosses over.
+NARROW.addEventListener('change', () => { $('#board').dataset.page = ''; renderBoard(); renderFocus(); });
 function readingOrder(doc) {
   const areas = doc.layout && doc.layout.areas;
   if (!areas || !areas.length) return null;
@@ -541,7 +545,7 @@ function fitAll(live = false) {
       if (over) overflow.push(blk.dataset.id);
       continue;
     }
-    if (blk.classList.contains('blk-flow')) {
+    if (blk.classList.contains('blk-flow') || blk.classList.contains('blk-mindmap')) {
       // Vector: always fits; report when the scale-down makes its text hard to read.
       const svg = blk.querySelector('svg.flow');
       const vb = svg && svg.viewBox.baseVal;
@@ -735,7 +739,28 @@ function toast(msg, near) {
   setTimeout(() => t.remove(), 3500);
 }
 
+// Mind map knobs fold and unfold a branch; links inside a diagram open (instead of the zoom viewer).
+// Returns true when the click was one of those.
+function diagramClick(e) {
+  const knob = e.target.closest('.mm-knob');
+  if (knob) {
+    toggleMindmap(knob.dataset.mm, knob.dataset.path, knob.dataset.folded === '1');
+    renderBoard();
+    renderFocus();
+    if (e.type === 'keydown') {
+      const again = [...document.querySelectorAll('.mm-knob')].filter((k) => k.dataset.mm === knob.dataset.mm && k.dataset.path === knob.dataset.path).pop();
+      if (again) again.focus();
+    }
+    return true;
+  }
+  return !!e.target.closest('svg.flow a');
+}
+document.addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('.mm-knob')) { e.preventDefault(); diagramClick(e); }
+});
+
 board.addEventListener('click', (e) => {
+  if (diagramClick(e)) return;
   const act = e.target.closest('[data-act]');
   const blk = e.target.closest('[data-id]');
   // A block's title opens that block on its own (links and the popup button in it keep working).
@@ -760,7 +785,7 @@ board.addEventListener('click', (e) => {
 // Opened from a block's title (or the "cut" badge): the block large, in a dialog, and live - it is
 // redrawn with the board (forms work, monitor components keep moving). Closes when the block or
 // the page goes away.
-const FILL = (blk) => MONITOR_TYPES.includes(blk.type) || ['html', 'flow', 'svg', 'image'].includes(blk.type);
+const FILL = (blk) => MONITOR_TYPES.includes(blk.type) || ['html', 'flow', 'mindmap', 'svg', 'image'].includes(blk.type);
 function openFocus(id) {
   state.focus = { page: pkey(), id };
   $('#focus .focus-inner').innerHTML = '';
@@ -817,6 +842,7 @@ function fitFocus() {
 }
 $('#focus').addEventListener('click', (e) => {
   if (e.target.id === 'focus') { closeFocus(); return; }
+  if (diagramClick(e)) return;
   const img = e.target.closest('img[data-zoom]');
   if (img) { openViewer(img.src, img.alt); return; }
   const flow = e.target.closest('svg.flow');

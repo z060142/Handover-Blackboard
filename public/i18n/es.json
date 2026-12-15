@@ -89,6 +89,12 @@
   "block.cut.title": "El contenido no cabe: haz clic para expandirlo",
   "block.cut.expand": "⋯ Expandir",
   "block.flow.aria": "Diagrama de flujo",
+  "block.mindmap.aria": "Mapa mental",
+  "block.mindmap.expand": {
+    "one": "Desplegar {n} elemento",
+    "other": "Desplegar {n} elementos"
+  },
+  "block.mindmap.collapse": "Plegar",
   "thread.empty": "Aún no hay mensajes",
   "thread.you": "Tú",
   "thread.agent": "Agente",

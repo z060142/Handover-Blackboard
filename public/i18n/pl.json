@@ -90,6 +90,14 @@
   "block.cut.title": "Treść się nie mieści – kliknij, aby rozwinąć",
   "block.cut.expand": "⋯ Rozwiń",
   "block.flow.aria": "Diagram przepływu",
+  "block.mindmap.aria": "Mapa myśli",
+  "block.mindmap.expand": {
+    "one": "Rozwiń {n} element",
+    "few": "Rozwiń {n} elementy",
+    "many": "Rozwiń {n} elementów",
+    "other": "Rozwiń {n} elementu"
+  },
+  "block.mindmap.collapse": "Zwiń",
   "thread.empty": "Nie ma jeszcze wiadomości",
   "thread.you": "Ty",
   "thread.agent": "Agent",

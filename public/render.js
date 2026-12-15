@@ -3,6 +3,7 @@
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 import { flowSvg } from './flow.js';
+import { mindmapSvg } from './mindmap.js';
 import { t, fmtClock } from './i18n.js';
 import { themeVars, themeFrame } from './themes.js';
 import { MONITOR_RENDERERS, MONITOR_TYPES } from './monitor.js';
@@ -143,6 +144,8 @@ const R = {
   svg: (b) => R.image({ src: svgDataUri(b.svg), alt: b.alt, caption: b.caption, fit: b.fit }),
 
   flow: (b) => flowSvg(b),
+  // ctx.sid (board and page) keys the folds the user made, so each page keeps its own
+  mindmap: (b, ctx) => mindmapSvg(b, ctx && ctx.sid, ctx && ctx.narrow),
 
   links: (b) => `<ul class="links">${b.items.map((it) => {
     const h = safeHref(it.url);

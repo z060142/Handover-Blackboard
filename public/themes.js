@@ -25,13 +25,14 @@ export function themeWord(key, theme = currentTheme()) {
 //   fonts     bundled faces [family, file in /fonts, weight range, size-adjust] - the same faces
 //             are declared in themes/<name>.css; repeated here for agent HTML frames
 //   flow      flowchart strokes: rough = hand jitter (0 = ruler-straight shapes), twice = sketchy
-//             second stroke, w = stroke width factor, chamfer = cut box corners
+//             second stroke, w = stroke width factor, chamfer = cut box corners, hard = diagrams
+//             with angled lines and square boxes (mind map branches turn at right angles)
 //   titlebar  desktop window controls: [background, symbols, window background (default: the first)]
 const INFO = {
   blackboard: { scheme: 'dark', webfont: 'LXGW+WenKai+TC:wght@300;400;700', fonts: [], flow: { rough: 1, twice: true, w: 1 }, titlebar: ['#1f1915', '#e6d3b8', '#1d1712'] },
   whiteboard: { scheme: 'light', webfont: 'Huninn', fonts: [['Shantell Sans', 'shantell-sans.woff2', '300 800', '94%']], flow: { rough: 0.55, twice: false, w: 1.15 }, titlebar: ['#dbe0e5', '#2a313b'] },
-  terminal: { scheme: 'dark', fonts: [['JetBrains Mono', 'jetbrains-mono.woff2', '100 800']], flow: { rough: 0, twice: false, w: 0.75 }, titlebar: ['#010409', '#8b949e'] },
-  hud: { scheme: 'dark', fonts: [['Rajdhani', 'rajdhani-500.woff2', '400 500', '108%'], ['Rajdhani', 'rajdhani-700.woff2', '600 700', '108%'], ['JetBrains Mono', 'jetbrains-mono.woff2', '100 800']], flow: { rough: 0, twice: false, w: 0.7, chamfer: 7 }, titlebar: ['#030b11', '#7fdcf5'] },
+  terminal: { scheme: 'dark', fonts: [['JetBrains Mono', 'jetbrains-mono.woff2', '100 800']], flow: { rough: 0, twice: false, w: 0.75, hard: true }, titlebar: ['#010409', '#8b949e'] },
+  hud: { scheme: 'dark', fonts: [['Rajdhani', 'rajdhani-500.woff2', '400 500', '108%'], ['Rajdhani', 'rajdhani-700.woff2', '600 700', '108%'], ['JetBrains Mono', 'jetbrains-mono.woff2', '100 800']], flow: { rough: 0, twice: false, w: 0.7, chamfer: 7, hard: true }, titlebar: ['#030b11', '#7fdcf5'] },
   newspaper: { scheme: 'light', webfont: 'Noto+Serif+TC:wght@400;700;900&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=UnifrakturMaguntia', fonts: [], flow: { rough: 0, twice: false, w: 0.85 }, titlebar: ['#34322e', '#ddd3bb'] },
   notes: { scheme: 'light', webfont: 'Patrick+Hand', fonts: [], flow: { rough: 0.6, twice: false, w: 1 }, titlebar: ['#3d3732', '#e9dcc8'] },
   legend: { scheme: 'dark', webfont: 'Iansui', fonts: [['Kalam', 'kalam-400.woff2', '400', '106%'], ['Kalam', 'kalam-700.woff2', '700', '106%']], flow: { rough: 1, twice: true, w: 1.1 }, titlebar: ['#05090d', '#bfeeff'] },

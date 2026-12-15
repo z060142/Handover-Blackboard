@@ -10,7 +10,7 @@ const board = document.querySelector('#board');
 
 function fit() {
   for (const blk of board.querySelectorAll('.blk')) {
-    if (/blk-(image|svg|flow|html)/.test(blk.className)) continue;
+    if (/blk-(image|svg|flow|mindmap|html)/.test(blk.className)) continue;
     const body = blk.querySelector('.blk-body');
     for (const s of SCALES) {
       body.style.setProperty('--k', s);

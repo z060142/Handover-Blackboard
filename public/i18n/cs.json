@@ -95,6 +95,14 @@
   "block.cut.title": "Obsah se sem nevejde – kliknutím ho rozbalíte",
   "block.cut.expand": "⋯ Rozbalit",
   "block.flow.aria": "Vývojový diagram",
+  "block.mindmap.aria": "Myšlenková mapa",
+  "block.mindmap.expand": {
+    "one": "Rozbalit {n} položku",
+    "few": "Rozbalit {n} položky",
+    "many": "Rozbalit {n} položky",
+    "other": "Rozbalit {n} položek"
+  },
+  "block.mindmap.collapse": "Sbalit",
   "thread.empty": "Zatím žádné zprávy",
   "thread.you": "Vy",
   "thread.agent": "Agent",

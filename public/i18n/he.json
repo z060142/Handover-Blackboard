@@ -92,6 +92,13 @@
   "block.cut.title": "לא נכנס — לחצו להרחבה",
   "block.cut.expand": "⋯ הרחבה",
   "block.flow.aria": "תרשים זרימה",
+  "block.mindmap.aria": "מפת חשיבה",
+  "block.mindmap.expand": {
+    "one": "פתיחת פריט אחד",
+    "two": "פתיחת {n} פריטים",
+    "other": "פתיחת {n} פריטים"
+  },
+  "block.mindmap.collapse": "קיפול",
   "thread.empty": "אין עדיין הודעות",
   "thread.you": "את/ה",
   "thread.agent": "סוכן",

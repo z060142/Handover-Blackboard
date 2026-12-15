@@ -7,7 +7,7 @@ const STATUSES = ['working', 'waiting', 'blocked', 'done', 'idle'];
 const TASK_STATES = ['todo', 'doing', 'done', 'blocked', 'skipped'];
 const FIELD_TYPES = ['text', 'textarea', 'number', 'select', 'radio', 'checkbox', 'date'];
 const BLOCK_TYPES = ['text', 'callout', 'stats', 'tasks', 'timeline', 'table', 'kv', 'image',
-  'links', 'code', 'progress', 'choice', 'form', 'thread', 'svg', 'flow', 'html'];
+  'links', 'code', 'progress', 'choice', 'form', 'thread', 'svg', 'flow', 'mindmap', 'html'];
 // Monitor components: only on monitor pages; scripts feed their values (see store.js, feed).
 const MONITOR_TYPES = ['metric', 'gauge', 'meter', 'ring', 'lamp', 'lamps', 'stages', 'timer', 'spark', 'line',
   'tank', 'bullet', 'digits', 'area', 'bars', 'heatstrip', 'donut', 'stack', 'histogram', 'livetable', 'ticker', 'radar'];
@@ -24,6 +24,27 @@ const ID_RE = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/;
 const TRACK_RE = /^(\d+(\.\d+)?fr|auto|min-content|max-content|\d+(\.\d+)?(px|%))$/;
 const MAX_BLOCKS = 24;
 const MAX_GRID = 12;
+
+const MINDMAP_NODES = 150;
+const MINDMAP_DEPTH = 6;
+
+// An indented outline as a tree: the first line is the topic, every other line an item ("- ", "* ",
+// "+ " or "1. " in front is optional), nested under the closest less-indented line above it.
+function outlineTree(text) {
+  const lines = String(text).replace(/\t/g, '  ').split(/\r?\n/).filter((l) => l.trim());
+  if (!lines.length) return null;
+  const item = (l) => l.trim().replace(/^([-*+]|\d+[.)])\s+/, '');
+  const root = { label: item(lines[0]), children: [] };
+  const stack = [{ indent: -1, node: root }];
+  for (const l of lines.slice(1)) {
+    const indent = l.length - l.trimStart().length;
+    while (stack.length > 1 && stack[stack.length - 1].indent >= indent) stack.pop();
+    const node = { label: item(l), children: [] };
+    stack[stack.length - 1].node.children.push(node);
+    stack.push({ indent, node });
+  }
+  return root;
+}
 
 class Ctx {
   constructor(opts = {}) { this.errors = []; this.warnings = []; this.trust = !!opts.trust; this.monitor = !!opts.monitor; }
@@ -249,6 +270,49 @@ const NORMALIZERS = {
       };
     }).filter(Boolean);
     return { direction: enm(b.direction, `${p}.direction`, ['LR', 'TB'], c, 'LR'), nodes, edges };
+  },
+  // Mind map: a tree under one central topic, given as `root` ({label, children}) or as an indented
+  // `outline` (first line the topic, then "- item" lines, nested by indentation).
+  mindmap(b, p, c) {
+    let raw = b.root;
+    let at = `${p}.root`;
+    if (raw === undefined && b.outline !== undefined) { raw = outlineTree(str(b.outline, `${p}.outline`, 12000, c, { def: '' })); at = `${p}.outline`; }
+    if (typeof raw === 'string') raw = { label: raw };
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      c.err(at, 'is required: root {label, children: [...]} or outline "Topic\n- branch\n  - item"');
+      return { layout: 'both', root: { label: '', children: [] } };
+    }
+    let count = 0;
+    let cut = false;
+    const ids = new Set();
+    const node = (n, q, depth) => {
+      if (typeof n === 'string' || typeof n === 'number') n = { label: String(n) };
+      if (!obj(n, q, c)) return null;
+      if (++count > MINDMAP_NODES) { cut = true; return null; }
+      const out = { label: str(n.label ?? n.text, `${q}.label`, 80, c, { def: '' }) };
+      if (!out.label) c.err(`${q}.label`, 'is required');
+      if (n.id !== undefined) {
+        const id = String(n.id);
+        if (!id || id.length > 40 || ids.has(id)) c.warn(`${q}.id`, 'must be unique and up to 40 chars; ignored');
+        else { ids.add(id); out.id = id; }
+      }
+      const tone = enm(n.tone, `${q}.tone`, TONES, c);
+      if (tone) out.tone = tone;
+      const note = str(n.note, `${q}.note`, 300, c);
+      if (note) out.note = note;
+      if (n.url !== undefined) {
+        const url = safeUrl(n.url);
+        if (url) out.url = url; else c.warn(`${q}.url`, 'is not a usable link; ignored');
+      }
+      if (n.collapsed) out.collapsed = true;
+      const kids = list(n.children, `${q}.children`, 30, c);
+      if (kids.length && depth >= MINDMAP_DEPTH) c.warn(`${q}.children`, `a mind map goes ${MINDMAP_DEPTH} levels below the topic at most; deeper items are left out`);
+      else if (kids.length) out.children = kids.map((k, i) => node(k, `${q}.children[${i}]`, depth + 1)).filter(Boolean);
+      return out;
+    };
+    const root = node(raw, at, 0) || { label: '' };
+    if (cut) c.warn(p, `only the first ${MINDMAP_NODES} items are kept`);
+    return { layout: enm(b.layout, `${p}.layout`, ['both', 'right', 'left', 'down'], c, 'both'), root };
   },
   progress(b, p, c) {
     return {
