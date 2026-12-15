@@ -330,6 +330,7 @@ const NORMALIZERS = {
           title: str(it.title, `${q}.title`, 120, c, { required: true, def: '' }),
           md: str(mdOf(it) ?? it.body, `${q}.md`, ENTRY_TEXT, c, { def: '' }),
           meta: str(it.meta ?? it.time, `${q}.meta`, 40, c),
+          summary: str(it.summary, `${q}.summary`, 200, c),
           tone: enm(it.tone, `${q}.tone`, TONES, c),
         };
       }).filter(Boolean),

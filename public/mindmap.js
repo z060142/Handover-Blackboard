@@ -275,7 +275,7 @@ function label(n) {
   const x = n.box ? n.x : n.dir < 0 ? n.x + n.w / 2 - L.padX : n.x - n.w / 2 + L.padX;
   const top = n.y - ((n.lines.length - 1) * n.lh) / 2;
   const url = n.node.url;
-  const fill = url ? 'var(--blue)' : n.depth === 0 ? 'var(--strong, var(--chalk))' : 'var(--chalk)';
+  const fill = url ? 'var(--blue)' : n.depth === 0 ? 'var(--strong)' : 'var(--chalk)';
   const tip = n.node.note ? `<title>${esc(n.node.note)}</title>` : '';
   const spaced = S.hard && n.depth < 2 ? ' letter-spacing=".04em"' : '';
   const text = `<text text-anchor="${anchor}" dominant-baseline="central" font-size="${L.fs}" font-weight="${S.hard && n.depth === 0 ? 600 : L.weight}"${spaced} style="fill:${fill}"${url ? ' text-decoration="underline"' : ''}>${tip}${n.lines.map((l, i) => `<tspan x="${r1(x)}" y="${r1(top + i * n.lh)}">${esc(l)}</tspan>`).join('')}</text>`;

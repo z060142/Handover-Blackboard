@@ -150,7 +150,7 @@ const R = {
   // entries: titles that open, one at a time, into a window that scrolls (app.js openDetail)
   entries: (b) => `<ul class="entries">${b.items.map((it, i) => {
     const plain = String(it.md || '').replace(/[#>*_\x60~|[\]()!-]+/g, ' ').replace(/\s+/g, ' ').trim();
-    const head = `<span class="en-title">${esc(it.title)}</span>${it.meta ? `<span class="en-meta">${esc(it.meta)}</span>` : ''}${plain ? `<span class="en-peek">${esc(plain.slice(0, 160))}</span>` : ''}`;
+    const head = `<span class="en-title">${esc(it.title)}</span>${it.meta ? `<span class="en-meta">${esc(it.meta)}</span>` : ''}${it.summary ? `<span class="en-peek en-summary">${esc(it.summary)}</span>` : plain ? `<span class="en-peek">${esc(plain.slice(0, 160))}</span>` : ''}`;
     const tone = it.tone && it.tone !== 'default' ? ` style="--ec:var(--${it.tone === 'muted' ? 'chalk-dim' : it.tone})"` : '';
     return `<li class="en-row${it.tone && it.tone !== 'default' ? ' toned' : ''}"${tone}>${it.md ? `<button type="button" class="en-open" data-open="entry" data-i="${i}" title="${esc(t('block.entries.open'))}">${head}</button>` : `<div class="en-open">${head}</div>`}</li>`;
   }).join('')}</ul>`,

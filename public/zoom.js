@@ -150,7 +150,9 @@ export function openSvgElement(svg, alt = '') {
   const bg = root.getPropertyValue('--viewer-paper').trim() || root.getPropertyValue('--slate').trim() || '#2c4436';
   const css = `svg{font-family:${cs.fontFamily};font-size:${cs.fontSize}}`
     + '.flow-label-bg{fill:var(--slate-deep, #1f3328);opacity:.9}.flow-edge-label{font-size:12px}';
-  const resolve = (s) => s.replace(/var\(--([a-z0-9-]+)(?:,\s*([^)]+))?\)/gi, (m, k, def) => cs.getPropertyValue(`--${k}`).trim() || (def || '').trim() || m);
+  // Innermost first, again and again, so a fallback that is itself a var() resolves too.
+  const one = (s) => s.replace(/var\(--([a-z0-9-]+)(?:,\s*([^()]*))?\)/gi, (m, k, def) => cs.getPropertyValue(`--${k}`).trim() || (def || '').trim() || m);
+  const resolve = (s) => { for (let i = 0; i < 4; i++) { const r = one(s); if (r === s) break; s = r; } return s; };
   const k = 2; // natural size: twice the drawing, so the first zoom step stays sharp
   let s = svg.outerHTML.replace(/^<svg\b[^>]*>/, (open) => open
     .replace(/\s(class|width|height|xmlns)="[^"]*"/g, '')
