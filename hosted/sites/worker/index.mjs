@@ -32,7 +32,7 @@ const discovery = new Set(['server/discover', 'tools/list', 'initialize', 'ping'
 const features = {
   live: 'poll', wake: false, log: false, integrations: false, local_paths: false, agent_rest: false, setup_url: setupPage,
 };
-const hostedNote = 'Hosted edition: attach images with data_base64 and filename (the server cannot read paths on your computer). read_inbox waits at most 20 seconds; call it again to keep waiting. wait_for_user is the way to wait: with MCP tasks it returns a task that completes when the user acts, otherwise it also waits at most 20 seconds.';
+const hostedNote = 'Hosted edition: attach images with data_base64 and filename (the server cannot read paths on your computer). read_inbox waits at most 20 seconds; call it again to keep waiting. wait_for_user is the way to wait: with MCP tasks it returns a task that completes when the user acts, otherwise it also waits at most 20 seconds. ChatGPT and dots: subscribe to the board.user_input event with your session_id to be woken when the user answers, then call read_inbox.';
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -90,7 +90,12 @@ function makeBoard(snapshot, origin) {
   const spec = board => guideFor(skillFiles['/app/AGENT_GUIDE.md'], board);
   // wait_for_user tasks for every client that supports them: the only way the hosted board can wake an agent.
   // Each poll loads the state from D1, so clients are asked to poll every 15 s.
-  const mcp = require('./mcp').makeMcp({ store, ops, spec, guideFor, baseUrl, stateless: true, note: hostedNote, pollMs: 15000 });
+  // MCP Events (webhook) for ChatGPT and dots: user input is collected here and sent after the state is saved.
+  const mcp = require('./mcp').makeMcp({
+    store, ops, spec, guideFor, baseUrl, stateless: true, note: hostedNote, pollMs: 15000, webhooks: (url, init) => fetch(url, init),
+  });
+  const userInputs = [];
+  store.on('user-input', ({ sid, ev, wakes }) => { if (wakes) userInputs.push({ sid, ev }); });
   const route = makeRoutes({
     store, ops, mcp, spec, baseUrl, features, startedAt, dataDir,
     waker: { notify() {} },
@@ -117,7 +122,15 @@ function makeBoard(snapshot, origin) {
       feed: [...store.feedHist].map(([key, values]) => [key, [...values]]),
     }));
   }
-  return { store, fs, route, persistRuntime, tokenBoard, OpError };
+  // After a successful save: wake subscribers (ChatGPT, dots) of the boards the user answered on.
+  function sendEvents(context) {
+    const { notify } = require('./events');
+    for (const { sid, ev } of userInputs) {
+      const b = store.get(sid);
+      if (b && b.event_subs && b.event_subs.length) context.waitUntil(notify(b, ev, (url, init) => fetch(url, init)).catch(console.error));
+    }
+  }
+  return { store, fs, route, persistRuntime, tokenBoard, sendEvents, OpError };
 }
 
 function responseAdapter() {
@@ -319,7 +332,10 @@ async function handle(request, env, context) {
     }
     if (!db) return response.result(request.method === 'HEAD');
     board.persistRuntime();
-    if (await saveState(db, snapshot, board.fs, env.BUCKET, context)) return response.result(request.method === 'HEAD');
+    if (await saveState(db, snapshot, board.fs, env.BUCKET, context)) {
+      board.sendEvents(context);
+      return response.result(request.method === 'HEAD');
+    }
     snapshot = await loadState(db);
   }
   return json({ error: 'Board changed during the update. Retry the request.' }, 409);

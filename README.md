@@ -22,7 +22,7 @@ If Windows warns about an unknown publisher, choose "More info → Run anyway". 
 
 > Read hosted/sites/DEPLOY.md in this Handover Blackboard source and deploy it for me with @Sites.
 
-The same request updates it later. There, only agents that support MCP tasks (Claude Code, Claude Desktop, Claude Duet) are woken, and images cannot be attached by file path ([details](hosted/sites/README.md)).
+The same request updates it later. There, only agents that support MCP tasks (Claude Code, Claude Desktop, Claude Duet) or MCP Events (ChatGPT, dots) are woken, and images cannot be attached by file path ([details](hosted/sites/README.md)).
 
 ## Connect your agents
 

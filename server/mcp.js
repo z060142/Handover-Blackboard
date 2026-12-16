@@ -15,6 +15,7 @@ const fs = require('fs');
 const path = require('path');
 const { OpError } = require('./ops');
 const { guideTopic, TOPICS } = require('./guide');
+const { EVENTS_EXT, makeEventMethods } = require('./events');
 
 const MODERN = ['2026-07-28'];
 const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
@@ -237,7 +238,8 @@ class RpcError extends Error {
 // note: one more line for the instructions, e.g. what differs on this host.
 // taskFor(board): whether wait_for_user may answer this board with a task (the local server keeps Claude Code
 // on its own wake socket). pollMs: how often clients should poll a task.
-function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note = '', taskFor = () => true, pollMs = 5000 }) {
+// webhooks: a fetch function; when given, MCP Events with webhook delivery are offered (see events.js).
+function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note = '', taskFor = () => true, pollMs = 5000, webhooks = null }) {
   renderText = (t) => guideFor(t, null);
   const sessions = new Map(); // legacy mcp session id -> { sid, seen }
   const recent = new Map(); // board sid -> last tool call time (both eras), for "connected" status
@@ -256,8 +258,12 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note 
   const text = (obj) => ({ content: [{ type: 'text', text: typeof obj === 'string' ? obj : JSON.stringify(obj, null, 1) }] });
   const fail = (msg, details) => ({ ...text(details ? { error: msg, ...details } : { error: msg }), isError: true });
 
+  const events = webhooks && makeEventMethods({ store, fetchFn: webhooks, RpcError });
+
+  // ChatGPT reads events from capabilities.events; the spec puts it under extensions.
   function capabilities() {
-    return { tools: { listChanged: false }, resources: {}, extensions: { [SKILLS_EXT]: {}, [TASKS_EXT]: {} } };
+    const extensions = { [SKILLS_EXT]: {}, [TASKS_EXT]: {}, ...(events ? { [EVENTS_EXT]: {} } : {}) };
+    return { tools: { listChanged: false }, resources: {}, ...(events ? { events: {} } : {}), extensions };
   }
 
   // ---------- wait_for_user as an MCP task ----------
@@ -409,6 +415,9 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note 
       case 'tasks/cancel': needTasks(params); return cancelTask(params);
       case 'tasks/update': needTasks(params); taskBoard(params); return {}; // a wait never asks for input
       case 'tools/list': return { tools, ...CACHE };
+      case 'events/list': if (events) return events.list(); break;
+      case 'events/subscribe': if (events) return events.subscribe(params); break;
+      case 'events/unsubscribe': if (events) return events.unsubscribe(params); break;
       case 'tools/call': {
         try {
           return await callTool(sess, params && params.name, params && params.arguments, params && params._meta);
@@ -440,9 +449,9 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note 
         return { skill: skillEntry(), ...SKILL_CACHE };
       }
       case 'prompts/list': return { prompts: [], ...CACHE };
-      default:
-        throw new RpcError(-32601, `Method not found: ${method}`, undefined, era === 'modern' ? 404 : 200);
+      default: break;
     }
+    throw new RpcError(-32601, `Method not found: ${method}`, undefined, era === 'modern' ? 404 : 200);
   }
 
   async function handleOne(msg, req, ctx) {

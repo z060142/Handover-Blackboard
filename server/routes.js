@@ -340,7 +340,7 @@ function makeRoutes(host) {
         return send(res, 200, { ok: true, rev: b.rev });
       }
       if (rm[2] === 'raw' && m === 'GET') {
-        const { token, wait_task: _w, ...rest } = b; // never expose the agent token, the wait task's id, nor the feed tokens
+        const { token, wait_task: _w, event_subs: _e, ...rest } = b; // never expose the agent token, the wait task's id, webhook secrets, nor the feed tokens
         rest.pages = b.pages.map((pg) => (pg.feed ? { ...pg, feed: { ...pg.feed, token: undefined } } : pg));
         return send(res, 200, rest);
       }

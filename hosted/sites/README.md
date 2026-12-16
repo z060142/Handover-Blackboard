@@ -30,7 +30,7 @@ keeps its project id. Then it builds and tests.
 
 The board's server modules run unchanged: `routes.js`, `store.js`, `ops.js`, `mcp.js` and the rest are
 loaded as they are, and the Worker passes in what differs here (see `features` in `worker/index.mjs`):
-the pages poll instead of keeping a live stream, MCP keeps no sessions, only MCP tasks can wake an agent,
+the pages poll instead of keeping a live stream, MCP keeps no sessions, only MCP tasks and MCP Events can wake an agent,
 images are uploaded as base64 instead of read from a path, and there is no log or integrations tab.
 
 ## Settings of the site
@@ -60,7 +60,9 @@ can also come as `X-API-Key`. A wrong `Authorization` header is refused even whe
 
 - Waking a waiting agent by its local socket, `codex queue` or the OpenCode / Pi plugins. Agents that
   support MCP tasks (Claude Code, Claude Desktop, Claude Duet) are woken through `wait_for_user`, which
-  answers them with a task that completes when the user acts; for the others `read_inbox` and
+  answers them with a task that completes when the user acts. ChatGPT and dots are woken through MCP
+  Events: they subscribe to the `board.user_input` event with a webhook, and the board sends a signed
+  event when the user answers or sends a message. For the others `read_inbox` and
   `wait_for_user` wait at most 20 seconds per call.
 - Attaching an image by its path on your computer: use `data_base64` and `filename`.
 - The log and integrations tabs of the admin panel, and the HTTP API for agents (`/api/agent/*`).

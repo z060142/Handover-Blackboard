@@ -48,7 +48,8 @@ function fixture() {
       async get(key) { return objects.has(key) ? { body: objects.get(key) } : null; },
     },
   };
-  const ctx = { waitUntil(promise) { void promise; } };
+  const waits = [];
+  const ctx = { waitUntil(promise) { waits.push(promise); } };
   async function request(path, data, opts = {}) {
     const signedIn = opts.signedIn ?? true;
     const headers = new Headers(opts.headers);
@@ -71,7 +72,7 @@ function fixture() {
     assert.equal(reply.result.isError, undefined, JSON.stringify(reply));
     return JSON.parse(reply.result.content[0].text);
   }
-  return { request, rpc, tool, env };
+  return { request, rpc, tool, env, waits };
 }
 
 test('private website and MCP metadata enforce their access boundaries', async () => {
@@ -409,4 +410,69 @@ test('wait_for_user wakes a client with MCP tasks: the task completes when the u
   assert.equal(JSON.parse(done.result.result.content[0].text).events[0].value.text, 'go ahead');
   const noCap = await rpc('tasks/get', { taskId: wait.result.taskId });
   assert.equal(noCap.error.code, -32021);
+});
+
+test('MCP Events: ChatGPT subscribes with a webhook, and the user answering sends a signed event', async () => {
+  const { rpc, request, waits } = fixture();
+  const secret = 'whsec_' + Buffer.alloc(32, 7).toString('base64');
+  const hook = 'https://receiver.example.net/mcp-events/cb_1';
+  const posts = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    posts.push({ url, headers: init.headers, raw: init.body, body });
+    return body.type === 'verification' ? Response.json({ challenge: body.challenge }) : new Response(null, { status: 200 });
+  };
+  try {
+    const discover = await rpc('server/discover');
+    assert.ok(discover.result.capabilities.events);
+    assert.ok(discover.result.capabilities.extensions['io.modelcontextprotocol/events']);
+    const list = await rpc('events/list');
+    assert.deepEqual(list.result.events.map(e => e.name), ['board.user_input']);
+    assert.deepEqual(list.result.events[0].delivery, ['webhook']);
+    await rpc('tools/call', { name: 'register', arguments: { session_id: 'chatgpt-0001', name: 'ChatGPT' } });
+    const sub = params => rpc('events/subscribe', { name: 'board.user_input', arguments: { session_id: 'chatgpt-0001' }, ...params });
+
+    assert.equal((await sub({ delivery: { mode: 'webhook', url: 'http://receiver.example.net/x', secret } })).error.code, -32602);
+    assert.equal((await sub({ delivery: { mode: 'webhook', url: 'https://127.0.0.1/x', secret } })).error.code, -32602);
+    assert.equal((await sub({ delivery: { mode: 'webhook', url: hook, secret: 'whsec_short' } })).error.code, -32602);
+    assert.equal((await rpc('events/subscribe', { name: 'nope', arguments: {}, delivery: { url: hook, secret } })).error.code, -32023);
+    assert.equal(posts.length, 0, 'nothing is sent for a rejected subscription');
+
+    const first = await sub({ delivery: { mode: 'webhook', url: hook, secret }, cursor: null, ttlMs: 3600000 });
+    assert.match(first.result.id, /^sub_[a-f0-9]{24}$/, JSON.stringify(first));
+    assert.equal(first.result.cursor, null);
+    assert.ok(Date.parse(first.result.refreshBefore) <= Date.now() + 3600000 + 5000);
+    assert.equal(posts.length, 1);
+    assert.equal(posts[0].body.type, 'verification');
+    assert.equal(posts[0].headers['X-MCP-Subscription-Id'], first.result.id);
+    const again = await sub({ delivery: { mode: 'webhook', url: hook, secret }, cursor: null });
+    assert.equal(again.result.id, first.result.id, 'a refresh keeps the id');
+    assert.equal(posts.length, 1, 'a refresh is not verified again');
+
+    const raw = await request('/api/admin/boards/chatgpt-0001/raw');
+    assert.equal(raw.status, 200);
+    assert.equal((await raw.json()).event_subs, undefined, 'webhook secrets stay private');
+
+    assert.equal((await request('/api/boards/chatgpt-0001/messages', { text: 'ready' })).status, 200);
+    await Promise.all(waits);
+    assert.equal(posts.length, 2);
+    const event = posts[1];
+    assert.equal(event.url, hook);
+    assert.equal(event.body.name, 'board.user_input');
+    assert.deepEqual(event.body.data, { session_id: 'chatgpt-0001', kind: 'message', pending_user_events: 1 });
+    assert.equal(event.headers['webhook-id'], event.body.eventId);
+    const key = Buffer.from(secret.slice(6), 'base64');
+    const expected = 'v1,' + (await import('node:crypto')).createHmac('sha256', key)
+      .update(`${event.headers['webhook-id']}.${event.headers['webhook-timestamp']}.${event.raw}`).digest('base64');
+    assert.equal(event.headers['webhook-signature'], expected);
+
+    const off = await rpc('events/unsubscribe', { name: 'board.user_input', arguments: { session_id: 'chatgpt-0001' }, delivery: { mode: 'webhook', url: hook } });
+    assert.deepEqual(off.result, { resultType: 'complete' });
+    assert.equal((await request('/api/boards/chatgpt-0001/messages', { text: 'still there?' })).status, 200);
+    await Promise.all(waits);
+    assert.equal(posts.length, 2, 'nothing is sent after unsubscribe');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });
