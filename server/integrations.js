@@ -61,7 +61,8 @@ function writeAtomic(file, text) {
 // Generic "object map of servers under some key path" agent.
 // keyPath may be a function of the parsed file (where to write); lookPaths lists every place an
 // existing entry may sit (read and removed from all of them).
-function jsonAgent({ id, name, file, detect, keyPath, lookPaths, entry, matches, note, verified = true, restart = true }) {
+// prepare(data): fills in what the agent needs in a file we write to (e.g. a schema version), before adding.
+function jsonAgent({ id, name, file, detect, keyPath, lookPaths, entry, matches, note, prepare, verified = true, restart = true }) {
   const writePath = (data) => (typeof keyPath === 'function' ? keyPath(data) : keyPath);
   const paths = (data) => lookPaths || [writePath(data)];
   const getMap = (data, create, kp) => {
@@ -110,7 +111,10 @@ function jsonAgent({ id, name, file, detect, keyPath, lookPaths, entry, matches,
         // Do not leave an empty map behind where the agent does not expect one (OpenCode v1 rejects mcp.servers: {}).
         if (kp.length > 1 && kp.join('.') !== target.join('.') && !Object.keys(m).length) delete getMap(r.data, false, kp.slice(0, -1))[kp[kp.length - 1]];
       }
-      if (add) getMap(r.data, true, writePath(r.data))[NAME] = entry(url);
+      if (add) {
+        if (prepare) prepare(r.data);
+        getMap(r.data, true, writePath(r.data))[NAME] = entry(url);
+      }
       else if (!found) return { changed: false };
       const bak = writeAtomic(f, `${JSON.stringify(r.data, null, 2)}\n`);
       return { changed: true, backup: bak };
@@ -328,6 +332,19 @@ const AGENTS = [
     detect: () => exists(piDir()),
     keyPath: ['mcpServers'], entry: (url) => ({ url }), matches: urlIs('url'),
   }), () => path.join(piDir(), 'extensions', 'handover-blackboard-wake.js'), 'pi.js'),
+  // https://dev.meta.ai/docs/muse-code/extending (MCP servers) and /configuration - ~/.config/muse/settings.json
+  // ($XDG_CONFIG_HOME/muse), which must carry "schema_version": 1; servers under mcp_servers, transport
+  // streamable_http with url. mode defaults to "required", where a server that fails to start aborts the run:
+  // "optional" only warns, so a stopped blackboard does not stop Muse Code.
+  jsonAgent({
+    id: 'muse-code', name: 'Muse Code',
+    file: () => path.join(XDG_CONFIG(), 'muse', 'settings.json'),
+    detect: () => exists(path.join(XDG_CONFIG(), 'muse')),
+    keyPath: ['mcp_servers'],
+    entry: (url) => ({ transport: 'streamable_http', url, mode: 'optional' }),
+    matches: (c, u) => c.transport === 'streamable_http' && c.url === u,
+    prepare: (data) => { if (data.schema_version === undefined) data.schema_version = 1; },
+  }),
   // https://modelcontextprotocol.io/docs/develop/connect-local-servers - the config file runs local (stdio) commands
   // only, and custom connectors must be reachable from the public internet, so mcp-remote bridges to the local URL.
   jsonAgent({

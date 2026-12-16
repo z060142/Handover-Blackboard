@@ -48,7 +48,8 @@ function fixture() {
       async get(key) { return objects.has(key) ? { body: objects.get(key) } : null; },
     },
   };
-  const ctx = { waitUntil(promise) { void promise; } };
+  const waits = [];
+  const ctx = { waitUntil(promise) { waits.push(promise); } };
   async function request(path, data, opts = {}) {
     const signedIn = opts.signedIn ?? true;
     const headers = new Headers(opts.headers);
@@ -71,7 +72,7 @@ function fixture() {
     assert.equal(reply.result.isError, undefined, JSON.stringify(reply));
     return JSON.parse(reply.result.content[0].text);
   }
-  return { request, rpc, tool, env };
+  return { request, rpc, tool, env, waits };
 }
 
 test('private website and MCP metadata enforce their access boundaries', async () => {
@@ -387,4 +388,151 @@ test('the skill is served in layers: SKILL.md, then the guide in parts', async (
   assert.match(blocks.result.contents[0].text, /`mindmap`/);
   const spec = await rpc('tools/call', { name: 'get_spec', arguments: { topic: 'monitor' } });
   assert.match(spec.result.content[0].text, /^# Handover Blackboard - Monitor pages/);
+});
+
+test('wait_for_user wakes a client with MCP tasks: the task completes when the user acts', async () => {
+  const { rpc, request } = fixture();
+  const tasks = { [protocol]: '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': { extensions: { 'io.modelcontextprotocol/tasks': {} } } };
+  const discover = await rpc('server/discover');
+  assert.ok(discover.result.capabilities.extensions['io.modelcontextprotocol/tasks']);
+  await rpc('tools/call', { name: 'register', arguments: { session_id: 'remote-claude-0001', name: 'Claude' } });
+  const started = Date.now();
+  const wait = await rpc('tools/call', { name: 'wait_for_user', arguments: { session_id: 'remote-claude-0001' }, _meta: tasks });
+  assert.equal(wait.result.resultType, 'task', JSON.stringify(wait));
+  assert.ok(Date.now() - started < 5000, 'a task is answered at once, not held like read_inbox');
+  assert.equal(wait.result.pollIntervalMs, 15000);
+  const client = (await (await request('/api/admin/boards/remote-claude-0001/raw')).json()).last_client;
+  assert.equal(client.protocol, '2026-07-28');
+  assert.equal(client.tasks, true, 'the raw view shows the client declared MCP tasks');
+  const get = () => rpc('tasks/get', { taskId: wait.result.taskId, _meta: tasks });
+  assert.equal((await get()).result.status, 'working');
+  const sent = await request('/api/boards/remote-claude-0001/messages', { text: 'go ahead' });
+  assert.equal(sent.status, 200);
+  const done = await get();
+  assert.equal(done.result.status, 'completed');
+  assert.equal(JSON.parse(done.result.result.content[0].text).events[0].value.text, 'go ahead');
+  const noCap = await rpc('tasks/get', { taskId: wait.result.taskId });
+  assert.equal(noCap.error.code, -32021);
+});
+
+test('MCP Events: ChatGPT subscribes with a webhook, and the user answering sends a signed event', async () => {
+  const { rpc, request, waits } = fixture();
+  const secret = 'whsec_' + Buffer.alloc(32, 7).toString('base64');
+  const hook = 'https://receiver.example.net/mcp-events/cb_1';
+  const posts = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    posts.push({ url, headers: init.headers, raw: init.body, body });
+    return body.type === 'verification' ? Response.json({ challenge: body.challenge }) : new Response(null, { status: 200 });
+  };
+  try {
+    const discover = await rpc('server/discover');
+    assert.ok(discover.result.capabilities.events);
+    assert.ok(discover.result.capabilities.extensions['io.modelcontextprotocol/events']);
+    const list = await rpc('events/list');
+    assert.deepEqual(list.result.events.map(e => e.name), ['board.user_input']);
+    assert.deepEqual(list.result.events[0].delivery, ['webhook']);
+    await rpc('tools/call', { name: 'register', arguments: { session_id: 'chatgpt-0001', name: 'ChatGPT' } });
+    const sub = params => rpc('events/subscribe', { name: 'board.user_input', arguments: { session_id: 'chatgpt-0001' }, ...params });
+
+    assert.equal((await sub({ delivery: { mode: 'webhook', url: 'http://receiver.example.net/x', secret } })).error.code, -32602);
+    assert.equal((await sub({ delivery: { mode: 'webhook', url: 'https://127.0.0.1/x', secret } })).error.code, -32602);
+    assert.equal((await sub({ delivery: { mode: 'webhook', url: hook, secret: 'whsec_short' } })).error.code, -32602);
+    assert.equal((await rpc('events/subscribe', { name: 'nope', arguments: {}, delivery: { url: hook, secret } })).error.code, -32023);
+    assert.equal(posts.length, 0, 'nothing is sent for a rejected subscription');
+
+    const first = await sub({ delivery: { mode: 'webhook', url: hook, secret }, cursor: null, ttlMs: 3600000 });
+    assert.match(first.result.id, /^sub_[a-f0-9]{24}$/, JSON.stringify(first));
+    assert.equal(first.result.cursor, null);
+    assert.ok(Date.parse(first.result.refreshBefore) <= Date.now() + 3600000 + 5000);
+    assert.equal(posts.length, 1);
+    assert.equal(posts[0].body.type, 'verification');
+    assert.equal(posts[0].headers['X-MCP-Subscription-Id'], first.result.id);
+    const again = await sub({ delivery: { mode: 'webhook', url: hook, secret }, cursor: null });
+    assert.equal(again.result.id, first.result.id, 'a refresh keeps the id');
+    assert.equal(posts.length, 1, 'a refresh is not verified again');
+
+    const raw = await request('/api/admin/boards/chatgpt-0001/raw');
+    assert.equal(raw.status, 200);
+    assert.equal((await raw.json()).event_subs, undefined, 'webhook secrets stay private');
+
+    assert.equal((await request('/api/boards/chatgpt-0001/messages', { text: 'ready' })).status, 200);
+    await Promise.all(waits);
+    assert.equal(posts.length, 2);
+    const event = posts[1];
+    assert.equal(event.url, hook);
+    assert.equal(event.body.name, 'board.user_input');
+    assert.deepEqual(event.body.data, { session_id: 'chatgpt-0001', kind: 'message', pending_user_events: 1 });
+    assert.equal(event.headers['webhook-id'], event.body.eventId);
+    const key = Buffer.from(secret.slice(6), 'base64');
+    const expected = 'v1,' + (await import('node:crypto')).createHmac('sha256', key)
+      .update(`${event.headers['webhook-id']}.${event.headers['webhook-timestamp']}.${event.raw}`).digest('base64');
+    assert.equal(event.headers['webhook-signature'], expected);
+
+    const off = await rpc('events/unsubscribe', { name: 'board.user_input', arguments: { session_id: 'chatgpt-0001' }, delivery: { mode: 'webhook', url: hook } });
+    assert.deepEqual(off.result, { resultType: 'complete' });
+    assert.equal((await request('/api/boards/chatgpt-0001/messages', { text: 'still there?' })).status, 200);
+    await Promise.all(waits);
+    assert.equal(posts.length, 2, 'nothing is sent after unsubscribe');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('Connect agents: the Grok Bot routine is saved without giving its key back, tested, and woken for its boards only', async () => {
+  const { rpc, request, waits } = fixture();
+  const posts = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    posts.push({ url, headers: init.headers, body: JSON.parse(init.body) });
+    return new Response(null, { status: 200 });
+  };
+  try {
+    await rpc('tools/call', { name: 'register', arguments: { session_id: 'grok-board-01', name: 'Grok' } });
+    await rpc('tools/call', { name: 'register', arguments: { session_id: 'claude-board-1', name: 'Claude' } });
+    const cloud = async (path, body) => {
+      const response = await request('/api/admin/cloud' + path, body);
+      return { status: response.status, ...(await response.json()) };
+    };
+    const empty = await cloud('');
+    assert.equal(empty.grok, null);
+    assert.equal(empty.boards.length, 2);
+    assert.equal((await request('/api/admin/cloud', undefined, { signedIn: false })).status, 401);
+
+    const routine = 'https://grok.example.com/routines/r_1/webhook';
+    const key = 'grok-routine-key-0123456789';
+    assert.equal((await cloud('/grok', { url: 'http://grok.example.com/x', key, boards: [] })).code, 'bad_url');
+    assert.equal((await cloud('/grok', { url: routine, key: '', boards: [] })).code, 'bad_key');
+    const saved = await cloud('/grok', { url: routine, key, boards: ['grok-board-01', 'no-such-board'] });
+    assert.deepEqual(saved.grok, { url: routine, key_hint: '6789', boards: ['grok-board-01'] });
+    assert.ok(!JSON.stringify(saved).includes(key), 'the key is never sent back');
+    assert.ok(!JSON.stringify(await (await request('/api/admin/settings')).json()).includes(key));
+    const kept = await cloud('/grok', { url: routine, boards: ['grok-board-01'] });
+    assert.equal(kept.grok.key_hint, '6789', 'saving without a key keeps the old one');
+
+    const test = await cloud('/grok/test', {});
+    assert.equal(test.status, 200);
+    assert.equal(posts.at(-1).url, routine);
+    assert.equal(posts.at(-1).headers.Authorization, `Bearer ${key}`);
+    assert.deepEqual(posts.at(-1).body, { event: 'board.test' });
+
+    posts.length = 0;
+    await request('/api/boards/claude-board-1/messages', { text: 'for Claude' });
+    await Promise.all(waits);
+    assert.equal(posts.length, 0, 'a board Grok does not use never wakes it');
+    await request('/api/boards/grok-board-01/messages', { text: 'for Grok' });
+    await Promise.all(waits);
+    assert.equal(posts.length, 1);
+    assert.deepEqual(posts[0].body, { event: 'board.user_input', session_id: 'grok-board-01', kind: 'message', pending_user_events: 1 });
+
+    const removed = await cloud('/grok', { remove: true });
+    assert.equal(removed.grok, null);
+    posts.length = 0;
+    await request('/api/boards/grok-board-01/messages', { text: 'again' });
+    await Promise.all(waits);
+    assert.equal(posts.length, 0);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });

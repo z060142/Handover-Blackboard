@@ -15,6 +15,7 @@ const fs = require('fs');
 const path = require('path');
 const { OpError } = require('./ops');
 const { guideTopic, TOPICS } = require('./guide');
+const { EVENTS_EXT, makeEventMethods } = require('./events');
 
 const MODERN = ['2026-07-28'];
 const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
@@ -22,6 +23,11 @@ const ALL_VERSIONS = [...MODERN, ...LEGACY];
 const SESSION_TTL = 7 * 24 * 3600 * 1000;
 const META = 'io.modelcontextprotocol/';
 const SKILLS_EXT = 'io.modelcontextprotocol/skills';
+// https://tasks.extensions.modelcontextprotocol.io/specification/draft/tasks (SEP-2663): a tools/call may be
+// answered with a task the client polls with tasks/get. wait_for_user uses it, so a client that supports it
+// keeps working and gets the user's input when it arrives (Claude Code starts on it even when idle).
+const TASKS_EXT = 'io.modelcontextprotocol/tasks';
+const WAIT_TTL_MS = 24 * 60 * 60 * 1000;
 const SERVER_INFO = { name: 'handover-blackboard', title: 'Handover Blackboard', version: (() => { try { return require('../package.json').version; } catch { return '0.0.0'; } })() };
 
 const INSTRUCTIONS = `Handover Blackboard: a one-screen board the user watches to see your progress, handovers and questions.
@@ -149,6 +155,18 @@ const TOOLS = [
     annotations: { readOnlyHint: true },
   },
   {
+    name: 'wait_for_user',
+    title: 'Wait for the user',
+    description: 'Wait until the user answers or messages you on your board, then get their input (marked read). Returns at once if something is already waiting. Clients that support MCP tasks get a task instead of a blocked call: keep working, and the input arrives when the user acts (it ends after 24 hours). Other clients wait up to wait_seconds.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        session_id: sid,
+        wait_seconds: { type: 'number', description: 'Without MCP tasks only: 0-600, default 300.' },
+      },
+    },
+  },
+  {
     name: 'read_inbox',
     title: 'Read user input',
     description: 'Get new user input (choice/form answers and messages) and mark it read. With wait_seconds > 0, waits until input arrives or the time runs out.',
@@ -218,7 +236,10 @@ class RpcError extends Error {
 // stateless: for hosts that keep nothing between requests. No Mcp-Session-Id is handed out, only the
 // stateless protocol version is offered, and every board tool lists session_id as required.
 // note: one more line for the instructions, e.g. what differs on this host.
-function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note = '' }) {
+// taskFor(board): whether wait_for_user may answer this board with a task (the local server keeps Claude Code
+// on its own wake socket). pollMs: how often clients should poll a task.
+// webhooks: a fetch function; when given, MCP Events with webhook delivery are offered (see events.js).
+function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note = '', taskFor = () => true, pollMs = 5000, webhooks = null }) {
   renderText = (t) => guideFor(t, null);
   const sessions = new Map(); // legacy mcp session id -> { sid, seen }
   const recent = new Map(); // board sid -> last tool call time (both eras), for "connected" status
@@ -237,8 +258,63 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note 
   const text = (obj) => ({ content: [{ type: 'text', text: typeof obj === 'string' ? obj : JSON.stringify(obj, null, 1) }] });
   const fail = (msg, details) => ({ ...text(details ? { error: msg, ...details } : { error: msg }), isError: true });
 
+  const events = webhooks && makeEventMethods({ store, fetchFn: webhooks, RpcError });
+
+  // ChatGPT reads events from capabilities.events; the spec puts it under extensions.
   function capabilities() {
-    return { tools: { listChanged: false }, resources: {}, extensions: { [SKILLS_EXT]: {} } };
+    const extensions = { [SKILLS_EXT]: {}, [TASKS_EXT]: {}, ...(events ? { [EVENTS_EXT]: {} } : {}) };
+    return { tools: { listChanged: false }, resources: {}, ...(events ? { events: {} } : {}), extensions };
+  }
+
+  // ---------- wait_for_user as an MCP task ----------
+  // One waiting task per board, kept on the board (b.wait_task), so it is saved with it and survives
+  // between requests on stateless hosts. Its id is the client's handle: long and random.
+  const declaresTasks = (meta) => !!(meta && meta[`${META}clientCapabilities`] && meta[`${META}clientCapabilities`].extensions
+    && meta[`${META}clientCapabilities`].extensions[TASKS_EXT]);
+  const taskView = (w, extra = {}) => ({
+    taskId: w.id, status: w.status,
+    statusMessage: w.status === 'working' ? 'Waiting for the user to answer or message you on the board' : undefined,
+    createdAt: w.created_at, lastUpdatedAt: w.updated_at, ttlMs: WAIT_TTL_MS, pollIntervalMs: pollMs, ...extra,
+  });
+  function startWait(b) {
+    const now = new Date().toISOString();
+    b.wait_task = { id: `wt_${crypto.randomBytes(24).toString('hex')}`, status: 'working', created_at: now, updated_at: now };
+    store.save(b.session_id);
+    return { resultType: 'task', ...taskView(b.wait_task) };
+  }
+  function taskBoard(params) {
+    const id = params && typeof params.taskId === 'string' ? params.taskId : '';
+    const b = id && [...store.boards.values()].find((x) => x.wait_task && x.wait_task.id === id);
+    if (!b) throw new RpcError(-32602, 'Task not found (it ended, expired, or a newer wait_for_user replaced it)');
+    return b;
+  }
+  function needTasks(params) {
+    if (!declaresTasks(params && params._meta)) throw new RpcError(-32021, 'Missing required client capability', { requiredCapabilities: { extensions: { [TASKS_EXT]: {} } } });
+  }
+  async function getTask(params) {
+    const b = taskBoard(params);
+    const w = b.wait_task;
+    if (w.status === 'working') {
+      const unread = b.inbox.some((e) => !e.read_at);
+      const expired = Date.now() - Date.parse(w.created_at) > WAIT_TTL_MS;
+      if (unread || expired) {
+        const r = unread ? await ops.readInbox(b, {}) : { events: [], count: 0, hint: 'No input from the user within 24 hours. Call wait_for_user again if you still need them.' };
+        w.status = 'completed';
+        w.result = text(r);
+        w.updated_at = new Date().toISOString();
+        store.save(b.session_id);
+      }
+    }
+    return taskView(w, w.status === 'completed' ? { result: w.result } : {});
+  }
+  function cancelTask(params) {
+    const b = taskBoard(params);
+    if (b.wait_task.status === 'working') {
+      b.wait_task.status = 'cancelled';
+      b.wait_task.updated_at = new Date().toISOString();
+      store.save(b.session_id);
+    }
+    return {};
   }
 
   // Resolve the board a tool call acts on. Legacy sessions stay bound to the board they registered.
@@ -260,6 +336,21 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note 
   function noteCodexThread(board, meta) {
     const id = meta && meta.threadId;
     if (typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) board.codex_thread = id;
+  }
+
+  // What the agent's client declared on its last tool call (protocol revision, whether it can take MCP
+  // tasks), kept on the board so the admin panel's raw view shows why an agent can or cannot be woken.
+  function noteClient(board, meta) {
+    const info = meta && meta[`${META}clientInfo`];
+    const client = {
+      protocol: (meta && meta[`${META}protocolVersion`]) || 'legacy',
+      tasks: declaresTasks(meta),
+      name: info && typeof info.name === 'string' ? `${info.name.slice(0, 80)} ${String(info.version || '').slice(0, 40)}`.trim() : null,
+    };
+    const old = board.last_client || {};
+    if (old.protocol === client.protocol && old.tasks === client.tasks && old.name === client.name) return;
+    board.last_client = { ...client, at: new Date().toISOString() };
+    store.save(board.session_id);
   }
 
   async function callTool(sess, name, args, meta) {
@@ -285,6 +376,7 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note 
     if (!tool) throw new RpcError(-32602, `Unknown tool: ${name}`);
     const board = boardFor(sess, args);
     noteCodexThread(board, meta);
+    noteClient(board, meta);
     recent.set(board.session_id, Date.now());
     const { session_id: _, ...rest } = args;
     switch (name) {
@@ -293,6 +385,11 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note 
       case 'get_board': return text(ops.getBoard(board, rest));
       case 'remove_page': return text(ops.removePage(board, rest.page));
       case 'read_inbox': return text(await ops.readInbox(board, rest));
+      case 'wait_for_user': {
+        if (board.inbox.some((e) => !e.read_at)) return text(await ops.readInbox(board, {}));
+        if (declaresTasks(meta) && taskFor(board)) return startWait(board);
+        return text(await ops.readInbox(board, { wait_seconds: rest.wait_seconds ?? 300 }));
+      }
       case 'reply': return text(ops.reply(board, rest.text));
       case 'attach_file': return text(ops.attachFile(board, rest));
       case 'clear_response': return text(ops.clearResponse(board, rest.block_id, rest.page));
@@ -330,7 +427,13 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note 
           ...CACHE,
         };
       case 'ping': return {};
+      case 'tasks/get': needTasks(params); return getTask(params);
+      case 'tasks/cancel': needTasks(params); return cancelTask(params);
+      case 'tasks/update': needTasks(params); taskBoard(params); return {}; // a wait never asks for input
       case 'tools/list': return { tools, ...CACHE };
+      case 'events/list': if (events) return events.list(); break;
+      case 'events/subscribe': if (events) return events.subscribe(params); break;
+      case 'events/unsubscribe': if (events) return events.unsubscribe(params); break;
       case 'tools/call': {
         try {
           return await callTool(sess, params && params.name, params && params.arguments, params && params._meta);
@@ -362,9 +465,9 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note 
         return { skill: skillEntry(), ...SKILL_CACHE };
       }
       case 'prompts/list': return { prompts: [], ...CACHE };
-      default:
-        throw new RpcError(-32601, `Method not found: ${method}`, undefined, era === 'modern' ? 404 : 200);
+      default: break;
     }
+    throw new RpcError(-32601, `Method not found: ${method}`, undefined, era === 'modern' ? 404 : 200);
   }
 
   async function handleOne(msg, req, ctx) {

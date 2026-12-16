@@ -19,7 +19,7 @@ npm install) makes the site's source folder, default `hosted/sites/site/`:
 |---|---|
 | `upstream/` | a copy of the board's own files: `server/`, `public/`, `skill/`, `AGENT_GUIDE.md`, `package.json`, `LICENSE`; `SOURCE.txt` names the version and commit |
 | `worker/` | the Worker: request handling, sign-in, agent keys (`index.mjs`); boards in D1, images in R2 (`state.mjs`) |
-| `web/` | the "Connect agents" page: address, keys, example settings |
+| `web/` | the "Connect agents" page: address, keys, and a card per agent with how it connects and is woken |
 | `scripts/build.mjs` | builds `dist/server/index.js`, one file with all of the above |
 | `tests/` | `npm test`, with stand-ins for D1 and R2 |
 | `drizzle/` | the D1 tables |
@@ -30,7 +30,7 @@ keeps its project id. Then it builds and tests.
 
 The board's server modules run unchanged: `routes.js`, `store.js`, `ops.js`, `mcp.js` and the rest are
 loaded as they are, and the Worker passes in what differs here (see `features` in `worker/index.mjs`):
-the pages poll instead of keeping a live stream, MCP keeps no sessions, nothing can wake an agent,
+the pages poll instead of keeping a live stream, MCP keeps no sessions, only Claude chats (MCP tasks) and dots (MCP Events) can be woken,
 images are uploaded as base64 instead of read from a path, and there is no log or integrations tab.
 
 ## Settings of the site
@@ -48,7 +48,7 @@ images are uploaded as base64 instead of read from a path, and there is no log o
 |---|---|
 | `/` | the board (owner) |
 | `/admin.html` | the admin panel (owner) |
-| `/agent-setup` | "Connect agents": address, keys, example settings (owner) |
+| `/agent-setup` | "Connect agents": address, keys, a card per agent (Claude, ChatGPT and dots, Grok Bot, Muse App, others), the dots subscriptions and the Grok Bot routine (owner) |
 | `/mcp` | MCP for the site's own ChatGPT plugin (Sites sign-in) |
 | `/agent-mcp` | MCP for any agent or app that can add headers to a remote MCP server: header `OAI-Sites-Authorization` (`HB_SITES_AUTHORIZATION`) plus the agent key as `Authorization: Bearer <HB_MCP_TOKEN>` or `X-API-Key: <HB_MCP_TOKEN>` |
 | `/api/feed/<id>` | monitor feeds; scripts push with the feed token |
@@ -58,6 +58,14 @@ can also come as `X-API-Key`. A wrong `Authorization` header is refused even whe
 
 ## Not available here
 
-- Waking a waiting agent: agents read the inbox; `read_inbox` waits at most 20 seconds per call.
+- Waking a waiting agent by its local socket, `codex queue` or the OpenCode / Pi plugins. Claude chats
+  are woken through `wait_for_user`, which answers a client that declares MCP tasks with a task that
+  completes when the user acts. dots is woken through MCP Events: it subscribes to the `board.user_input` event with a webhook, and the board
+  sends a signed event when the user answers or sends a message. ChatGPT, ChatGPT Desktop (with its
+  Codex), Claude Duet and the other Claude environments are not woken: they read the inbox when the user
+  comes back to their conversation, and `read_inbox` and `wait_for_user` wait at most 20 seconds per
+  call. Grok Bot can be
+  woken through a routine with a webhook trigger (not yet tested), whose URL and key the owner saves on the "Connect agents" page (kept in `/data/cloud.json` in
+  D1, never shown again).
 - Attaching an image by its path on your computer: use `data_base64` and `filename`.
 - The log and integrations tabs of the admin panel, and the HTTP API for agents (`/api/agent/*`).

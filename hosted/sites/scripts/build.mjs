@@ -11,7 +11,7 @@ const read = (name, encoding = 'utf8') => readFile(new URL(name, root), encoding
 const write = (name, bytes) => writeFile(new URL(name, root), bytes);
 
 // The server modules the Worker runs; server.js (the local HTTP server), wake.js and integrations.js stay out.
-const modules = ['schema', 'store', 'ops', 'guide', 'mcp', 'routes'];
+const modules = ['schema', 'store', 'ops', 'guide', 'events', 'mcp', 'routes'];
 const wrappers = [];
 for (const name of modules) {
   const source = await read(`upstream/server/${name}.js`);
@@ -34,7 +34,7 @@ for (const name of ['agent-setup.html', 'agent-setup.css', 'agent-setup.js']) {
   assets['/' + name] = (await read('web/' + name, null)).toString('base64');
 }
 
-const hostedGuide = '\n\n## Hosted edition (ChatGPT Sites)\nAttach images with `data_base64` and `filename`: the server cannot read paths on your computer. Read the inbox to receive user replies; `read_inbox` waits at most 20 seconds, so call it again to keep waiting.\n';
+const hostedGuide = '\n\n## Hosted edition (ChatGPT Sites)\nAttach images with `data_base64` and `filename`: the server cannot read paths on your computer. Read the inbox to receive user replies. Only Claude chats and dots can be woken here. If your client supports MCP tasks (Claude chats do), `wait_for_user` returns a task that completes when the user acts, so call it after asking. Otherwise `read_inbox` and `wait_for_user` wait at most 20 seconds: after asking the user, end your turn, and call `read_inbox` when the user comes back to your conversation. dots is woken through MCP Events instead: call `events/subscribe` for the `board.user_input` event with your `session_id` and webhook delivery, then end your turn. The event arrives when the user answers or leaves a message on your board: call `read_inbox` and carry on. Subscribe again when the subscription expires (24 hours by default).\n';
 const texts = {};
 for (const filename of ['AGENT_GUIDE.md', 'skill/SKILL.md']) {
   texts[`/app/${filename}`] = (await read(`upstream/${filename}`)) + hostedGuide;

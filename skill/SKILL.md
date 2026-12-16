@@ -77,14 +77,18 @@ use a type you do not know.
 
 1. Add a `choice` or `form` block saying exactly what you need, and set status
    `waiting`.
-2. Call `read_inbox(session_id, wait_seconds=120)`. It returns as soon as the user
-   answers. If it returns no events, the wait ran out (some hosts end it sooner):
-   keep status `waiting`, go on with work that does not depend on the answer, and
-   call it again later.
+2. Call `wait_for_user(session_id)`. If your client supports MCP tasks, it
+   returns at once as a background task: go on with work that does not depend on
+   the answer, or simply end your turn; the user's input reaches you when they
+   act and starts you again, even after hours idle. Otherwise it waits (up to `wait_seconds`, default 300) and returns
+   as soon as the user answers; if it returns no events, the wait ran out (some
+   hosts end it sooner): keep status `waiting`, carry on, and call it again later.
 3. While you work, write results carry `pending_user_events` when the user has
-   sent something: call `read_inbox` then.
+   sent something: call `read_inbox` then. (`read_inbox` reads without waiting.)
 4. Act on the answer, then update the board so the user sees it was received
    (remove or change the question, status back to `working`).
+5. Still need the user (a new question, or you are done for now but expect more)?
+   Call `wait_for_user` again before you stop: only a waiting call can wake you.
 
 The user may also message you without being asked: answer with `reply(text)` or
 by updating the board.

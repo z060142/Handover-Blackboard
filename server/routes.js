@@ -46,6 +46,12 @@ function makeRoutes(host) {
   const { store, ops, mcp, spec, baseUrl, waker, features } = host;
   const STARTED = host.startedAt || Date.now();
   const crossSite = host.crossSite || crossSiteDefault;
+  // All user input an agent should hear about passes here: the local wake now, MCP events later
+  // (listeners of the store's "user-input"). wakes: whether this kind of input may wake the agent.
+  const userInput = (board, ev, wakes) => {
+    store.emit('user-input', { sid: board.session_id, ev, wakes });
+    waker.notify(board, ev, wakes);
+  };
 
   async function jsonBody(req) {
     const raw = await host.readBody(req);
@@ -188,13 +194,13 @@ function makeRoutes(host) {
         if (r.error) throw new OpError(422, r.error, r.code ? { code: r.code, params: r.params } : undefined);
         const ev = store.respond(board, pg, target, r.value);
         // Choices and forms are sent with a submit button; agent HTML wakes the agent only if it asked (notify).
-        waker.notify(board, ev, INTERACTIVE.includes(target.type) || (target.type === 'popup' ? !!block.popup.notify : !!block.notify));
+        userInput(board, ev, INTERACTIVE.includes(target.type) || (target.type === 'popup' ? !!block.popup.notify : !!block.notify));
         return send(res, 200, { ok: true });
       }
       if (action === 'messages' && m === 'POST') {
         const { text } = await jsonBody(req);
         if (typeof text !== 'string' || !text.trim()) throw new OpError(400, 'text is required', { code: 'text_required' });
-        waker.notify(board, store.userMessage(board, text.trim().slice(0, 4000)), true);
+        userInput(board, store.userMessage(board, text.trim().slice(0, 4000)), true);
         return send(res, 200, { ok: true });
       }
       if (action === 'archive' && m === 'POST') {
@@ -334,7 +340,7 @@ function makeRoutes(host) {
         return send(res, 200, { ok: true, rev: b.rev });
       }
       if (rm[2] === 'raw' && m === 'GET') {
-        const { token, ...rest } = b; // never expose the agent token, nor the feed tokens
+        const { token, wait_task: _w, event_subs: _e, ...rest } = b; // never expose the agent token, the wait task's id, webhook secrets, nor the feed tokens
         rest.pages = b.pages.map((pg) => (pg.feed ? { ...pg, feed: { ...pg.feed, token: undefined } } : pg));
         return send(res, 200, rest);
       }

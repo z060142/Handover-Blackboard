@@ -32,7 +32,7 @@ const discovery = new Set(['server/discover', 'tools/list', 'initialize', 'ping'
 const features = {
   live: 'poll', wake: false, log: false, integrations: false, local_paths: false, agent_rest: false, setup_url: setupPage,
 };
-const hostedNote = 'Hosted edition: attach images with data_base64 and filename (the server cannot read paths on your computer). read_inbox waits at most 20 seconds; call it again to keep waiting.';
+const hostedNote = 'Hosted edition: attach images with data_base64 and filename (the server cannot read paths on your computer). With MCP tasks (Claude chats) wait_for_user returns a task that completes when the user acts; otherwise read_inbox and wait_for_user wait at most 20 seconds, so end your turn and call read_inbox when the user comes back. dots: subscribe to the board.user_input event (events/subscribe, your session_id, webhook delivery) to be woken when the user answers, then call read_inbox.';
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -88,10 +88,20 @@ function makeBoard(snapshot, origin) {
     trust: store.trust(board), maxPages: board ? store.maxPages(board) : store.settings.max_pages,
   });
   const spec = board => guideFor(skillFiles['/app/AGENT_GUIDE.md'], board);
-  const mcp = require('./mcp').makeMcp({ store, ops, spec, guideFor, baseUrl, stateless: true, note: hostedNote });
+  // wait_for_user answers a client that declares MCP tasks with a task.
+  // Each poll loads the state from D1, so clients are asked to poll every 15 s.
+  // MCP Events (webhook), used by dots: user input is collected here and sent after the state is saved.
+  const mcp = require('./mcp').makeMcp({
+    store, ops, spec, guideFor, baseUrl, stateless: true, note: hostedNote, pollMs: 15000, webhooks: (url, init) => fetch(url, init),
+  });
+  const userInputs = [];
+  store.on('user-input', ({ sid, ev, wakes }) => { if (wakes) userInputs.push({ sid, ev }); });
+  const events = require('./events');
+  const cloud = cloudSettings(fs);
   const route = makeRoutes({
     store, ops, mcp, spec, baseUrl, features, startedAt, dataDir,
     waker: { notify() {} },
+    adminExtra: (req, res, u, action, m, jsonBody) => cloudRoutes({ store, cloud, events, OpError }, res, action, m, () => jsonBody(req)),
     readBody: async req => req.body,
     isUser: req => Boolean(req.headers[ownerHeader]) && !req.url.startsWith('/mcp'),
     readOnlyMessage: 'Sign in to your ChatGPT account to use the board.',
@@ -115,7 +125,94 @@ function makeBoard(snapshot, origin) {
       feed: [...store.feedHist].map(([key, values]) => [key, [...values]]),
     }));
   }
-  return { store, fs, route, persistRuntime, tokenBoard, OpError };
+  // After a successful save: wake the agents of the boards the user answered on, through MCP Events
+  // subscriptions (dots) and the Grok Bot routine webhook.
+  function sendEvents(context) {
+    const send = (url, init) => fetch(url, init);
+    const grok = cloud.get().grok;
+    for (const { sid, ev } of userInputs) {
+      const b = store.get(sid);
+      if (!b) continue;
+      if (b.event_subs && b.event_subs.length) context.waitUntil(events.notify(b, ev, send).catch(console.error));
+      if (grok && grok.boards.includes(sid)) context.waitUntil(events.wakeRoutine(grok, b, ev, send).catch(console.error));
+    }
+  }
+  return { store, fs, route, persistRuntime, tokenBoard, sendEvents, OpError };
+}
+
+// What the "Connect agents" page saved for the cloud agents that need settings (Grok Bot's routine webhook).
+// Kept in /data/cloud.json, away from settings.json, which the pages can read; the key never goes back out.
+const cloudFile = dataDir + '/cloud.json';
+function cloudSettings(fs) {
+  let value = {};
+  try { value = JSON.parse(fs.readFileSync(cloudFile, 'utf8')); } catch { /* none yet */ }
+  return {
+    get: () => value,
+    set(next) {
+      value = next;
+      if (Object.keys(next).length) fs.writeFileSync(cloudFile, JSON.stringify(next));
+      else fs.rmSync(cloudFile);
+    },
+  };
+}
+
+function sendJson(res, status, data) {
+  res.writeHead(status, { 'Content-Type': MIME['.json'] });
+  res.end(JSON.stringify(data));
+  return true;
+}
+
+// /api/admin/cloud...: the state of the cloud agents for the "Connect agents" page (owner only).
+async function cloudRoutes({ store, cloud, events, OpError }, res, action, m, jsonBody) {
+  if (!action.startsWith('cloud')) return false;
+  const boards = [...store.boards.values()].map(b => ({ session_id: b.session_id, name: b.name }));
+  const view = () => {
+    const grok = cloud.get().grok;
+    const subscriptions = [];
+    for (const b of store.boards.values()) {
+      for (const s of b.event_subs || []) {
+        if (!s.expires_at || Date.parse(s.expires_at) > Date.now()) subscriptions.push({ session_id: b.session_id, name: b.name, id: s.id, expires_at: s.expires_at });
+      }
+    }
+    return {
+      boards, subscriptions,
+      grok: grok ? { url: grok.url, key_hint: grok.key.slice(-4), boards: grok.boards } : null,
+    };
+  };
+  if (action === 'cloud' && m === 'GET') return sendJson(res, 200, view());
+  if (action === 'cloud/grok' && m === 'POST') {
+    const body = await jsonBody();
+    const all = cloud.get();
+    if (body.remove) {
+      const { grok: _, ...rest } = all;
+      cloud.set(rest);
+      return sendJson(res, 200, view());
+    }
+    const key = typeof body.key === 'string' && body.key.trim() ? body.key.trim() : all.grok?.key;
+    const url = typeof body.url === 'string' ? body.url.trim() : '';
+    const problem = events.routineProblem(url, key);
+    if (problem) throw new OpError(400, problem === 'bad_url' ? 'The routine URL must be a public https address.' : 'Paste the routine key.', { code: problem });
+    const known = new Set(boards.map(b => b.session_id));
+    const chosen = Array.isArray(body.boards) ? body.boards.filter(sid => typeof sid === 'string' && known.has(sid)) : [];
+    cloud.set({ ...all, grok: { url, key, boards: chosen } });
+    return sendJson(res, 200, view());
+  }
+  if (action === 'cloud/grok/test' && m === 'POST') {
+    const grok = cloud.get().grok;
+    if (!grok) throw new OpError(400, 'Save the routine first.', { code: 'not_saved' });
+    const result = await events.postRoutine((url, init) => fetch(url, init), grok, { event: 'board.test' });
+    return sendJson(res, 200, result);
+  }
+  if (action === 'cloud/unsubscribe' && m === 'POST') {
+    const body = await jsonBody();
+    const b = typeof body.session_id === 'string' && store.get(body.session_id);
+    if (b && b.event_subs) {
+      b.event_subs = b.event_subs.filter(s => s.id !== body.id);
+      store.save(b.session_id);
+    }
+    return sendJson(res, 200, view());
+  }
+  return false;
 }
 
 function responseAdapter() {
@@ -189,8 +286,13 @@ async function waitForInbox(db, snapshot, board, req, url, messages, signal) {
   let sid, wait;
   if (req.url === '/mcp' && messages.length === 1) {
     const message = messages[0];
-    if (message?.method !== 'tools/call' || message.params?.name !== 'read_inbox') return snapshot;
+    const name = message?.method === 'tools/call' ? message.params?.name : null;
+    if (name !== 'read_inbox' && name !== 'wait_for_user') return snapshot;
+    // wait_for_user answers a client that supports MCP tasks with a task at once: nothing to hold.
+    const caps = message.params?._meta?.['io.modelcontextprotocol/clientCapabilities'];
+    if (name === 'wait_for_user' && caps?.extensions?.['io.modelcontextprotocol/tasks']) return snapshot;
     ({ session_id: sid, wait_seconds: wait } = message.params.arguments ?? {});
+    if (name === 'wait_for_user') wait ??= 300;
   } else if (url.pathname === '/api/agent/inbox' && req.method === 'GET') {
     sid = board.tokenBoard(req)?.session_id;
     if (!sid) return snapshot;
@@ -312,7 +414,10 @@ async function handle(request, env, context) {
     }
     if (!db) return response.result(request.method === 'HEAD');
     board.persistRuntime();
-    if (await saveState(db, snapshot, board.fs, env.BUCKET, context)) return response.result(request.method === 'HEAD');
+    if (await saveState(db, snapshot, board.fs, env.BUCKET, context)) {
+      board.sendEvents(context);
+      return response.result(request.method === 'HEAD');
+    }
     snapshot = await loadState(db);
   }
   return json({ error: 'Board changed during the update. Retry the request.' }, 409);
