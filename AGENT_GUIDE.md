@@ -41,8 +41,10 @@ edit it; they can only answer your `choice` / `form` blocks and leave messages.
 3. While working, `patch_board` to update parts.
 4. When you need input: add a `choice` or `form` block, set status `waiting`,
    then `wait_for_user()`. With a client that supports MCP tasks it returns at
-   once as a task: keep working, and the user's input arrives when they act (the
-   task ends after 24 hours). Otherwise it waits up to `wait_seconds` (default
+   once as a task: keep working or end your turn, and the user's input arrives
+   (and starts you again) when they act; the task ends after 24 hours. After
+   handling an answer, call `wait_for_user` again if you still need the user:
+   only a waiting call can wake you. Otherwise it waits up to `wait_seconds` (default
    300) and returns as soon as the user answers; with no events the wait ran out
    (some hosts end it sooner): stay `waiting`, do what does not depend on the
    answer, and call it again later. `read_inbox` reads without waiting. Write
