@@ -476,3 +476,60 @@ test('MCP Events: ChatGPT subscribes with a webhook, and the user answering send
     globalThis.fetch = realFetch;
   }
 });
+
+test('Connect agents: the Grok Bot routine is saved without giving its key back, tested, and woken for its boards only', async () => {
+  const { rpc, request, waits } = fixture();
+  const posts = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    posts.push({ url, headers: init.headers, body: JSON.parse(init.body) });
+    return new Response(null, { status: 200 });
+  };
+  try {
+    await rpc('tools/call', { name: 'register', arguments: { session_id: 'grok-board-01', name: 'Grok' } });
+    await rpc('tools/call', { name: 'register', arguments: { session_id: 'claude-board-1', name: 'Claude' } });
+    const cloud = async (path, body) => {
+      const response = await request('/api/admin/cloud' + path, body);
+      return { status: response.status, ...(await response.json()) };
+    };
+    const empty = await cloud('');
+    assert.equal(empty.grok, null);
+    assert.equal(empty.boards.length, 2);
+    assert.equal((await request('/api/admin/cloud', undefined, { signedIn: false })).status, 401);
+
+    const routine = 'https://grok.example.com/routines/r_1/webhook';
+    const key = 'grok-routine-key-0123456789';
+    assert.equal((await cloud('/grok', { url: 'http://grok.example.com/x', key, boards: [] })).code, 'bad_url');
+    assert.equal((await cloud('/grok', { url: routine, key: '', boards: [] })).code, 'bad_key');
+    const saved = await cloud('/grok', { url: routine, key, boards: ['grok-board-01', 'no-such-board'] });
+    assert.deepEqual(saved.grok, { url: routine, key_hint: '6789', boards: ['grok-board-01'] });
+    assert.ok(!JSON.stringify(saved).includes(key), 'the key is never sent back');
+    assert.ok(!JSON.stringify(await (await request('/api/admin/settings')).json()).includes(key));
+    const kept = await cloud('/grok', { url: routine, boards: ['grok-board-01'] });
+    assert.equal(kept.grok.key_hint, '6789', 'saving without a key keeps the old one');
+
+    const test = await cloud('/grok/test', {});
+    assert.equal(test.status, 200);
+    assert.equal(posts.at(-1).url, routine);
+    assert.equal(posts.at(-1).headers.Authorization, `Bearer ${key}`);
+    assert.deepEqual(posts.at(-1).body, { event: 'board.test' });
+
+    posts.length = 0;
+    await request('/api/boards/claude-board-1/messages', { text: 'for Claude' });
+    await Promise.all(waits);
+    assert.equal(posts.length, 0, 'a board Grok does not use never wakes it');
+    await request('/api/boards/grok-board-01/messages', { text: 'for Grok' });
+    await Promise.all(waits);
+    assert.equal(posts.length, 1);
+    assert.deepEqual(posts[0].body, { event: 'board.user_input', session_id: 'grok-board-01', kind: 'message', pending_user_events: 1 });
+
+    const removed = await cloud('/grok', { remove: true });
+    assert.equal(removed.grok, null);
+    posts.length = 0;
+    await request('/api/boards/grok-board-01/messages', { text: 'again' });
+    await Promise.all(waits);
+    assert.equal(posts.length, 0);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

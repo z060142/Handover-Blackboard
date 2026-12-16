@@ -35,37 +35,97 @@
       <p id="status" class="status" role="status" aria-live="polite"></p>
     </section>
 
-    <section aria-labelledby="how-title">
-      <h2 id="how-title" data-i18n="setup.howTitle">連線方式</h2>
-      <p data-i18n="setup.howDesc">任何支援遠端 MCP（Streamable HTTP）、可以自訂 header 的 agent 或應用都能連：網址填上面的 MCP 網址，再加上這兩個 header。</p>
-      <ul>
-        <li data-i18n-html="setup.headerSitesHtml"><code>OAI-Sites-Authorization</code>：<code>HB_SITES_AUTHORIZATION</code> 的值（含開頭的 Bearer）</li>
-        <li data-i18n-html="setup.headerKeyHtml"><code>X-API-Key</code>：<code>HB_MCP_TOKEN</code> 的值。也可以改用 <code>Authorization</code>，值寫成 Bearer 加上金鑰。</li>
-      </ul>
-      <p data-i18n-html="setup.headerNoteHtml">有些應用只允許標準的 header 名稱，這時金鑰請用 <code>X-API-Key</code> 送。不需要 OAuth。</p>
-    </section>
+    <section aria-labelledby="agents-title">
+      <h2 id="agents-title" data-i18n="setup.agentsTitle">要連接哪一個？</h2>
+      <p data-i18n="setup.agentsDesc">每個 agent 的連接和喚醒方式不同。打開你要連接的那一個，照著做。</p>
 
-    <section aria-labelledby="examples-title">
-      <h2 id="examples-title" data-i18n="setup.examplesTitle">設定範例</h2>
-      <details>
-        <summary data-i18n="setup.webTitle">在應用的設定畫面新增 connector</summary>
+      <details class="agent" name="agent" id="card-claude">
+        <summary><b>Claude</b> <span class="wake ok" data-i18n="setup.wake.auto">自動喚醒</span></summary>
+        <p data-i18n="setup.claude.desc">Claude.ai、Claude Desktop、雲端的 Claude Code 和 Claude Duet 都用同一個 connector。</p>
         <ol>
           <li data-i18n="setup.webStep1">新增一個遠端 MCP 伺服器（connector），網址填上面的 MCP 網址。</li>
           <li data-i18n-html="setup.webStep2Html">驗證方式選 API key，用自訂 header 傳送，名稱填 <code>X-API-Key</code>，值貼 <code>HB_MCP_TOKEN</code>。</li>
           <li data-i18n-html="setup.webStep3Html">另外加一個 header <code>OAI-Sites-Authorization</code>，值貼 <code>HB_SITES_AUTHORIZATION</code>（保留開頭的 Bearer）。</li>
           <li data-i18n="setup.webStep4">不需要填 OAuth 的 client ID 或 secret。</li>
         </ol>
+        <p class="wake-note" data-i18n="setup.claude.wake">喚醒：不用設定。Claude 支援 MCP Tasks，會用 wait_for_user 等你，你一回答它就繼續。</p>
       </details>
-      <p data-i18n="setup.cliDesc">在執行 agent 的電腦上，把這兩把金鑰設成同名的環境變數，再加入下面的設定。</p>
-      <details>
-        <summary>Codex CLI · <code>~/.codex/config.toml</code></summary>
-        <pre><code id="codex-config"></code></pre>
-        <button type="button" id="copy-codex" data-i18n="common.copy">複製</button>
+
+      <details class="agent" name="agent" id="card-chatgpt">
+        <summary><b>ChatGPT · dots</b> <span class="wake ok" data-i18n="setup.wake.subscribe">訂閱後喚醒</span></summary>
+        <p data-i18n="setup.chatgpt.desc">這個網站部署時已開啟 MCP。在 ChatGPT 使用這個網站的 plugin，用你的 ChatGPT 帳號登入，不需要金鑰。</p>
+        <dl>
+          <dt data-i18n="setup.chatgpt.endpoint">ChatGPT 用的 MCP 網址</dt>
+          <dd><code id="chatgpt-endpoint"></code> <button type="button" id="copy-chatgpt-endpoint" data-i18n="common.copy">複製</button></dd>
+        </dl>
+        <p class="wake-note" data-i18n="setup.chatgpt.wake">喚醒：請 ChatGPT 訂閱黑板的 board.user_input 事件，你回答時它就會收到通知。只有在雲端執行的對話和 dots 收得到。可以這樣說：</p>
+        <blockquote id="chatgpt-prompt" data-i18n="setup.chatgpt.prompt">請訂閱黑板的 board.user_input 事件，session_id 用你這塊黑板的。事件來了就呼叫 read_inbox，依我說的繼續做。</blockquote>
+        <button type="button" id="copy-chatgpt-prompt" data-i18n="common.copy">複製</button>
+        <h3 data-i18n="setup.chatgpt.subsTitle">目前的訂閱</h3>
+        <ul id="subscriptions" class="subs"></ul>
       </details>
-      <details>
-        <summary>Claude Code · <code>.mcp.json</code></summary>
-        <pre><code id="claude-config"></code></pre>
-        <button type="button" id="copy-claude" data-i18n="common.copy">複製</button>
+
+      <details class="agent" name="agent" id="card-grok">
+        <summary><b>Grok Bot</b> <span class="wake" id="grok-badge" data-i18n="setup.wake.routine">用 routine 喚醒</span></summary>
+        <p data-i18n="setup.grok.desc">在 Grok Bot 新增一個自訂 connector，網址填上面的 MCP 網址，再加上這兩個 header：</p>
+        <ul>
+          <li data-i18n-html="setup.headerSitesHtml"><code>OAI-Sites-Authorization</code>：<code>HB_SITES_AUTHORIZATION</code> 的值（含開頭的 Bearer）</li>
+          <li data-i18n-html="setup.headerKeyHtml"><code>X-API-Key</code>：<code>HB_MCP_TOKEN</code> 的值。也可以改用 <code>Authorization</code>，值寫成 Bearer 加上金鑰。</li>
+        </ul>
+        <p class="wake-note" data-i18n="setup.grok.wake">喚醒要另外設定一個 routine：</p>
+        <ol>
+          <li data-i18n="setup.grok.step1">請 Bot 建一個用 webhook 觸發的 routine，指示可以用這段：</li>
+        </ol>
+        <blockquote id="grok-instruction" data-i18n="setup.grok.instruction">收到請求時，請求內容裡有 session_id。用黑板 connector 對這個 session_id 呼叫 read_inbox，依使用者說的繼續工作。如果 event 是 board.test，只要回覆「黑板連線正常」。</blockquote>
+        <button type="button" id="copy-grok-instruction" data-i18n="common.copy">複製</button>
+        <ol start="2">
+          <li data-i18n="setup.grok.step2">打開這個 routine，把 Webhook 區的網址和 key 貼到下面。</li>
+          <li data-i18n="setup.grok.step3">勾選 Grok Bot 用的黑板，儲存，再按「測試」。</li>
+        </ol>
+        <form id="grok-form" class="grok">
+          <label for="grok-url" data-i18n="setup.grok.url">Routine 網址</label>
+          <input id="grok-url" type="url" autocomplete="off" spellcheck="false" required>
+          <label for="grok-key" data-i18n="setup.grok.key">Routine key</label>
+          <input id="grok-key" type="password" autocomplete="off" spellcheck="false">
+          <fieldset>
+            <legend data-i18n="setup.grok.boards">喚醒這些黑板</legend>
+            <div id="grok-boards"></div>
+          </fieldset>
+          <div class="actions">
+            <button type="submit" data-i18n="common.save">儲存</button>
+            <button type="button" id="grok-test" data-i18n="setup.grok.test">測試</button>
+            <button type="button" id="grok-remove" data-i18n="setup.grok.remove">中斷連接</button>
+          </div>
+        </form>
+        <p class="note" data-i18n="setup.grok.usage">每次喚醒都是一次 routine 執行，會用到 Grok 的用量。只勾 Grok Bot 自己的黑板，不然它會讀走別的 agent 的訊息。</p>
+        <p id="grok-status" class="status" role="status" aria-live="polite"></p>
+      </details>
+
+      <details class="agent" name="agent" id="card-muse">
+        <summary><b>Muse App</b> <span class="wake off" data-i18n="setup.wake.none">無法喚醒</span></summary>
+        <p data-i18n="setup.muse.desc">目前無法連接：Muse App 的 connector 只能存一把 API key，這個網站需要兩把（Sites 憑證和黑板金鑰）。Muse Code 可以設兩個 header，請看「其他 agent」。</p>
+      </details>
+
+      <details class="agent" name="agent" id="card-other">
+        <summary><b data-i18n="setup.other.title">其他 agent</b> <span class="wake off" data-i18n="setup.wake.depends">看 agent 而定</span></summary>
+        <p data-i18n="setup.howDesc">任何支援遠端 MCP（Streamable HTTP）、可以自訂 header 的 agent 或應用都能連：網址填上面的 MCP 網址，再加上這兩個 header。</p>
+        <ul>
+          <li data-i18n-html="setup.headerSitesHtml"><code>OAI-Sites-Authorization</code>：<code>HB_SITES_AUTHORIZATION</code> 的值（含開頭的 Bearer）</li>
+          <li data-i18n-html="setup.headerKeyHtml"><code>X-API-Key</code>：<code>HB_MCP_TOKEN</code> 的值。也可以改用 <code>Authorization</code>，值寫成 Bearer 加上金鑰。</li>
+        </ul>
+        <p data-i18n-html="setup.headerNoteHtml">有些應用只允許標準的 header 名稱，這時金鑰請用 <code>X-API-Key</code> 送。不需要 OAuth。</p>
+        <p data-i18n="setup.cliDesc">在執行 agent 的電腦上，把這兩把金鑰設成同名的環境變數，再加入下面的設定。</p>
+        <details>
+          <summary>Codex CLI · <code>~/.codex/config.toml</code></summary>
+          <pre><code id="codex-config"></code></pre>
+          <button type="button" id="copy-codex" data-i18n="common.copy">複製</button>
+        </details>
+        <details>
+          <summary>Claude Code · <code>.mcp.json</code></summary>
+          <pre><code id="claude-config"></code></pre>
+          <button type="button" id="copy-claude" data-i18n="common.copy">複製</button>
+        </details>
+        <p class="wake-note" data-i18n="setup.other.wake">喚醒：支援 MCP Tasks 的 agent 會自動喚醒；其他的只能自己呼叫 wait_for_user 等待，每次最多 20 秒。</p>
       </details>
     </section>
 

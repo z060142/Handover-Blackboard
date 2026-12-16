@@ -19,7 +19,7 @@ npm install) makes the site's source folder, default `hosted/sites/site/`:
 |---|---|
 | `upstream/` | a copy of the board's own files: `server/`, `public/`, `skill/`, `AGENT_GUIDE.md`, `package.json`, `LICENSE`; `SOURCE.txt` names the version and commit |
 | `worker/` | the Worker: request handling, sign-in, agent keys (`index.mjs`); boards in D1, images in R2 (`state.mjs`) |
-| `web/` | the "Connect agents" page: address, keys, example settings |
+| `web/` | the "Connect agents" page: address, keys, and a card per agent with how it connects and is woken |
 | `scripts/build.mjs` | builds `dist/server/index.js`, one file with all of the above |
 | `tests/` | `npm test`, with stand-ins for D1 and R2 |
 | `drizzle/` | the D1 tables |
@@ -48,7 +48,7 @@ images are uploaded as base64 instead of read from a path, and there is no log o
 |---|---|
 | `/` | the board (owner) |
 | `/admin.html` | the admin panel (owner) |
-| `/agent-setup` | "Connect agents": address, keys, example settings (owner) |
+| `/agent-setup` | "Connect agents": address, keys, a card per agent (Claude, ChatGPT and dots, Grok Bot, Muse App, others), the ChatGPT subscriptions and the Grok Bot routine (owner) |
 | `/mcp` | MCP for the site's own ChatGPT plugin (Sites sign-in) |
 | `/agent-mcp` | MCP for any agent or app that can add headers to a remote MCP server: header `OAI-Sites-Authorization` (`HB_SITES_AUTHORIZATION`) plus the agent key as `Authorization: Bearer <HB_MCP_TOKEN>` or `X-API-Key: <HB_MCP_TOKEN>` |
 | `/api/feed/<id>` | monitor feeds; scripts push with the feed token |
@@ -62,7 +62,9 @@ can also come as `X-API-Key`. A wrong `Authorization` header is refused even whe
   support MCP tasks (Claude Code, Claude Desktop, Claude Duet) are woken through `wait_for_user`, which
   answers them with a task that completes when the user acts. ChatGPT and dots are woken through MCP
   Events: they subscribe to the `board.user_input` event with a webhook, and the board sends a signed
-  event when the user answers or sends a message. For the others `read_inbox` and
+  event when the user answers or sends a message. Grok Bot is woken through a routine with a webhook
+  trigger, whose URL and key the owner saves on the "Connect agents" page (kept in `/data/cloud.json` in
+  D1, never shown again). For the others `read_inbox` and
   `wait_for_user` wait at most 20 seconds per call.
 - Attaching an image by its path on your computer: use `data_base64` and `filename`.
 - The log and integrations tabs of the admin panel, and the HTTP API for agents (`/api/agent/*`).

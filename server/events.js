@@ -197,4 +197,45 @@ function notify(board, ev, fetchFn) {
   }));
 }
 
-module.exports = { EVENTS_EXT, USER_INPUT, makeEventMethods, notify, sign, secretKey };
+// ---------- routine webhooks (Grok Bot) ----------
+// A Grok Bot routine with a webhook trigger starts a run on POST <url> with Authorization: Bearer <key>
+// and an optional JSON body, which the Bot gets with the routine's instruction; 200 means a run started.
+// https://docs.grok.com/grok-bot/routine-triggers#webhooks
+// cfg: { url, key, boards: [session_id] } from the "Connect agents" page.
+function routineProblem(url, key) {
+  const problem = callbackProblem(url);
+  if (problem) return 'bad_url';
+  if (typeof key !== 'string' || !/^\S{8,512}$/.test(key)) return 'bad_key';
+  return null;
+}
+
+async function postRoutine(fetchFn, cfg, payload) {
+  try {
+    const res = await fetchFn(cfg.url, {
+      method: 'POST',
+      redirect: 'manual',
+      signal: AbortSignal.timeout(10000),
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.key}` },
+      body: JSON.stringify(payload),
+    });
+    return { status: res.status };
+  } catch (e) {
+    return { status: 0, reason: errorReason(e) };
+  }
+}
+
+// Wake the routine for user input on one of its boards. Retried only when no run could have started
+// (no answer, or a server error); a refused request (wrong key, paused, over the hourly limit) is not.
+async function wakeRoutine(cfg, board, ev, fetchFn) {
+  if (!cfg || !cfg.url || !(cfg.boards || []).includes(board.session_id)) return false;
+  const payload = { event: USER_INPUT, session_id: board.session_id, kind: String(ev.kind), pending_user_events: board.inbox.filter((e) => !e.read_at).length };
+  for (const delay of RETRY_DELAYS) {
+    if (delay) await new Promise((r) => setTimeout(r, delay));
+    const { status } = await postRoutine(fetchFn, cfg, payload);
+    if (status >= 200 && status < 300) return true;
+    if (status && status < 500) return false;
+  }
+  return false;
+}
+
+module.exports = { EVENTS_EXT, USER_INPUT, makeEventMethods, notify, sign, secretKey, routineProblem, postRoutine, wakeRoutine };
