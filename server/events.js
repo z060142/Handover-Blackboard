@@ -1,4 +1,4 @@
-// MCP Events (io.modelcontextprotocol/events), webhook delivery only: how ChatGPT and dots are woken
+// MCP Events (io.modelcontextprotocol/events), webhook delivery only: how dots is woken
 // when the user answers on the board. Spec: https://modelcontextprotocol.io/extensions/events/overview
 // (Beta, SEP-3415); ChatGPT's profile of it: https://developers.openai.com/plugins/build/mcp-events
 // Where the two differ, ChatGPT's wins, because ChatGPT is the client: webhook-id is the event's eventId,

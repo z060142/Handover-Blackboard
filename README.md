@@ -22,7 +22,7 @@ If Windows warns about an unknown publisher, choose "More info → Run anyway". 
 
 > Read hosted/sites/DEPLOY.md in this Handover Blackboard source and deploy it for me with @Sites.
 
-The same request updates it later. There, agents are woken only through MCP tasks (Claude Code, Claude Desktop, Claude Duet), MCP Events (ChatGPT, dots) or a Grok Bot routine, each explained on its "Connect agents" page, and images cannot be attached by file path ([details](hosted/sites/README.md)).
+The same request updates it later. There, only dots is woken when you answer (through MCP Events, explained on the "Connect agents" page); other agents read your answer when you go back to their conversation. Images cannot be attached by file path ([details](hosted/sites/README.md)).
 
 ## Connect your agents
 

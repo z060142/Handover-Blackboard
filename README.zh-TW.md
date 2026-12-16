@@ -22,7 +22,7 @@ Windows 若跳出「未知的發行者」，按「其他資訊 → 仍要執行�
 
 > 閱讀這份 Handover Blackboard 原始碼裡的 hosted/sites/DEPLOY.md，用 @Sites 幫我部署。
 
-之後要更新也說同一句話。雲端版只能喚醒支援 MCP Tasks（Claude Code、Claude Desktop、Claude Duet）或 MCP Events（ChatGPT、dots）的 agent，以及透過 routine 的 Grok Bot（在「連接 Agent」頁設定），也不能用檔案路徑附加圖片（[說明](hosted/sites/README.md)）。
+之後要更新也說同一句話。雲端版只有 dots 能在你回答時被叫醒（用 MCP Events，「連接 Agent」頁有說明）；其他 agent 要你回到它的對話，它才會讀你的回答。也不能用檔案路徑附加圖片（[說明](hosted/sites/README.md)）。
 
 ## 讓 agent 用上黑板
 

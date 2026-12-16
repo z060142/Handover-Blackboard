@@ -37,10 +37,10 @@
 
     <section aria-labelledby="agents-title">
       <h2 id="agents-title" data-i18n="setup.agentsTitle">要連接哪一個？</h2>
-      <p data-i18n="setup.agentsDesc">每個 agent 的連接和喚醒方式不同。打開你要連接的那一個，照著做。</p>
+      <p data-i18n="setup.agentsDesc">每個 agent 的連接方式不同，打開你要連接的那一個照著做。目前只有 dots 能在你回答時被叫醒；其他 agent 不會自己繼續，你在黑板回答後，回到它的對話叫它讀黑板就好。</p>
 
       <details class="agent" name="agent" id="card-claude">
-        <summary><b>Claude</b> <span class="wake ok" data-i18n="setup.wake.auto">自動喚醒</span></summary>
+        <summary><b>Claude</b> <span class="wake off" data-i18n="setup.wake.none">無法喚醒</span></summary>
         <p data-i18n="setup.claude.desc">Claude.ai、Claude Desktop、雲端的 Claude Code 和 Claude Duet 都用同一個 connector。</p>
         <ol>
           <li data-i18n="setup.webStep1">新增一個遠端 MCP 伺服器（connector），網址填上面的 MCP 網址。</li>
@@ -48,31 +48,31 @@
           <li data-i18n-html="setup.webStep3Html">另外加一個 header <code>OAI-Sites-Authorization</code>，值貼 <code>HB_SITES_AUTHORIZATION</code>（保留開頭的 Bearer）。</li>
           <li data-i18n="setup.webStep4">不需要填 OAuth 的 client ID 或 secret。</li>
         </ol>
-        <p class="wake-note" data-i18n="setup.claude.wake">喚醒：不用設定。Claude 支援 MCP Tasks，會用 wait_for_user 等你，你一回答它就繼續。</p>
+        <p class="wake-note" data-i18n="setup.claude.wake">喚醒：目前不支援。你在黑板回答後，回到 Claude 的對話叫它讀黑板，它就會看到你的回答。</p>
       </details>
 
       <details class="agent" name="agent" id="card-chatgpt">
-        <summary><b>ChatGPT · dots</b> <span class="wake ok" data-i18n="setup.wake.subscribe">訂閱後喚醒</span></summary>
+        <summary><b>ChatGPT · dots</b> <span class="wake ok" data-i18n="setup.wake.dotsOnly">只有 dots 能喚醒</span></summary>
         <p data-i18n="setup.chatgpt.desc">這個網站部署時已開啟 MCP。在 ChatGPT 使用這個網站的 plugin，用你的 ChatGPT 帳號登入，不需要金鑰。</p>
         <dl>
           <dt data-i18n="setup.chatgpt.endpoint">ChatGPT 用的 MCP 網址</dt>
           <dd><code id="chatgpt-endpoint"></code> <button type="button" id="copy-chatgpt-endpoint" data-i18n="common.copy">複製</button></dd>
         </dl>
-        <p class="wake-note" data-i18n="setup.chatgpt.wake">喚醒：請 ChatGPT 訂閱黑板的 board.user_input 事件，你回答時它就會收到通知。只有在雲端執行的對話和 dots 收得到。可以這樣說：</p>
-        <blockquote id="chatgpt-prompt" data-i18n="setup.chatgpt.prompt">請訂閱黑板的 board.user_input 事件，session_id 用你這塊黑板的。事件來了就呼叫 read_inbox，依我說的繼續做。</blockquote>
+        <p class="wake-note" data-i18n="setup.chatgpt.wake">喚醒：只有 dots 能在你回答時被叫醒。ChatGPT 和 ChatGPT Desktop（包括裡面的 Codex）不會自己繼續，請回到對話叫它讀黑板。要讓 dots 自動接著做，把這段貼給它：</p>
+        <blockquote id="chatgpt-prompt" data-i18n="setup.chatgpt.prompt">我會在黑板上回答你。請用 MCP Events 訂閱黑板的 board.user_input 事件：呼叫 events/subscribe，事件名稱 board.user_input，參數帶你這塊黑板的 session_id，用 webhook 收。訂好就結束這一輪，不用一直等。之後收到這個事件，就是我在黑板上回答或留言了：呼叫 read_inbox 讀我的回答，照著繼續做。訂閱過期（預設 24 小時）就再訂一次。</blockquote>
         <button type="button" id="copy-chatgpt-prompt" data-i18n="common.copy">複製</button>
         <h3 data-i18n="setup.chatgpt.subsTitle">目前的訂閱</h3>
         <ul id="subscriptions" class="subs"></ul>
       </details>
 
       <details class="agent" name="agent" id="card-grok">
-        <summary><b>Grok Bot</b> <span class="wake" id="grok-badge" data-i18n="setup.wake.routine">用 routine 喚醒</span></summary>
+        <summary><b>Grok Bot</b> <span class="wake" id="grok-badge" data-i18n="setup.wake.routine">用 routine 喚醒（未實測）</span></summary>
         <p data-i18n="setup.grok.desc">在 Grok Bot 新增一個自訂 connector，網址填上面的 MCP 網址，再加上這兩個 header：</p>
         <ul>
           <li data-i18n-html="setup.headerSitesHtml"><code>OAI-Sites-Authorization</code>：<code>HB_SITES_AUTHORIZATION</code> 的值（含開頭的 Bearer）</li>
           <li data-i18n-html="setup.headerKeyHtml"><code>X-API-Key</code>：<code>HB_MCP_TOKEN</code> 的值。也可以改用 <code>Authorization</code>，值寫成 Bearer 加上金鑰。</li>
         </ul>
-        <p class="wake-note" data-i18n="setup.grok.wake">喚醒要另外設定一個 routine：</p>
+        <p class="wake-note" data-i18n="setup.grok.wake">喚醒要另外設定一個 routine（這個方式還沒實測過）：</p>
         <ol>
           <li data-i18n="setup.grok.step1">請 Bot 建一個用 webhook 觸發的 routine，指示可以用這段：</li>
         </ol>
@@ -107,7 +107,7 @@
       </details>
 
       <details class="agent" name="agent" id="card-other">
-        <summary><b data-i18n="setup.other.title">其他 agent</b> <span class="wake off" data-i18n="setup.wake.depends">看 agent 而定</span></summary>
+        <summary><b data-i18n="setup.other.title">其他 agent</b> <span class="wake off" data-i18n="setup.wake.none">無法喚醒</span></summary>
         <p data-i18n="setup.howDesc">任何支援遠端 MCP（Streamable HTTP）、可以自訂 header 的 agent 或應用都能連：網址填上面的 MCP 網址，再加上這兩個 header。</p>
         <ul>
           <li data-i18n-html="setup.headerSitesHtml"><code>OAI-Sites-Authorization</code>：<code>HB_SITES_AUTHORIZATION</code> 的值（含開頭的 Bearer）</li>
@@ -125,7 +125,7 @@
           <pre><code id="claude-config"></code></pre>
           <button type="button" id="copy-claude" data-i18n="common.copy">複製</button>
         </details>
-        <p class="wake-note" data-i18n="setup.other.wake">喚醒：支援 MCP Tasks 的 agent 會自動喚醒；其他的只能自己呼叫 wait_for_user 等待，每次最多 20 秒。</p>
+        <p class="wake-note" data-i18n="setup.other.wake">喚醒：目前不支援。你在黑板回答後，回到 agent 的對話叫它讀黑板（read_inbox）就好。</p>
       </details>
     </section>
 

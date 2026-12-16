@@ -32,7 +32,7 @@ const discovery = new Set(['server/discover', 'tools/list', 'initialize', 'ping'
 const features = {
   live: 'poll', wake: false, log: false, integrations: false, local_paths: false, agent_rest: false, setup_url: setupPage,
 };
-const hostedNote = 'Hosted edition: attach images with data_base64 and filename (the server cannot read paths on your computer). read_inbox waits at most 20 seconds; call it again to keep waiting. wait_for_user is the way to wait: with MCP tasks it returns a task that completes when the user acts, otherwise it also waits at most 20 seconds. ChatGPT and dots: subscribe to the board.user_input event with your session_id to be woken when the user answers, then call read_inbox.';
+const hostedNote = 'Hosted edition: attach images with data_base64 and filename (the server cannot read paths on your computer). read_inbox and wait_for_user wait at most 20 seconds. Most agents cannot be woken here: end your turn and call read_inbox when the user comes back. dots: subscribe to the board.user_input event (events/subscribe, your session_id, webhook delivery) to be woken when the user answers, then call read_inbox.';
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -88,9 +88,9 @@ function makeBoard(snapshot, origin) {
     trust: store.trust(board), maxPages: board ? store.maxPages(board) : store.settings.max_pages,
   });
   const spec = board => guideFor(skillFiles['/app/AGENT_GUIDE.md'], board);
-  // wait_for_user tasks for every client that supports them: the only way the hosted board can wake an agent.
+  // wait_for_user answers a client that declares MCP tasks with a task.
   // Each poll loads the state from D1, so clients are asked to poll every 15 s.
-  // MCP Events (webhook) for ChatGPT and dots: user input is collected here and sent after the state is saved.
+  // MCP Events (webhook), used by dots: user input is collected here and sent after the state is saved.
   const mcp = require('./mcp').makeMcp({
     store, ops, spec, guideFor, baseUrl, stateless: true, note: hostedNote, pollMs: 15000, webhooks: (url, init) => fetch(url, init),
   });
@@ -126,7 +126,7 @@ function makeBoard(snapshot, origin) {
     }));
   }
   // After a successful save: wake the agents of the boards the user answered on, through MCP Events
-  // subscriptions (ChatGPT, dots) and the Grok Bot routine webhook.
+  // subscriptions (dots) and the Grok Bot routine webhook.
   function sendEvents(context) {
     const send = (url, init) => fetch(url, init);
     const grok = cloud.get().grok;

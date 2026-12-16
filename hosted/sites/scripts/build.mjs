@@ -34,7 +34,7 @@ for (const name of ['agent-setup.html', 'agent-setup.css', 'agent-setup.js']) {
   assets['/' + name] = (await read('web/' + name, null)).toString('base64');
 }
 
-const hostedGuide = '\n\n## Hosted edition (ChatGPT Sites)\nAttach images with `data_base64` and `filename`: the server cannot read paths on your computer. Read the inbox to receive user replies; `read_inbox` waits at most 20 seconds, so call it again to keep waiting. To wait for the user, use `wait_for_user`: if your client supports MCP tasks it returns a task that completes when the user acts, so you can keep working; otherwise it also waits at most 20 seconds. ChatGPT and dots can be woken instead through MCP Events: subscribe to the `board.user_input` event with your `session_id`, then end your turn; when the event arrives, call `read_inbox`.\n';
+const hostedGuide = '\n\n## Hosted edition (ChatGPT Sites)\nAttach images with `data_base64` and `filename`: the server cannot read paths on your computer. Read the inbox to receive user replies; `read_inbox` and `wait_for_user` wait at most 20 seconds here. This board cannot wake most agents: after asking the user, end your turn, and call `read_inbox` when the user comes back to your conversation. Only dots can be woken, through MCP Events: call `events/subscribe` for the `board.user_input` event with your `session_id` and webhook delivery, then end your turn. The event arrives when the user answers or leaves a message on your board: call `read_inbox` and carry on. Subscribe again when the subscription expires (24 hours by default).\n';
 const texts = {};
 for (const filename of ['AGENT_GUIDE.md', 'skill/SKILL.md']) {
   texts[`/app/${filename}`] = (await read(`upstream/${filename}`)) + hostedGuide;
