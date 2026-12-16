@@ -338,6 +338,21 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note 
     if (typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) board.codex_thread = id;
   }
 
+  // What the agent's client declared on its last tool call (protocol revision, whether it can take MCP
+  // tasks), kept on the board so the admin panel's raw view shows why an agent can or cannot be woken.
+  function noteClient(board, meta) {
+    const info = meta && meta[`${META}clientInfo`];
+    const client = {
+      protocol: (meta && meta[`${META}protocolVersion`]) || 'legacy',
+      tasks: declaresTasks(meta),
+      name: info && typeof info.name === 'string' ? `${info.name.slice(0, 80)} ${String(info.version || '').slice(0, 40)}`.trim() : null,
+    };
+    const old = board.last_client || {};
+    if (old.protocol === client.protocol && old.tasks === client.tasks && old.name === client.name) return;
+    board.last_client = { ...client, at: new Date().toISOString() };
+    store.save(board.session_id);
+  }
+
   async function callTool(sess, name, args, meta) {
     args = args || {};
     if (name === 'get_spec') {
@@ -361,6 +376,7 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note 
     if (!tool) throw new RpcError(-32602, `Unknown tool: ${name}`);
     const board = boardFor(sess, args);
     noteCodexThread(board, meta);
+    noteClient(board, meta);
     recent.set(board.session_id, Date.now());
     const { session_id: _, ...rest } = args;
     switch (name) {

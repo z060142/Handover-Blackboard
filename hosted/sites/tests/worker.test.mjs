@@ -401,6 +401,9 @@ test('wait_for_user wakes a client with MCP tasks: the task completes when the u
   assert.equal(wait.result.resultType, 'task', JSON.stringify(wait));
   assert.ok(Date.now() - started < 5000, 'a task is answered at once, not held like read_inbox');
   assert.equal(wait.result.pollIntervalMs, 15000);
+  const client = (await (await request('/api/admin/boards/remote-claude-0001/raw')).json()).last_client;
+  assert.equal(client.protocol, '2026-07-28');
+  assert.equal(client.tasks, true, 'the raw view shows the client declared MCP tasks');
   const get = () => rpc('tasks/get', { taskId: wait.result.taskId, _meta: tasks });
   assert.equal((await get()).result.status, 'working');
   const sent = await request('/api/boards/remote-claude-0001/messages', { text: 'go ahead' });
