@@ -30,7 +30,7 @@ keeps its project id. Then it builds and tests.
 
 The board's server modules run unchanged: `routes.js`, `store.js`, `ops.js`, `mcp.js` and the rest are
 loaded as they are, and the Worker passes in what differs here (see `features` in `worker/index.mjs`):
-the pages poll instead of keeping a live stream, MCP keeps no sessions, only dots can be woken (MCP Events),
+the pages poll instead of keeping a live stream, MCP keeps no sessions, only Claude chats (MCP tasks) and dots (MCP Events) can be woken,
 images are uploaded as base64 instead of read from a path, and there is no log or integrations tab.
 
 ## Settings of the site
@@ -58,12 +58,13 @@ can also come as `X-API-Key`. A wrong `Authorization` header is refused even whe
 
 ## Not available here
 
-- Waking a waiting agent by its local socket, `codex queue` or the OpenCode / Pi plugins. Only dots is
-  woken, through MCP Events: it subscribes to the `board.user_input` event with a webhook, and the board
+- Waking a waiting agent by its local socket, `codex queue` or the OpenCode / Pi plugins. Claude chats
+  are woken through `wait_for_user`, which answers a client that declares MCP tasks with a task that
+  completes when the user acts. dots is woken through MCP Events: it subscribes to the `board.user_input` event with a webhook, and the board
   sends a signed event when the user answers or sends a message. ChatGPT, ChatGPT Desktop (with its
-  Codex) and the Claude clients, Claude Duet included, are not woken: they read the inbox when the user
+  Codex), Claude Duet and the other Claude environments are not woken: they read the inbox when the user
   comes back to their conversation, and `read_inbox` and `wait_for_user` wait at most 20 seconds per
-  call; a client that declares MCP tasks still gets a task from `wait_for_user`. Grok Bot can be
+  call. Grok Bot can be
   woken through a routine with a webhook trigger (not yet tested), whose URL and key the owner saves on the "Connect agents" page (kept in `/data/cloud.json` in
   D1, never shown again).
 - Attaching an image by its path on your computer: use `data_base64` and `filename`.

@@ -37,10 +37,10 @@
 
     <section aria-labelledby="agents-title">
       <h2 id="agents-title" data-i18n="setup.agentsTitle">要連接哪一個？</h2>
-      <p data-i18n="setup.agentsDesc">每個 agent 的連接方式不同，打開你要連接的那一個照著做。目前只有 dots 能在你回答時被叫醒；其他 agent 不會自己繼續，你在黑板回答後，回到它的對話叫它讀黑板就好。</p>
+      <p data-i18n="setup.agentsDesc">每個 agent 的連接方式不同，打開你要連接的那一個照著做。目前只有 Claude 的對話和 dots 能在你回答時被叫醒；其他 agent 不會自己繼續，你在黑板回答後，回到它的對話叫它讀黑板就好。</p>
 
       <details class="agent" name="agent" id="card-claude">
-        <summary><b>Claude</b> <span class="wake off" data-i18n="setup.wake.none">無法喚醒</span></summary>
+        <summary><b>Claude</b> <span class="wake ok" data-i18n="setup.wake.chatOnly">對話能喚醒</span></summary>
         <p data-i18n="setup.claude.desc">Claude.ai、Claude Desktop、雲端的 Claude Code 和 Claude Duet 都用同一個 connector。</p>
         <ol>
           <li data-i18n="setup.webStep1">新增一個遠端 MCP 伺服器（connector），網址填上面的 MCP 網址。</li>
@@ -48,7 +48,7 @@
           <li data-i18n-html="setup.webStep3Html">另外加一個 header <code>OAI-Sites-Authorization</code>，值貼 <code>HB_SITES_AUTHORIZATION</code>（保留開頭的 Bearer）。</li>
           <li data-i18n="setup.webStep4">不需要填 OAuth 的 client ID 或 secret。</li>
         </ol>
-        <p class="wake-note" data-i18n="setup.claude.wake">喚醒：目前不支援。你在黑板回答後，回到 Claude 的對話叫它讀黑板，它就會看到你的回答。</p>
+        <p class="wake-note" data-i18n="setup.claude.wake">喚醒：Claude 的對話（chat）不用設定，它會用 wait_for_user 等你，你在黑板回答它就繼續。其他 Claude 環境（例如 Claude Duet）目前不會被喚醒，請回到對話叫它讀黑板。</p>
       </details>
 
       <details class="agent" name="agent" id="card-chatgpt">

@@ -32,7 +32,7 @@ const discovery = new Set(['server/discover', 'tools/list', 'initialize', 'ping'
 const features = {
   live: 'poll', wake: false, log: false, integrations: false, local_paths: false, agent_rest: false, setup_url: setupPage,
 };
-const hostedNote = 'Hosted edition: attach images with data_base64 and filename (the server cannot read paths on your computer). read_inbox and wait_for_user wait at most 20 seconds. Most agents cannot be woken here: end your turn and call read_inbox when the user comes back. dots: subscribe to the board.user_input event (events/subscribe, your session_id, webhook delivery) to be woken when the user answers, then call read_inbox.';
+const hostedNote = 'Hosted edition: attach images with data_base64 and filename (the server cannot read paths on your computer). With MCP tasks (Claude chats) wait_for_user returns a task that completes when the user acts; otherwise read_inbox and wait_for_user wait at most 20 seconds, so end your turn and call read_inbox when the user comes back. dots: subscribe to the board.user_input event (events/subscribe, your session_id, webhook delivery) to be woken when the user answers, then call read_inbox.';
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {

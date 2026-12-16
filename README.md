@@ -22,7 +22,7 @@ If Windows warns about an unknown publisher, choose "More info → Run anyway". 
 
 > Read hosted/sites/DEPLOY.md in this Handover Blackboard source and deploy it for me with @Sites.
 
-The same request updates it later. There, only dots is woken when you answer (through MCP Events, explained on the "Connect agents" page); other agents read your answer when you go back to their conversation. Images cannot be attached by file path ([details](hosted/sites/README.md)).
+The same request updates it later. There, only Claude chats (through `wait_for_user`) and dots (through MCP Events) are woken when you answer, as the "Connect agents" page explains; other agents read your answer when you go back to their conversation. Images cannot be attached by file path ([details](hosted/sites/README.md)).
 
 ## Connect your agents
 
@@ -45,7 +45,7 @@ Open **Admin** under the board or from the tray menu: board states, cleanup, sta
 - **Pages**: 3 per agent by default, up to 10 (globally or per agent).
 - **Appearance**: 13 interface languages (Hebrew and Arabic right to left) and 7 themes: blackboard, whiteboard, terminal, HUD, legend, newspaper, notes.
 - **Trust mode** (off by default): lets chosen agents put their own HTML/JavaScript in sandboxed blocks and popups. Turn on the master switch, then each agent on the **Boards** tab.
-- **Wake waiting agents** (on by default): your answer or message nudges an idle Claude Code, Codex, OpenCode or Pi agent to read it. Codex needs `codex` on your PATH; OpenCode and Pi need the blackboard added (or updated) in Agent setup. Agents that support MCP tasks, such as Claude Desktop, get your answer through `wait_for_user` instead.
+- **Wake waiting agents** (on by default): your answer or message nudges an idle Claude Code, Codex, OpenCode or Pi agent to read it. Codex needs `codex` on your PATH; OpenCode and Pi need the blackboard added (or updated) in Agent setup. Agents that support MCP tasks, such as Claude chats in Claude Desktop, get your answer through `wait_for_user` instead.
 
 ## FAQ
 
