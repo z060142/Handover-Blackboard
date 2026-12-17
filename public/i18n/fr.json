@@ -342,6 +342,7 @@
   "error.read_only": "Lecture seule : répondre, écrire et régler ne se font que dans l’application Handover Blackboard",
   "error.internal": "Le service a rencontré une erreur interne ; consultez le journal pour en savoir plus",
   "error.board_not_found": "Tableau introuvable : il a peut-être été supprimé",
+  "error.board_archived": "Ce tableau est archivé : l'agent ne peut rien recevoir. Désarchivez-le d'abord, puis répondez ou envoyez votre message.",
   "error.no_such_page": "Page introuvable : l’agent l’a peut-être retirée",
   "error.no_such_block": "Ce bloc n’est plus sur le tableau",
   "error.select_option": "Choisissez d’abord une option",

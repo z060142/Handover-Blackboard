@@ -303,7 +303,7 @@ async function waitForInbox(db, snapshot, board, req, url, messages, signal) {
   const deadline = Date.now() + Math.min(20, Math.max(0, Number(wait) || 0)) * 1000;
   while (Date.now() < deadline && !signal.aborted) {
     const target = typeof sid === 'string' && board.store.get(sid.trim());
-    if (!target || target.inbox.some(event => !event.read_at)) break;
+    if (!target || target.archived || target.inbox.some(event => !event.read_at)) break;
     await new Promise(resolve => setTimeout(resolve, 750));
     if (await currentRevision(db) === snapshot.revision) continue;
     snapshot = await loadState(db);

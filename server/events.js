@@ -7,6 +7,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const { archivedError } = require('./ops');
 
 const EVENTS_EXT = 'io.modelcontextprotocol/events';
 const USER_INPUT = 'board.user_input';
@@ -149,6 +150,7 @@ function makeEventMethods({ store, fetchFn, RpcError }) {
     const subs = (board.event_subs || []).filter((s) => live(s));
     let sub = subs.find((s) => s.id === id);
     if (!sub) {
+      if (board.archived) throw invalid(archivedError(board).message); // a refresh is still taken: the board may be reopened
       sub = { id, name: USER_INPUT, url: delivery.url, secret: delivery.secret };
       const reason = await verify(fetchFn, sub);
       if (reason) throw new RpcError(-32015, 'CallbackEndpointError', { reason });

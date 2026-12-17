@@ -389,7 +389,11 @@ class Store extends EventEmitter {
     if (set) for (const fn of [...set]) fn();
   }
 
-  setArchived(b, archived) { b.archived = !!archived; this.touch(b, 'archive'); }
+  setArchived(b, archived) {
+    b.archived = !!archived;
+    this.touch(b, 'archive');
+    if (b.archived) this.wake(b.session_id); // an agent waiting for the user is told at once
+  }
 
   remove(sid) {
     const b = this.boards.get(sid);

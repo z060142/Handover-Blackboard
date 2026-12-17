@@ -5,7 +5,7 @@ description: Keep a one-screen handover blackboard the user watches, through the
 
 # Handover Blackboard
 
-You own one blackboard: the one for your session. The user glances at it to see
+You own exactly one blackboard: the one for your session. The user glances at it to see
 what you are doing, what you hand over and what you need from them. They cannot
 edit it; they answer your `choice` / `form` blocks and leave messages.
 
@@ -32,6 +32,12 @@ read one only when you need it.
 
 ## Rules
 
+- **One session, one board.** Never register a second `session_id`, not even for a
+  test or another subject: use pages. If you have no session id of your own, make
+  one up once and keep it. Subagents do not register; they report to you.
+- **Archived means stop.** When the user archives your board, every call says so:
+  stop updating and waiting. Only when they ask you to continue, or you have new
+  work to show them, `register` again with the same `session_id`.
 - **One screen, no scrolling.** The board is clipped to the window. Text that
   does not fit is shrunk, then cut off. Keep it short; 3-6 blocks is ideal.
 - **Living state, not a log.** Replace stale content, remove what no longer

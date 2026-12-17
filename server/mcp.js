@@ -13,7 +13,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const { OpError } = require('./ops');
+const { OpError, archivedError } = require('./ops');
 const { guideTopic, TOPICS } = require('./guide');
 const { EVENTS_EXT, makeEventMethods } = require('./events');
 
@@ -31,7 +31,7 @@ const WAIT_TTL_MS = 24 * 60 * 60 * 1000;
 const SERVER_INFO = { name: 'handover-blackboard', title: 'Handover Blackboard', version: (() => { try { return require('../package.json').version; } catch { return '0.0.0'; } })() };
 
 const INSTRUCTIONS = `Handover Blackboard: a one-screen board the user watches to see your progress, handovers and questions.
-1. Call register(session_id, name) first with your own session id and a short agent name; pass the same session_id to every other tool.
+1. Call register(session_id, name) first with your own session id and a short agent name; pass the same session_id to every other tool. One session has exactly one board: never register a second session_id, not even for a test or another subject (use pages).
 2. Draw with set_board / patch_board. The board is a living state: replace and remove stale content, do not append logs. It must fit one screen without scrolling.
 3. Ask the user with choice/form blocks, set status "waiting", then read_inbox(session_id, wait_seconds).
 Full guidance: the "handover-blackboard" skill (skill://handover-blackboard/SKILL.md) or the get_spec tool.`;
@@ -102,11 +102,11 @@ const TOOLS = [
   {
     name: 'register',
     title: 'Register blackboard',
-    description: 'Register (or re-attach to) the blackboard of your session. Call once before the other tools. Re-registering keeps the existing content.',
+    description: 'Register (or re-attach to) the blackboard of your session. Call once before the other tools. Re-registering keeps the existing content and reopens a board the user archived. One session has exactly one board: never register a second session_id, not even for a test or another subject (use pages); subagents do not register.',
     inputSchema: {
       type: 'object',
       properties: {
-        session_id: { type: 'string', description: 'Your own agent session id (unique and stable for this session).' },
+        session_id: { type: 'string', description: 'Your own agent session id (unique and stable for this session). If you have to make one up, do it once and keep using it.' },
         name: { type: 'string', description: 'Short display name for you, e.g. "Claude - api refactor".' },
         wake_socket: { type: 'string', description: 'Claude Code only: the value of the CLAUDE_CODE_MESSAGING_SOCKET environment variable (read it with your shell). Lets the board wake you when the user answers or messages you. Omit if it is not set.' },
       },
@@ -297,7 +297,13 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note 
     if (w.status === 'working') {
       const unread = b.inbox.some((e) => !e.read_at);
       const expired = Date.now() - Date.parse(w.created_at) > WAIT_TTL_MS;
-      if (unread || expired) {
+      if (b.archived) {
+        const e = archivedError(b);
+        w.status = 'completed';
+        w.result = fail(e.message, e.details);
+        w.updated_at = new Date().toISOString();
+        store.save(b.session_id);
+      } else if (unread || expired) {
         const r = unread ? await ops.readInbox(b, {}) : { events: [], count: 0, hint: 'No input from the user within 24 hours. Call wait_for_user again if you still need them.' };
         w.status = 'completed';
         w.result = text(r);
@@ -327,6 +333,7 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note 
     if (!key) throw new OpError(400, 'session_id is required. Call register(session_id, name) first, then pass the same session_id to every tool.');
     const b = store.get(key);
     if (!b) throw new OpError(404, `No board for session "${key}". Call register(session_id, name) first.`);
+    if (b.archived) throw archivedError(b);
     return b;
   }
 

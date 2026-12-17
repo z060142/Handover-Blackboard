@@ -333,6 +333,7 @@
   "error.read_only": "Nur ansehen: Antworten, Nachrichten und Einstellungen gehen nur in der Handover-Blackboard-App",
   "error.internal": "Im Dienst ist ein interner Fehler aufgetreten; Details stehen im Protokoll",
   "error.board_not_found": "Diese Tafel wurde nicht gefunden; vielleicht wurde sie gelöscht",
+  "error.board_archived": "Diese Tafel ist archiviert, der Agent kann das nicht empfangen. Bitte zuerst dearchivieren, dann antworten oder schreiben.",
   "error.no_such_page": "Diese Seite wurde nicht gefunden; vielleicht hat der Agent sie entfernt",
   "error.no_such_block": "Diesen Block gibt es auf der Tafel nicht mehr",
   "error.select_option": "Wähle zuerst eine Option aus",

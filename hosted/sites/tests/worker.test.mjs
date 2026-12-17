@@ -536,3 +536,47 @@ test('Connect agents: the Grok Bot routine is saved without giving its key back,
     globalThis.fetch = realFetch;
   }
 });
+
+test('an archived board is closed to its agent until it is unarchived or registered again', async () => {
+  const { rpc, request, tool } = fixture();
+  const sid = 'archived-0001';
+  const call = (name, args = {}) => rpc('tools/call', { name, arguments: { session_id: sid, ...args } });
+  const refused = reply => {
+    assert.equal(reply.result.isError, true, JSON.stringify(reply));
+    const body = JSON.parse(reply.result.content[0].text);
+    assert.equal(body.code, 'board_archived');
+    assert.ok(body.error.includes(sid), 'the message names the session_id to come back with');
+  };
+  const archive = archived => request(`/api/boards/${sid}/archive`, { archived });
+  const doc = { title: 'Work', status: 'waiting', blocks: [{ id: 'cpu', type: 'gauge', bind: 'cpu' }] };
+  await tool('register', { session_id: sid, name: 'Agent' });
+  await tool('set_board', { session_id: sid, page_kind: 'monitor', page_title: 'CPU monitor', ...doc });
+  const feed = await tool('monitor_feed', { session_id: sid });
+  const push = () => request(new URL(feed.url).pathname, { cpu: 1 }, { headers: { Authorization: `Bearer ${feed.token}` } });
+  assert.equal((await push()).status, 200);
+
+  const tasks = { _meta: { [protocol]: '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': { extensions: { 'io.modelcontextprotocol/tasks': {} } } } };
+  const wait = await rpc('tools/call', { ...tasks, name: 'wait_for_user', arguments: { session_id: sid } });
+  assert.equal(wait.result.status, 'working', JSON.stringify(wait));
+
+  assert.equal((await archive(true)).status, 200);
+  for (const [name, args] of [['get_board'], ['patch_board', { title: 'x' }], ['set_board', doc], ['read_inbox'], ['wait_for_user'], ['reply', { text: 'hi' }], ['monitor_feed']]) refused(await call(name, args));
+  const ended = await rpc('tasks/get', { ...tasks, taskId: wait.result.taskId });
+  assert.equal(ended.result.status, 'completed');
+  refused({ result: ended.result.result });
+  assert.equal((await push()).status, 409);
+  const message = await request(`/api/boards/${sid}/messages`, { text: 'hello' });
+  assert.equal(message.status, 409);
+  assert.equal((await message.json()).code, 'board_archived');
+
+  await archive(false);
+  assert.equal((await tool('get_board', { session_id: sid })).doc.title, 'Work', 'unarchiving is enough');
+  assert.equal((await push()).status, 200, 'the feed keeps its address and token');
+
+  await archive(true);
+  const again = await tool('register', { session_id: sid, name: 'Agent' });
+  assert.equal(again.created, false);
+  assert.match(again.note, /had archived this board/);
+  assert.equal((await tool('get_board', { session_id: sid })).doc.title, 'Work');
+  assert.equal((await request(`/api/boards/${sid}/messages`, { text: 'hello' })).status, 200);
+});

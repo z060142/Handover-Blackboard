@@ -336,6 +336,7 @@
   "error.read_only": "Sola lettura: risposte, messaggi e impostazioni funzionano solo nell’app Handover Blackboard",
   "error.internal": "Il servizio ha riscontrato un errore interno: i dettagli sono nel registro",
   "error.board_not_found": "Lavagna non trovata: forse è stata eliminata",
+  "error.board_archived": "Questa lavagna è archiviata, quindi l'agente non può ricevere nulla. Disarchiviala prima, poi rispondi o invia il messaggio.",
   "error.no_such_page": "Pagina non trovata: forse l'agente l'ha rimossa",
   "error.no_such_block": "Questo blocco non è più sulla lavagna",
   "error.select_option": "Scegli prima un'opzione",

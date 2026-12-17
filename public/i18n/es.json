@@ -336,6 +336,7 @@
   "error.read_only": "Solo lectura: responder, escribir mensajes y cambiar ajustes solo se puede en la app Handover Blackboard",
   "error.internal": "Error interno del servicio; consulta el registro para ver los detalles",
   "error.board_not_found": "No se encuentra esta pizarra; puede que se haya eliminado",
+  "error.board_archived": "Esta pizarra está archivada y el agente no puede recibir esto. Desarchívala primero y luego responde o envía tu mensaje.",
   "error.no_such_page": "No se encuentra esta página; puede que el agente la haya quitado",
   "error.no_such_block": "Este bloque ya no está en la pizarra",
   "error.select_option": "Primero elige una opción",

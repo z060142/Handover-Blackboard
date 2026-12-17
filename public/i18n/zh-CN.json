@@ -291,6 +291,7 @@
   "error.read_only": "只能看：回答、留言和设置只能在 Handover Blackboard 程序里进行",
   "error.internal": "服务发生内部错误，详情请看日志",
   "error.board_not_found": "找不到这块黑板，可能已经被删除",
+  "error.board_archived": "这块黑板已归档，agent 收不到。请先取消归档，再回答或留言。",
   "error.no_such_page": "找不到这个页面，可能已经被 agent 移除",
   "error.no_such_block": "这个区块已经不在黑板上了",
   "error.select_option": "请先选一个选项",

@@ -291,6 +291,7 @@
   "error.read_only": "只能看：回答、留言和設定只能在 Handover Blackboard 程式裡做",
   "error.internal": "服務發生內部錯誤，詳情請看日誌",
   "error.board_not_found": "找不到這塊黑板，可能已經被刪除",
+  "error.board_archived": "這塊黑板已封存，agent 收不到。請先取消封存，再回答或留言。",
   "error.no_such_page": "找不到這個頁面，可能已經被 agent 移除",
   "error.no_such_block": "這個區塊已經不在黑板上了",
   "error.select_option": "請先選一個選項",

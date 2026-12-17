@@ -21,6 +21,15 @@ edit it; they can only answer your `choice` / `form` blocks and leave messages.
    were shrunk at the user's viewport size. Fix overflow by trimming text or
    giving the block a bigger cell.
 5. **Write in the user's language.**
+6. **One session, one board.** Never register a second `session_id`, not even for
+   a test or another subject: use pages. If you have no session id of your own,
+   make one up once and keep it. Subagents do not register; they report to you.
+7. **Archived means stop.** When the user archives your board, every tool except
+   `register` and `get_spec` refuses with `board_archived`, a wait ends with the
+   same message, and monitor pushes are refused. Stop updating. Only when the user
+   asks you to continue, or you have new work to show them, `register` again with
+   the same `session_id`: the board reopens with its content. If the user
+   unarchives it, it works again without registering.
 
 ## Workflow
 

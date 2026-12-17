@@ -10,6 +10,13 @@ class OpError extends Error {
   constructor(status, message, details) { super(message); this.status = status; this.details = details; }
 }
 
+// An archived board is closed to its agent and its scripts until the user unarchives it or the agent
+// registers again with the same session_id (which brings it back to the user's list).
+function archivedError(b) {
+  return new OpError(409, `The user archived the board of session "${b.session_id}", so it is not available. Stop updating it and do not wait on it. `
+    + `Only when the user asks you to continue, or you have new work to show them, call register with this same session_id: it reopens this board with its content. Never register a different session_id instead.`, { code: 'board_archived' });
+}
+
 const IMAGE_EXT = { '.png': 'png', '.jpg': 'jpg', '.jpeg': 'jpg', '.gif': 'gif', '.webp': 'webp', '.svg': 'svg' };
 const MAX_ASSET = 10 * 1024 * 1024;
 const MAX_FEED_KEYS = 64;
@@ -25,6 +32,7 @@ function makeOps(store, { baseUrl = () => '' } = {}) {
     if (typeof name !== 'string' || !name.trim() || name.length > 60) {
       throw new OpError(400, 'name must be a non-empty string of at most 60 chars');
     }
+    const reopened = !!store.get(sessionId.trim())?.archived;
     const { board, created } = store.register(sessionId.trim(), name.trim());
     // Claude Code only: its inbox socket, so the board can wake it when the user answers (see wake.js).
     if (typeof wakeSocket === 'string' && wakeSocket.length <= 300 && (/^\\\\\.\\pipe\\/.test(wakeSocket) || path.isAbsolute(wakeSocket))) board.wake_socket = wakeSocket;
@@ -40,7 +48,7 @@ function makeOps(store, { baseUrl = () => '' } = {}) {
         limits: limits(board, true),
         note: created
           ? 'New empty board. Call set_board to draw on it.'
-          : 'Existing board re-attached; its content is unchanged. Review it with get_board before changing it.',
+          : `${reopened ? 'The user had archived this board; it is open again and back in their list. ' : ''}Existing board re-attached; its content is unchanged. Review it with get_board before changing it.`,
       },
     };
   }
@@ -296,6 +304,7 @@ function makeOps(store, { baseUrl = () => '' } = {}) {
   async function readInbox(b, { wait_seconds: wait = 0, include_read: includeRead = false } = {}) {
     wait = Math.max(0, Math.min(600, Number(wait) || 0));
     if (wait > 0 && !b.inbox.some((e) => !e.read_at)) await store.waitInbox(b.session_id, wait * 1000);
+    if (b.archived) throw archivedError(b); // archived while waiting; what is unread stays unread
     const events = store.readInbox(b, { includeRead });
     return { events, count: events.length, hint: events.length ? 'Update the board to acknowledge what the user asked for.' : 'No new user input.', ...trustNotice(b) };
   }
@@ -317,4 +326,4 @@ function makeOps(store, { baseUrl = () => '' } = {}) {
   return { register, setBoard, patchBoard, getBoard, removePage, attachFile, readInbox, reply, clearResponse, limits, monitorFeed, checkFeed };
 }
 
-module.exports = { makeOps, OpError };
+module.exports = { makeOps, OpError, archivedError };

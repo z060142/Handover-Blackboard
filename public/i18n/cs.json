@@ -366,6 +366,7 @@
   "error.read_only": "Jen ke čtení: odpovědi, zprávy a nastavení fungují jen v aplikaci Handover Blackboard",
   "error.internal": "Ve službě došlo k vnitřní chybě, podrobnosti najdete v protokolu",
   "error.board_not_found": "Tuto tabuli nelze najít, možná už byla smazána",
+  "error.board_archived": "Tato tabule je archivovaná, takže to agent nemůže přijmout. Nejprve zrušte archivaci, pak odpovězte nebo pošlete zprávu.",
   "error.no_such_page": "Tuto stránku nelze najít, možná ji agent odebral",
   "error.no_such_block": "Tento blok už na tabuli není",
   "error.select_option": "Nejdřív vyberte některou možnost",

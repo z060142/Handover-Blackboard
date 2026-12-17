@@ -336,6 +336,7 @@
   "error.read_only": "View only: answering, messages and settings work only in the Handover Blackboard app",
   "error.internal": "The service hit an internal error; see the log for details",
   "error.board_not_found": "This board can't be found; it may have been deleted",
+  "error.board_archived": "This board is archived, so the agent can't receive this. Unarchive it first, then answer or send your message.",
   "error.no_such_page": "This page can't be found; the agent may have removed it",
   "error.no_such_block": "This block is no longer on the board",
   "error.select_option": "Pick an option first",
