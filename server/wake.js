@@ -107,12 +107,16 @@ function makeWaker(store, log = () => {}) {
 
   const key = (b, seat) => `${seat.session_id}\n${b.session_id}`;
 
+  // A reminder arrives as if the user typed it, so a name or title another session chose must stay a short
+  // quoted word in it: no line breaks, quotes or control characters.
+  const plain = (s) => String(s || '').replace(/[\p{C}\p{Z}"`“”「」\[\]]+/gu, ' ').trim().slice(0, 60);
+
   function describe(b, seat, ev) {
     if (b.shared) {
       const m = ev.by && store.member(b, ev.by);
-      const what = ev.kind === 'update' ? `${m ? `Session "${m.name}"` : 'The user'} changed the shared board "${b.name}"`
+      const what = ev.kind === 'update' ? `${m ? `Session "${plain(m.name)}"` : 'The user'} changed the shared board "${b.name}"`
         : ev.kind === 'message' ? `The user left a message on the shared board "${b.name}"`
-          : `The user answered "${ev.block_title || ev.block_id}" on the shared board "${b.name}"`;
+          : `The user answered "${plain(ev.block_title || ev.block_id)}" on the shared board "${b.name}"`;
       return `[Handover Blackboard] ${what}. Call read_inbox with session_id "${seat.session_id}" and board_id "${b.session_id}" to see it.`;
     }
     const where = ev.kind === 'message' ? 'sent you a message'
@@ -125,7 +129,7 @@ function makeWaker(store, log = () => {}) {
   // On a shared board every session that joined is woken, except the one that made the change.
   async function notify(b, ev, wake) {
     if (!wake || !store.settings.wake_agents) return;
-    await Promise.all(store.seats(b).filter((s) => !b.shared || s.session_id !== ev.by).map((s) => notifySeat(b, s, ev)));
+    await Promise.all(store.seats(b).filter((s) => store.isFor(b, s, ev)).map((s) => notifySeat(b, s, ev)));
   }
 
   async function notifySeat(b, seat, ev) {

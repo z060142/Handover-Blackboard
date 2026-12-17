@@ -135,7 +135,7 @@ function makeBoard(snapshot, origin) {
       const b = store.get(sid);
       if (!b) continue;
       for (const seat of store.seats(b)) {
-        if (!seat.event_subs?.length || (b.shared && seat.session_id === ev.by)) continue;
+        if (!seat.event_subs?.length || !store.isFor(b, seat, ev)) continue;
         context.waitUntil(events.notify(b, seat, ev, store.unreadFor(b, b.shared ? seat : null).length, send).catch(console.error));
       }
       if (grok && grok.boards.includes(sid)) context.waitUntil(events.wakeRoutine(grok, b, ev, send).catch(console.error));

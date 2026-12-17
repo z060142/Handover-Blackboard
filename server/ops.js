@@ -65,7 +65,10 @@ function makeOps(store, { baseUrl = () => '' } = {}) {
     return b;
   }
 
-  const members = (b, who) => store.memberList(b).map((m) => (m.session_id === who.session_id ? { ...m, you: true } : m));
+  // Sessions see each other's name, client and a short tag, never the session_id: with it they could use
+  // each other's own boards.
+  const tag = (b, sid) => crypto.createHash('sha256').update(`${b.session_id}\n${sid}`).digest('hex').slice(0, 8);
+  const members = (b, who) => store.memberList(b).map(({ session_id: sid, ...m }) => ({ id: tag(b, sid), ...m, ...(sid === who.session_id ? { you: true } : {}) }));
 
   // A session joins a shared board with the id the user gave it.
   function join(boardId, sessionId, name, wakeSocket) {
@@ -186,7 +189,7 @@ function makeOps(store, { baseUrl = () => '' } = {}) {
 
   // ---------- shared boards: not undoing what another session wrote ----------
   const sawLatest = (pg, who) => !who || (who.seen[pg.id] || 0) >= pg.rev;
-  const authorOf = (b, sid) => (sid ? store.member(b, sid)?.name || sid : 'the user');
+  const authorOf = (b, sid) => (sid ? `session "${store.member(b, sid)?.name}"` : 'the user');
   function changedMeanwhile(b, pg, who, what) {
     const since = who.seen[pg.id] || 0;
     return new OpError(409, `${what}: ${authorOf(b, pg.by)} changed page "${pg.id}" since you last read it. Nothing was changed. Look at the difference with board_history (since_rev ${since}) or at the page with get_board, then send your change again and keep what the others wrote.`,
@@ -286,7 +289,7 @@ function makeOps(store, { baseUrl = () => '' } = {}) {
       name: b.name, rev: b.rev, archived: b.archived,
       pages: pageList(b), limits: limits(b, true, who), page: pg.id, ...(who ? { page_rev: pg.rev, changed_by: authorOf(b, pg.by) } : {}),
       ...(pg.kind ? { page_kind: pg.kind, feed: feedInfo(b, pg) } : {}),
-      doc: pg.doc, responses: pg.responses, thread: b.thread.slice(-20),
+      doc: pg.doc, responses: pg.responses, thread: b.thread.slice(-20).map((m) => (m.by ? { ...m, by: tag(b, m.by) } : m)),
       pending_user_events: store.unreadFor(b, who).length, ...renderInfo(b, pg),
     };
   }
@@ -299,8 +302,9 @@ function makeOps(store, { baseUrl = () => '' } = {}) {
 
   // A session as the others see it.
   function person(b, sid, who) {
+    if (!b.shared) return { you: true }; // its own board
     const m = store.member(b, sid);
-    return { session_id: sid, name: (m && m.name) || null, client: (m && m.last_client && m.last_client.name) || null, ...(who && sid === who.session_id ? { you: true } : {}) };
+    return { id: tag(b, sid), name: (m && m.name) || null, client: (m && m.last_client && m.last_client.name) || null, ...(who && sid === who.session_id ? { you: true } : {}) };
   }
 
   // Who changed what: the kept versions of a page, or with since_rev / rev the difference in full.
@@ -467,7 +471,7 @@ function makeOps(store, { baseUrl = () => '' } = {}) {
     }
     return {
       seq: e.seq, at: e.at, kind: 'update', what: e.what, ...(e.page ? { page: e.page } : {}),
-      by: e.by ? person(b, e.by, who) : { user: true }, ...(e.what === 'page' ? { rev: e.rev, since_rev: who.seen[e.page] || 0 } : {}),
+      by: e.by ? person(b, e.by, who) : { user: true }, ...(e.what === 'page' ? { rev: e.rev, since_rev: Math.min(who.seen[e.page] || 0, e.from_rev ?? e.rev) } : {}),
     };
   }
 

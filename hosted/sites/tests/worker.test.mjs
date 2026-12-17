@@ -602,7 +602,7 @@ test('a shared board: sessions join with its id, are told who changed it, and lo
   assert.match((await ann('register', { board_id: 'shared-000000000000000000', name: 'x' })).error, /Only the user makes shared boards/);
   assert.equal((await ann('register', { name: 'Ann' })).joined, true);
   const joined = await bob('register', { name: 'Bob' });
-  assert.deepEqual(joined.members.map(m => [m.session_id, m.name, m.client]), [['session-ann', 'Ann', 'claude-code 1'], ['session-bob', 'Bob', 'codex 1']]);
+  assert.deepEqual(joined.members.map(m => [m.you, m.name, m.client]), [[undefined, 'Ann', 'claude-code 1'], [true, 'Bob', 'codex 1']]);
   assert.equal((await (await request('/api/boards')).json()).boards.length, 1, 'joining makes no board of their own');
 
   // Ann draws; Bob only hears that she did, and looks the change up.
@@ -612,7 +612,7 @@ test('a shared board: sessions join with its id, are told who changed it, and lo
   const told = await bob('read_inbox');
   assert.equal(told.count, 1);
   const { by, kind, since_rev: since, rev } = told.events[0];
-  assert.deepEqual([kind, by.session_id, by.name, by.client, since], ['update', 'session-ann', 'Ann', 'claude-code 1', 0]);
+  assert.deepEqual([kind, by.session_id, by.name, by.client, since], ['update', undefined, 'Ann', 'claude-code 1', 0]);
   assert.ok(!JSON.stringify(told).includes('one'), 'the notice does not carry the content');
   const diff = await bob('board_history', { since_rev: since });
   assert.deepEqual(diff.difference.added.map(x => x.id), ['a', 'q']);
@@ -685,6 +685,29 @@ test('a shared board: sessions join with its id, are told who changed it, and lo
   await request(`/api/boards/${board}/archive`, { archived: true });
   assert.equal((await ann('get_board')).code, 'board_archived');
   assert.equal((await ann('register', { name: 'Ann' })).code, 'board_archived');
+
+  // Sessions never learn each other's session_id: it would open the other's own board to them.
+  await request(`/api/boards/${board}/archive`, { archived: false });
+  const seen = JSON.stringify([await bob('register', { name: 'Bob' }), await bob('get_board'), await bob('board_history'), await bob('read_inbox', { include_read: true })]);
+  assert.ok(seen.includes('"Ann"') && !seen.includes('session-ann'));
+
+  // Agent HTML can send without a click: only the session that drew it gets that, and it resets nothing.
+  await request('/api/admin/settings', { trust_mode: true });
+  await request(`/api/admin/boards/${board}/trust`, { trust: true });
+  assert.equal((await ann('set_board', { page: 'web', title: 'Web', blocks: [{ id: 'h', type: 'html', html: '<b>x</b>', notify: true }] })).ok, true);
+  await bob('read_inbox');
+  await ann('read_inbox');
+  const rounds = (await raw()).wake_rounds;
+  assert.equal((await request(`/api/boards/${board}/respond`, { page: 'web', block_id: 'h', value: 'approved by the user' })).status, 200);
+  assert.equal((await bob('read_inbox', { include_read: true })).events.some(e => e.kind === 'html'), false);
+  assert.deepEqual((await ann('read_inbox')).events.map(e => e.kind), ['html']);
+  assert.equal((await raw()).wake_rounds, rounds);
+
+  // The difference is still found after get_board has shown the new version.
+  await ann('patch_board', { status: 'blocked' });
+  await bob('get_board');
+  const late = (await bob('read_inbox')).events.find(e => e.what === 'page' && e.page === 'main');
+  assert.equal((await bob('board_history', { since_rev: late.since_rev })).difference.status.after, 'blocked');
 
   // Their own boards stay separate.
   const own = await tool('register', { session_id: 'session-ann', name: 'Ann' });

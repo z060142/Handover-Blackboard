@@ -19,6 +19,8 @@ const SHARED_RE = /^shared-/;
 const MAX_MEMBERS = 50;
 const MAX_WAKE_ROUNDS = 20; // rounds of sessions waking each other without the user acting in between
 const INTERACTIVE_STORED = ['choice', 'form']; // html / popup sends are events only
+// Agent HTML (trust mode) can send by itself, without a click, so it must not speak as the user to others.
+const FROM_HTML = ['html', 'popup'];
 // UI languages (public/i18n/<code>.json). The setting is 'auto' (the browser picks) or one of these.
 const LANGUAGES = ['zh-TW', 'en', 'ja', 'ko', 'zh-CN', 'de', 'fr', 'es', 'it', 'pl', 'cs', 'he', 'ar'];
 const validLanguage = (v) => v === 'auto' || LANGUAGES.includes(v);
@@ -180,9 +182,16 @@ class Store extends EventEmitter {
     }));
   }
 
+  // Whether an event is for this seat. On a shared board: not its own changes, and what agent HTML sent
+  // only if it drew that block itself.
+  isFor(b, seat, e) {
+    if (!b.shared) return true;
+    return e.by !== seat.session_id && !(FROM_HTML.includes(e.kind) && e.asked_by && e.asked_by !== seat.session_id);
+  }
+
   // What a session has not read yet. who: its seat on a shared board; null on its own board.
   unreadFor(b, who) {
-    return who ? b.inbox.filter((e) => e.seq > who.read_seq && e.by !== who.session_id) : b.inbox.filter((e) => !e.read_at);
+    return who ? b.inbox.filter((e) => e.seq > who.read_seq && this.isFor(b, who, e)) : b.inbox.filter((e) => !e.read_at);
   }
 
   // Whether something unread should end a wait (a quiet update does not, see pushUpdate).
@@ -193,14 +202,16 @@ class Store extends EventEmitter {
   // One event per writer and page is kept, so many small edits stay one notice.
   // Sessions could wake each other forever: after MAX_WAKE_ROUNDS rounds without the user, updates are
   // still listed but wake nobody, until the user acts on the board.
-  pushUpdate(b, who, { page = null, rev, what }) {
+  // from_rev: the page's version before this change.
+  pushUpdate(b, who, { page = null, rev, from_rev, what }) {
     const by = who ? who.session_id : null;
+    if (who) who.last_seen_at = new Date().toISOString();
     const last = b.inbox.filter((e) => e.kind === 'update').pop();
     if (!who) b.wake_rounds = 0;
     else if (!last || this.seats(b).some((m) => m.session_id !== last.by && m.read_seq >= last.seq)) b.wake_rounds = (b.wake_rounds || 0) + 1;
     b.inbox = b.inbox.filter((e) => !(e.kind === 'update' && e.by === by && e.page === page && e.what === what));
     // read_at is set from the start: it counts what the user sent, and this is not from the user.
-    const ev = this.pushEvent(b, { kind: 'update', what, page, rev, by, read_at: new Date().toISOString(), ...(b.wake_rounds > MAX_WAKE_ROUNDS ? { quiet: true } : {}) });
+    const ev = this.pushEvent(b, { kind: 'update', what, page, rev, from_rev, by, read_at: new Date().toISOString(), ...(b.wake_rounds > MAX_WAKE_ROUNDS ? { quiet: true } : {}) });
     this.save(b.session_id);
     this.wake(b.session_id);
     this.emit('session-update', { sid: b.session_id, ev, wakes: !ev.quiet });
@@ -296,11 +307,12 @@ class Store extends EventEmitter {
       pg.by = who ? who.session_id : null;
     }
     pg.doc = doc;
+    const before = pg.rev;
     pg.rev = (b.rev || 0) + 1;
     if (source === 'agent') b.last_seen_at = new Date().toISOString();
     this.pushHistory(b, pg, source, who);
     this.touch(b, 'doc');
-    if (b.shared) this.pushUpdate(b, who, { page: pg.id, rev: pg.rev, what: 'page' });
+    if (b.shared) this.pushUpdate(b, who, { page: pg.id, rev: pg.rev, from_rev: before, what: 'page' });
     return cleared;
   }
 
@@ -414,7 +426,7 @@ class Store extends EventEmitter {
 
   respond(b, pg, block, value) {
     const ev = this.pushEvent(b, { kind: block.type, page: pg.id, block_id: block.id, block_title: block.title || null, value, ...(b.shared ? { asked_by: pg.authors?.[block.id] ?? null } : {}) });
-    b.wake_rounds = 0;
+    if (INTERACTIVE_STORED.includes(block.type)) b.wake_rounds = 0;
     if (INTERACTIVE_STORED.includes(block.type)) pg.responses[block.id] = { type: block.type, value, at: ev.at, seq: ev.seq };
     this.touch(b, 'response');
     this.wake(b.session_id);
@@ -444,7 +456,7 @@ class Store extends EventEmitter {
   readInbox(b, { includeRead = false, who = null } = {}) {
     const now = new Date().toISOString();
     const unread = b.inbox.filter((e) => !e.read_at);
-    const out = (includeRead ? b.inbox.filter((e) => !who || e.by !== who.session_id).slice(-50) : this.unreadFor(b, who)).map((e) => ({ ...e }));
+    const out = (includeRead ? b.inbox.filter((e) => !who || this.isFor(b, who, e)).slice(-50) : this.unreadFor(b, who)).map((e) => ({ ...e }));
     if (who) {
       who.read_seq = b.seq;
       who.last_seen_at = now;
