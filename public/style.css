@@ -595,6 +595,22 @@ html.desktop .plate { -webkit-app-region: no-drag; app-region: no-drag; }
 @font-face { font-family: 'Kalam'; font-weight: 1 1000; src: local('Segoe UI'), local('Tahoma'), local('Arial'); unicode-range: U+0590-05FF, U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB1D-FDFF, U+FE70-FEFF; }
 @font-face { font-family: 'Shantell Sans'; font-weight: 1 1000; src: local('Segoe UI'), local('Tahoma'), local('Arial'); unicode-range: U+0590-05FF, U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB1D-FDFF, U+FE70-FEFF; }
 
+/* ---------- shared boards ---------- */
+.shared-ico { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; flex: none; }
+.plate-add { flex: none; align-self: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: none; color: #e6d3b8; font: 700 15px/26px system-ui, sans-serif; cursor: pointer; opacity: .75; }
+.plate-add:hover, .plate-add:focus-visible { opacity: 1; background: color-mix(in srgb, currentColor 18%, transparent); }
+html.desktop .plate-add { -webkit-app-region: no-drag; app-region: no-drag; }
+.shared-badge { background: none; font-family: inherit; line-height: inherit; cursor: pointer; }
+.shared-dialog { width: min(640px, 90vw); }
+.shared-dialog h3 { margin: 1.3em 0 .4em; font-size: 1em; }
+.shared-dialog .muted { color: var(--chalk-dim); }
+.shared-prompt { margin: .6em 0; padding: .7em .9em; border-inline-start: 3px solid var(--accent); background: color-mix(in srgb, var(--chalk) 7%, transparent); overflow-wrap: anywhere; user-select: text; }
+.shared-members { list-style: none; margin: 0; padding: 0; }
+.shared-members li { display: flex; flex-wrap: wrap; gap: .1em .9em; padding: .4em 0; border-top: 1px solid color-mix(in srgb, var(--chalk) 14%, transparent); }
+.shared-members b { flex: 1 1 100%; }
+.shared-members span { color: var(--chalk-dim); font-size: .85em; }
+.shared-members .sid { max-width: 22em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* ---------- monitor pages (blackboard look; the other themes restyle these in their own files) ---------- */
 .mon-ico { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; flex: none; }
 .mon-ico circle { fill: currentColor; stroke: none; }

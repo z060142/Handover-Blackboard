@@ -17,6 +17,7 @@ const TOPICS = {
   blocks: { title: 'Blocks', sections: ['Common block fields', 'Block types', 'Board markdown'], about: 'Fields of every block type, the fields all blocks share, and board markdown.' },
   layout: { title: 'Layout and pages', sections: ['Document', 'Pages', 'Layout tips'], about: 'The document, the grid layout (areas, cols, rows), pages, and layout tips.' },
   monitor: { title: 'Monitor pages', sections: ['Monitor pages'], about: 'Monitor pages: components your scripts update live through a feed.' },
+  shared: { title: 'Shared boards', sections: ['Shared boards'], about: 'Shared boards: joining one the user made, seeing who changed what, and changing it without undoing the others.' },
   trust: { title: 'Trust mode', sections: ['Trust mode'], about: 'Trust mode: html blocks and block popups.' },
 };
 // text: the guide already rendered for the reader. Empty when the topic has nothing for them (trust

@@ -57,6 +57,10 @@ read one only when you need it.
   `trust_notice` in a tool result tells you when it changes, and
   `get_spec(session_id, topic: "trust")` then explains these blocks.
 <!-- /notrust -->
+- **Shared boards** are made by the user. Only when they give you an id
+  ("shared-..."), `register` with it as `board_id` and your own `session_id`, and
+  read `references/shared.md` first. Other sessions draw there too.
+
 ## Which block for what
 
 | To show | Use |

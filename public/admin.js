@@ -372,7 +372,7 @@ async function refreshHist() {
 function renderHistList() {
   const h = state.hist;
   $('#hist-list').innerHTML = h.versions.length ? h.versions.map((v) => `<li data-rev="${v.rev}" class="${v.rev === h.rev ? 'on' : ''}">
-      <b>rev ${v.rev}</b>${v.rev === h.current ? `<i class="cur">${esc(t('admin.hist.current'))}</i>` : ''}${v.source === 'restore' ? `<i class="src">${esc(t('admin.hist.srcRestore'))}</i>` : ''}
+      <b>rev ${v.rev}</b>${v.rev === h.current ? `<i class="cur">${esc(t('admin.hist.current'))}</i>` : ''}${v.source === 'restore' ? `<i class="src">${esc(t('admin.hist.srcRestore'))}</i>` : ''}${v.by ? `<i class="src">${esc(v.by)}</i>` : ''}
       <span>${esc(fmtDateTime(v.at))} · ${esc(rel(v.at))}</span>
       <span>${esc(v.title || t('admin.hist.untitled'))} · ${esc(t('admin.hist.blocks', { n: v.blocks }))} · ${esc(statusLabel(v.status))}</span></li>`).join('')
     : `<li class="muted">${esc(t('admin.hist.empty'))}</li>`;

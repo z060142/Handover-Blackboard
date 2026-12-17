@@ -138,6 +138,7 @@ function makeRoutes(host) {
       const action = p.slice('/api/agent/'.length);
       if (action === 'register' && m === 'POST') {
         const b = await jsonBody(req);
+        if (b.board_id) throw new OpError(400, 'shared boards are only available through MCP');
         const { result } = ops.register(b.session_id, b.name, b.wake_socket);
         result.url = baseUrl() + result.url;
         return send(res, 200, result);
@@ -168,6 +169,12 @@ function makeRoutes(host) {
     if (p === '/api/boards' && m === 'GET') {
       const all = store.ordered().map((b) => store.summary(b));
       return send(res, 200, { boards: all, theme: store.settings.theme, language: store.settings.language, user: host.isUser(req), features });
+    }
+    if (p === '/api/boards' && m === 'POST') { // a shared board: only the user makes one
+      needUser(req);
+      const { name } = await jsonBody(req);
+      if (typeof name !== 'string' || !name.trim()) throw new OpError(400, 'a name is required', { code: 'text_required' });
+      return send(res, 200, { board_id: store.createShared(name.trim().slice(0, 60)).session_id });
     }
     if (p === '/api/board-order' && m === 'POST') {
       needUser(req);
@@ -332,7 +339,7 @@ function makeRoutes(host) {
         }
         return send(res, 200, {
           page: pg.id, current_rev: pg.rev,
-          versions: list.map((v) => ({ rev: v.rev, at: v.at, source: v.source, title: v.doc.title, status: v.doc.status, blocks: v.doc.blocks.length })).reverse(),
+          versions: list.map((v) => ({ rev: v.rev, at: v.at, source: v.source, ...(v.by ? { by: store.member(b, v.by)?.name || v.by } : {}), title: v.doc.title, status: v.doc.status, blocks: v.doc.blocks.length })).reverse(),
         });
       }
       if (rm[2] === 'restore' && m === 'POST') {
@@ -349,7 +356,9 @@ function makeRoutes(host) {
         return send(res, 200, { ok: true, rev: b.rev });
       }
       if (rm[2] === 'raw' && m === 'GET') {
-        const { token, wait_task: _w, event_subs: _e, ...rest } = b; // never expose the agent token, the wait task's id, webhook secrets, nor the feed tokens
+        const bare = ({ token: _t, wait_task: _w, event_subs: _e, ...rest }) => rest; // never expose the agent token, the wait task's id, webhook secrets, nor the feed tokens
+        const rest = bare(b);
+        if (b.shared) rest.members = Object.fromEntries(store.seats(b).map((s) => [s.session_id, bare(s)]));
         rest.pages = b.pages.map((pg) => (pg.feed ? { ...pg, feed: { ...pg.feed, token: undefined } } : pg));
         return send(res, 200, rest);
       }

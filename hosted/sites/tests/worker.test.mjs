@@ -377,7 +377,7 @@ test('the skill is served in layers: SKILL.md, then the guide in parts', async (
   const { rpc } = fixture();
   const list = await rpc('resources/list');
   const names = list.result.resources.map((r) => r.name);
-  assert.deepEqual(names, ['handover-blackboard', 'references/blocks.md', 'references/layout.md', 'references/monitor.md', 'references/GUIDE.md']);
+  assert.deepEqual(names, ['handover-blackboard', 'references/blocks.md', 'references/layout.md', 'references/monitor.md', 'references/shared.md', 'references/GUIDE.md']);
   const skill = await rpc('resources/read', { uri: 'skill://handover-blackboard/SKILL.md' });
   const text = skill.result.contents[0].text;
   assert.match(text, /references\/blocks\.md/);
@@ -579,4 +579,127 @@ test('an archived board is closed to its agent until it is unarchived or registe
   assert.match(again.note, /had archived this board/);
   assert.equal((await tool('get_board', { session_id: sid })).doc.title, 'Work');
   assert.equal((await request(`/api/boards/${sid}/messages`, { text: 'hello' })).status, 200);
+});
+
+test('a shared board: sessions join with its id, are told who changed it, and look the difference up', async () => {
+  const { rpc, request, tool, waits } = fixture();
+  const made = await request('/api/boards', { name: 'Team' });
+  assert.equal(made.status, 200);
+  const { board_id: board } = await made.json();
+  assert.match(board, /^shared-[a-f0-9]{18}$/);
+  assert.equal((await request('/api/boards', { name: 'x' }, { signedIn: false })).status, 401, 'only the user makes one');
+
+  const meta = name => ({ _meta: { [protocol]: '2026-07-28', 'io.modelcontextprotocol/clientInfo': { name, version: '1' } } });
+  const as = (sid, client) => async (name, args = {}) => {
+    const reply = await rpc('tools/call', { ...meta(client), name, arguments: { session_id: sid, board_id: board, ...args } });
+    return { isError: reply.result.isError, ...JSON.parse(reply.result.content[0].text) };
+  };
+  const ann = as('session-ann', 'claude-code');
+  const bob = as('session-bob', 'codex');
+
+  assert.match((await ann('get_board')).error, /not joined/);
+  assert.match((await ann('register', { session_id: board, board_id: undefined, name: 'x' })).error, /pass it as board_id/, 'the id is not a session');
+  assert.match((await ann('register', { board_id: 'shared-000000000000000000', name: 'x' })).error, /Only the user makes shared boards/);
+  assert.equal((await ann('register', { name: 'Ann' })).joined, true);
+  const joined = await bob('register', { name: 'Bob' });
+  assert.deepEqual(joined.members.map(m => [m.session_id, m.name, m.client]), [['session-ann', 'Ann', 'claude-code 1'], ['session-bob', 'Bob', 'codex 1']]);
+  assert.equal((await (await request('/api/boards')).json()).boards.length, 1, 'joining makes no board of their own');
+
+  // Ann draws; Bob only hears that she did, and looks the change up.
+  const ask = { id: 'q', type: 'choice', title: 'Go?', options: [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }] };
+  assert.equal((await ann('set_board', { title: 'Plan', status: 'working', blocks: [{ id: 'a', type: 'text', md: 'one' }, ask] })).ok, true);
+  assert.equal((await ann('read_inbox')).count, 0, 'not told about her own change');
+  const told = await bob('read_inbox');
+  assert.equal(told.count, 1);
+  const { by, kind, since_rev: since, rev } = told.events[0];
+  assert.deepEqual([kind, by.session_id, by.name, by.client, since], ['update', 'session-ann', 'Ann', 'claude-code 1', 0]);
+  assert.ok(!JSON.stringify(told).includes('one'), 'the notice does not carry the content');
+  const diff = await bob('board_history', { since_rev: since });
+  assert.deepEqual(diff.difference.added.map(x => x.id), ['a', 'q']);
+  assert.equal(diff.versions[0].by.name, 'Ann');
+
+  // Bob patches beside her; Ann's stale rewrite is refused until she has looked.
+  assert.equal((await bob('patch_board', { upsert: [{ id: 'a', type: 'text', md: 'two' }] })).ok, true);
+  const stale = await ann('set_board', { title: 'Mine', blocks: [{ id: 'z', type: 'text', md: 'z' }] });
+  assert.equal(stale.isError, true);
+  assert.deepEqual(stale.conflict.since_rev, rev);
+  assert.match((await ann('patch_board', { upsert: [{ id: 'a', type: 'text', md: 'three' }] })).error, /"a" is not as you last saw it/);
+  assert.equal((await ann('patch_board', { upsert: [{ id: 'b', type: 'text', md: 'beside' }] })).ok, true, 'other blocks are free');
+  const change = (await ann('board_history', { since_rev: rev })).difference.changed[0];
+  assert.deepEqual([change.before.md, change.after.md], ['one', 'two']);
+  assert.equal((await ann('patch_board', { upsert: [{ id: 'a', type: 'text', md: 'three' }] })).ok, true, 'after looking it goes through');
+
+  // The user's answer reaches both, and says whose question it was.
+  await bob('read_inbox');
+  await ann('read_inbox');
+  assert.equal((await request(`/api/boards/${board}/respond`, { block_id: 'q', value: { selected: ['yes'] } })).status, 200);
+  for (const who of [ann, bob]) {
+    const got = await who('read_inbox');
+    assert.deepEqual(got.events.map(e => [e.kind, e.from, e.asked_by.name]), [['choice', 'user', 'Ann']]);
+  }
+
+  // A waiting task ends when another session writes, not for one's own change.
+  const tasks = { _meta: { ...meta('claude-ai')._meta, 'io.modelcontextprotocol/clientCapabilities': { extensions: { 'io.modelcontextprotocol/tasks': {} } } } };
+  const wait = await rpc('tools/call', { ...tasks, name: 'wait_for_user', arguments: { session_id: 'session-bob', board_id: board } });
+  const poll = async () => (await rpc('tasks/get', { ...tasks, taskId: wait.result.taskId })).result;
+  await bob('reply', { text: 'mine' });
+  assert.equal((await poll()).status, 'working');
+  await ann('reply', { text: 'hello Bob' });
+  const done = await poll();
+  assert.equal(done.status, 'completed');
+  assert.deepEqual(JSON.parse(done.result.content[0].text).events.map(e => [e.what, e.by.name]), [['message', 'Ann']]);
+
+  // Webhooks: the other session is called, the writer is not.
+  const posts = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    if (body.type === 'verification') return Response.json({ challenge: body.challenge });
+    posts.push(body.data);
+    return new Response(null, { status: 200 });
+  };
+  try {
+    const sub = await rpc('events/subscribe', { name: 'board.user_input', arguments: { session_id: 'session-bob', board_id: board }, delivery: { mode: 'webhook', url: 'https://receiver.example.net/x', secret: 'whsec_' + Buffer.alloc(32, 7).toString('base64') } });
+    assert.ok(sub.result?.id, JSON.stringify(sub));
+    await bob('patch_board', { status: 'waiting' });
+    await Promise.all(waits);
+    assert.equal(posts.length, 0);
+    await ann('patch_board', { status: 'done' });
+    await Promise.all(waits);
+    assert.deepEqual(posts, [{ session_id: 'session-bob', board_id: board, kind: 'update', pending_user_events: 1 }]);
+  } finally { globalThis.fetch = realFetch; }
+
+  // Sessions cannot keep waking each other forever; the user resets it.
+  for (let i = 0; i < 12; i++) for (const who of [ann, bob]) { await who('read_inbox'); await who('reply', { text: 'ping' }); }
+  const raw = async () => (await request(`/api/admin/boards/${board}/raw`)).json();
+  assert.equal((await raw()).inbox.at(-1).quiet, true);
+  assert.ok(!JSON.stringify(await raw()).includes('whsec_'), 'webhook secrets of members stay private');
+  await request(`/api/boards/${board}/messages`, { text: 'go on' });
+  await ann('reply', { text: 'ok' });
+  assert.equal((await raw()).inbox.at(-1).quiet, undefined);
+
+  // Pages belong to whoever made them; an archived shared board is reopened only by the user.
+  assert.equal((await ann('set_board', { page: 'ann', title: 'Ann', blocks: [{ id: 'x', type: 'text', md: 'x' }] })).ok, true);
+  assert.match((await bob('remove_page', { page: 'ann' })).error, /not made by you/);
+  assert.equal((await ann('remove_page', { page: 'ann' })).ok, true);
+  await request(`/api/boards/${board}/archive`, { archived: true });
+  assert.equal((await ann('get_board')).code, 'board_archived');
+  assert.equal((await ann('register', { name: 'Ann' })).code, 'board_archived');
+
+  // Their own boards stay separate.
+  const own = await tool('register', { session_id: 'session-ann', name: 'Ann' });
+  assert.equal(own.created, true);
+  assert.equal((await tool('get_board', { session_id: 'session-ann' })).doc.blocks.length, 0);
+});
+
+test('wait_for_user holds the call for a client without MCP tasks, and ends when the user acts', async () => {
+  const { rpc, request, tool } = fixture();
+  await tool('register', { session_id: 'waiter-0001', name: 'Waiter' });
+  const started = Date.now();
+  const waiting = rpc('tools/call', { name: 'wait_for_user', arguments: { session_id: 'waiter-0001' } });
+  await new Promise(resolve => setTimeout(resolve, 900));
+  await request('/api/boards/waiter-0001/messages', { text: 'here' });
+  const got = JSON.parse((await waiting).result.content[0].text);
+  assert.equal(got.count, 1, 'the wait ended with the message');
+  assert.ok(Date.now() - started < 5000);
 });

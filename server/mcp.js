@@ -34,6 +34,7 @@ const INSTRUCTIONS = `Handover Blackboard: a one-screen board the user watches t
 1. Call register(session_id, name) first with your own session id and a short agent name; pass the same session_id to every other tool. One session has exactly one board: never register a second session_id, not even for a test or another subject (use pages).
 2. Draw with set_board / patch_board. The board is a living state: replace and remove stale content, do not append logs. It must fit one screen without scrolling.
 3. Ask the user with choice/form blocks, set status "waiting", then read_inbox(session_id, wait_seconds).
+Shared boards: only when the user gives you a board id ("shared-..."), call register with it as board_id and your own session_id; see get_spec topic "shared".
 Full guidance: the "handover-blackboard" skill (skill://handover-blackboard/SKILL.md) or the get_spec tool.`;
 
 // ---------- skill files ----------
@@ -82,6 +83,7 @@ function skillEntry(files = skillFiles()) {
 
 // ---------- tools ----------
 const sid = { type: 'string', description: 'Your session id, the same one you passed to register.' };
+const boardArg = { type: 'string', description: 'Only for a shared board: its id ("shared-..."), given to you by the user. Omit for your own board.' };
 const blockItems = { type: 'object', description: 'A block: {id, type, title?, tone?, bare?, ...type fields}. See the skill or get_spec.', additionalProperties: true };
 const layoutSchema = {
   type: 'object',
@@ -102,12 +104,13 @@ const TOOLS = [
   {
     name: 'register',
     title: 'Register blackboard',
-    description: 'Register (or re-attach to) the blackboard of your session. Call once before the other tools. Re-registering keeps the existing content and reopens a board the user archived. One session has exactly one board: never register a second session_id, not even for a test or another subject (use pages); subagents do not register.',
+    description: 'Register (or re-attach to) the blackboard of your session. Call once before the other tools. Re-registering keeps the existing content and reopens a board the user archived. One session has exactly one board: never register a second session_id, not even for a test or another subject (use pages); subagents do not register. With board_id (an id the user gave you), joins that shared board instead.',
     inputSchema: {
       type: 'object',
       properties: {
         session_id: { type: 'string', description: 'Your own agent session id (unique and stable for this session). If you have to make one up, do it once and keep using it.' },
         name: { type: 'string', description: 'Short display name for you, e.g. "Claude - api refactor".' },
+        board_id: boardArg,
         wake_socket: { type: 'string', description: 'Claude Code only: the value of the CLAUDE_CODE_MESSAGING_SOCKET environment variable (read it with your shell). Lets the board wake you when the user answers or messages you. Omit if it is not set.' },
       },
       required: ['session_id', 'name'],
@@ -116,7 +119,7 @@ const TOOLS = [
   {
     name: 'get_spec',
     title: 'Board reference',
-    description: 'Board reference. Without topic, all of it; with topic, one part: "blocks" (fields of every block type, board markdown), "layout" (document, grid layout, pages, layout tips), "monitor" (monitor pages and their feed), "trust" (html blocks and popups, only in trust mode). Pass your session_id to get it with your own limits.',
+    description: 'Board reference. Without topic, all of it; with topic, one part: "blocks" (fields of every block type, board markdown), "layout" (document, grid layout, pages, layout tips), "monitor" (monitor pages and their feed), "shared" (shared boards), "trust" (html blocks and popups, only in trust mode). Pass your session_id to get it with your own limits.',
     inputSchema: { type: 'object', properties: { session_id: sid, topic: { type: 'string', enum: Object.keys(TOPICS) } } },
     annotations: { readOnlyHint: true },
   },
@@ -152,6 +155,21 @@ const TOOLS = [
     title: 'Read board',
     description: 'Read one page of your board (the first unless you pass page), your page list and limits, stored user answers, recent messages, and the page\'s last render report (overflowing / shrunk blocks at the user\'s screen size).',
     inputSchema: { type: 'object', properties: { session_id: sid, page: pageArg } },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'board_history',
+    title: 'Who changed what',
+    description: 'The kept versions of a page: when, by which session (name, client), and which blocks changed. With since_rev, everything that changed after that version, with the blocks before and after; with rev, one version in full. On a shared board, use it when you are told that another session changed something.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        session_id: sid, page: pageArg,
+        since_rev: { type: 'number', description: 'Show the difference between this version and now.' },
+        rev: { type: 'number', description: 'Show this one version.' },
+        limit: { type: 'number', description: 'How many versions to list, 1-50, default 20.' },
+      },
+    },
     annotations: { readOnlyHint: true },
   },
   {
@@ -226,6 +244,9 @@ const TOOLS = [
   },
 ];
 
+// Every board tool can act on a shared board instead of the session's own.
+for (const tool of TOOLS) if (!['register', 'get_spec'].includes(tool.name)) tool.inputSchema.properties = { session_id: sid, board_id: boardArg, ...tool.inputSchema.properties };
+
 const CACHE = { ttlMs: 300000, cacheScope: 'public' };
 const SKILL_CACHE = { ttlMs: 30000, cacheScope: 'public' }; // follows the settings, so keep it short
 
@@ -236,8 +257,8 @@ class RpcError extends Error {
 // stateless: for hosts that keep nothing between requests. No Mcp-Session-Id is handed out, only the
 // stateless protocol version is offered, and every board tool lists session_id as required.
 // note: one more line for the instructions, e.g. what differs on this host.
-// taskFor(board): whether wait_for_user may answer this board with a task (the local server keeps Claude Code
-// on its own wake socket). pollMs: how often clients should poll a task.
+// taskFor(seat): whether wait_for_user may answer this session with a task (the local server keeps Claude Code
+// on its own wake socket). A seat is the session's own board, or its place on a shared board (store.seats). pollMs: how often clients should poll a task.
 // webhooks: a fetch function; when given, MCP Events with webhook delivery are offered (see events.js).
 function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note = '', taskFor = () => true, pollMs = 5000, webhooks = null }) {
   renderText = (t) => guideFor(t, null);
@@ -267,7 +288,7 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note 
   }
 
   // ---------- wait_for_user as an MCP task ----------
-  // One waiting task per board, kept on the board (b.wait_task), so it is saved with it and survives
+  // One waiting task per seat, kept on it (seat.wait_task), so it is saved with the board and survives
   // between requests on stateless hosts. Its id is the client's handle: long and random.
   const declaresTasks = (meta) => !!(meta && meta[`${META}clientCapabilities`] && meta[`${META}clientCapabilities`].extensions
     && meta[`${META}clientCapabilities`].extensions[TASKS_EXT]);
@@ -276,26 +297,27 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note 
     statusMessage: w.status === 'working' ? 'Waiting for the user to answer or message you on the board' : undefined,
     createdAt: w.created_at, lastUpdatedAt: w.updated_at, ttlMs: WAIT_TTL_MS, pollIntervalMs: pollMs, ...extra,
   });
-  function startWait(b) {
+  function startWait(b, seat) {
     const now = new Date().toISOString();
-    b.wait_task = { id: `wt_${crypto.randomBytes(24).toString('hex')}`, status: 'working', created_at: now, updated_at: now };
+    seat.wait_task = { id: `wt_${crypto.randomBytes(24).toString('hex')}`, status: 'working', created_at: now, updated_at: now };
     store.save(b.session_id);
-    return { resultType: 'task', ...taskView(b.wait_task) };
+    return { resultType: 'task', ...taskView(seat.wait_task) };
   }
   function taskBoard(params) {
     const id = params && typeof params.taskId === 'string' ? params.taskId : '';
-    const b = id && [...store.boards.values()].find((x) => x.wait_task && x.wait_task.id === id);
-    if (!b) throw new RpcError(-32602, 'Task not found (it ended, expired, or a newer wait_for_user replaced it)');
-    return b;
+    for (const b of id ? store.boards.values() : []) {
+      const seat = store.seats(b).find((x) => x.wait_task && x.wait_task.id === id);
+      if (seat) return { b, w: seat.wait_task, who: b.shared ? seat : null };
+    }
+    throw new RpcError(-32602, 'Task not found (it ended, expired, or a newer wait_for_user replaced it)');
   }
   function needTasks(params) {
     if (!declaresTasks(params && params._meta)) throw new RpcError(-32021, 'Missing required client capability', { requiredCapabilities: { extensions: { [TASKS_EXT]: {} } } });
   }
   async function getTask(params) {
-    const b = taskBoard(params);
-    const w = b.wait_task;
+    const { b, w, who } = taskBoard(params);
     if (w.status === 'working') {
-      const unread = b.inbox.some((e) => !e.read_at);
+      const unread = store.hasInput(b, who);
       const expired = Date.now() - Date.parse(w.created_at) > WAIT_TTL_MS;
       if (b.archived) {
         const e = archivedError(b);
@@ -304,7 +326,7 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note 
         w.updated_at = new Date().toISOString();
         store.save(b.session_id);
       } else if (unread || expired) {
-        const r = unread ? await ops.readInbox(b, {}) : { events: [], count: 0, hint: 'No input from the user within 24 hours. Call wait_for_user again if you still need them.' };
+        const r = unread ? await ops.readInbox(b, {}, who) : { events: [], count: 0, hint: 'No input from the user within 24 hours. Call wait_for_user again if you still need them.' };
         w.status = 'completed';
         w.result = text(r);
         w.updated_at = new Date().toISOString();
@@ -314,10 +336,10 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note 
     return taskView(w, w.status === 'completed' ? { result: w.result } : {});
   }
   function cancelTask(params) {
-    const b = taskBoard(params);
-    if (b.wait_task.status === 'working') {
-      b.wait_task.status = 'cancelled';
-      b.wait_task.updated_at = new Date().toISOString();
+    const { b, w } = taskBoard(params);
+    if (w.status === 'working') {
+      w.status = 'cancelled';
+      w.updated_at = new Date().toISOString();
       store.save(b.session_id);
     }
     return {};
@@ -330,33 +352,41 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note 
       throw new OpError(403, `This MCP connection is bound to session "${sess.sid}"; it cannot write to another board.`);
     }
     const key = want || (sess && sess.sid);
+    if (typeof args.board_id === 'string' && args.board_id.trim()) {
+      const shared = ops.sharedBoard(args.board_id);
+      const who = key && store.member(shared, key);
+      if (!who) throw new OpError(404, `You have not joined this shared board. Call register(session_id, name, board_id: "${shared.session_id}") with your own session_id first.`);
+      return { board: shared, who };
+    }
     if (!key) throw new OpError(400, 'session_id is required. Call register(session_id, name) first, then pass the same session_id to every tool.');
     const b = store.get(key);
     if (!b) throw new OpError(404, `No board for session "${key}". Call register(session_id, name) first.`);
+    if (b.shared) throw new OpError(400, `"${key}" is a shared board: pass it as board_id, with your own session_id.`);
     if (b.archived) throw archivedError(b);
-    return b;
+    return { board: b, who: null };
   }
 
   // Codex sends the calling thread's id in _meta.threadId of every tools/call; keep it so the
   // board can queue a wake message to that thread (see wake.js). Not in Codex's docs; source:
   // https://github.com/openai/codex/blob/main/codex-rs/core/src/mcp_tool_call.rs
-  function noteCodexThread(board, meta) {
+  function noteCodexThread(seat, meta) {
     const id = meta && meta.threadId;
-    if (typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) board.codex_thread = id;
+    if (typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) seat.codex_thread = id;
   }
 
   // What the agent's client declared on its last tool call (protocol revision, whether it can take MCP
-  // tasks), kept on the board so the admin panel's raw view shows why an agent can or cannot be woken.
-  function noteClient(board, meta) {
-    const info = meta && meta[`${META}clientInfo`];
+  // tasks), kept on its seat so the admin panel's raw view shows why an agent can or cannot be woken, and
+  // the other sessions of a shared board see what it is. Older clients say it once, when they connect.
+  function noteClient(board, seat, meta, sess) {
+    const info = (meta && meta[`${META}clientInfo`]) || (sess && sess.client);
     const client = {
       protocol: (meta && meta[`${META}protocolVersion`]) || 'legacy',
       tasks: declaresTasks(meta),
       name: info && typeof info.name === 'string' ? `${info.name.slice(0, 80)} ${String(info.version || '').slice(0, 40)}`.trim() : null,
     };
-    const old = board.last_client || {};
+    const old = seat.last_client || {};
     if (old.protocol === client.protocol && old.tasks === client.tasks && old.name === client.name) return;
-    board.last_client = { ...client, at: new Date().toISOString() };
+    seat.last_client = { ...client, at: new Date().toISOString() };
     store.save(board.session_id);
   }
 
@@ -368,6 +398,15 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note 
       if (!args.topic) return text(full);
       if (!TOPICS[args.topic]) throw new OpError(400, `topic must be one of ${Object.keys(TOPICS).join('|')}`);
       return text(guideTopic(full, args.topic) || (args.topic === 'trust' ? 'Trust mode is off for your board, so html blocks and popups are not available.' : 'Nothing in this part.'));
+    }
+    if (name === 'register' && typeof args.board_id === 'string' && args.board_id.trim()) {
+      if (sess && sess.sid && sess.sid !== String(args.session_id || '').trim()) throw new OpError(403, `This MCP connection is bound to session "${sess.sid}": join with that session_id.`);
+      const { board, who, result } = ops.join(args.board_id, args.session_id, args.name, args.wake_socket);
+      noteCodexThread(who, meta);
+      noteClient(board, who, meta, sess);
+      if (sess) sess.sid = who.session_id;
+      recent.set(board.session_id, Date.now());
+      return text({ ...result, url: baseUrl() + result.url, members: ops.members(board, who) }); // read again: its client is known now
     }
     if (name === 'register') {
       const { board, result } = ops.register(args.session_id, args.name, args.wake_socket);
@@ -381,23 +420,25 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note 
     }
     const tool = TOOLS.find((t) => t.name === name);
     if (!tool) throw new RpcError(-32602, `Unknown tool: ${name}`);
-    const board = boardFor(sess, args);
-    noteCodexThread(board, meta);
-    noteClient(board, meta);
+    const { board, who } = boardFor(sess, args);
+    const seat = who || board;
+    noteCodexThread(seat, meta);
+    noteClient(board, seat, meta, sess);
     recent.set(board.session_id, Date.now());
-    const { session_id: _, ...rest } = args;
+    const { session_id: _, board_id: _b, ...rest } = args;
     switch (name) {
-      case 'set_board': return text(ops.setBoard(board, rest));
-      case 'patch_board': return text(ops.patchBoard(board, rest));
-      case 'get_board': return text(ops.getBoard(board, rest));
-      case 'remove_page': return text(ops.removePage(board, rest.page));
-      case 'read_inbox': return text(await ops.readInbox(board, rest));
+      case 'set_board': return text(ops.setBoard(board, rest, who));
+      case 'patch_board': return text(ops.patchBoard(board, rest, who));
+      case 'get_board': return text(ops.getBoard(board, rest, who));
+      case 'board_history': return text(ops.boardHistory(board, rest, who));
+      case 'remove_page': return text(ops.removePage(board, rest.page, who));
+      case 'read_inbox': return text(await ops.readInbox(board, rest, who));
       case 'wait_for_user': {
-        if (board.inbox.some((e) => !e.read_at)) return text(await ops.readInbox(board, {}));
-        if (declaresTasks(meta) && taskFor(board)) return startWait(board);
-        return text(await ops.readInbox(board, { wait_seconds: rest.wait_seconds ?? 300 }));
+        if (store.hasInput(board, who)) return text(await ops.readInbox(board, {}, who));
+        if (declaresTasks(meta) && taskFor(seat)) return startWait(board, seat);
+        return text(await ops.readInbox(board, { wait_seconds: rest.wait_seconds ?? 300 }, who));
       }
-      case 'reply': return text(ops.reply(board, rest.text));
+      case 'reply': return text(ops.reply(board, rest.text, who));
       case 'attach_file': return text(ops.attachFile(board, rest));
       case 'clear_response': return text(ops.clearResponse(board, rest.block_id, rest.page));
       case 'monitor_feed': return text(ops.monitorFeed(board, rest));
@@ -416,7 +457,7 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note 
     switch (method) {
       case 'initialize': {
         const want = params && params.protocolVersion;
-        onInitialize();
+        onInitialize(params && params.clientInfo);
         return {
           protocolVersion: LEGACY.includes(want) ? want : LEGACY[0],
           capabilities: capabilities(),
@@ -548,9 +589,9 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note 
     sess.seen = Date.now();
     const ctx = {
       sess,
-      onInitialize() {
+      onInitialize(client) {
         sessId = crypto.randomUUID();
-        ctx.sess = { sid: null, seen: Date.now() };
+        ctx.sess = { sid: null, seen: Date.now(), client };
         sessions.set(sessId, ctx.sess);
         if (!stateless) headers['Mcp-Session-Id'] = sessId;
       },

@@ -260,7 +260,7 @@ addEventListener('load',()=>{size();new ResizeObserver(size).observe(document.bo
 
 export function threadHtml(msgs) {
   if (!msgs.length) return `<div class="thread-empty">${esc(t('thread.empty'))}</div>`;
-  return msgs.map((m) => `<div class="msg from-${m.from}"><div class="msg-meta">${esc(m.from === 'user' ? t('thread.you') : t('thread.agent'))} · ${fmtTime(m.at)}${m.from === 'user' ? ` · ${esc(m.read_at ? t('thread.read') : t('thread.unread'))}` : ''}</div><div class="msg-text" dir="auto">${inline(m.text).replace(/\n/g, '<br>')}</div></div>`).join('');
+  return msgs.map((m) => `<div class="msg from-${m.from}"><div class="msg-meta">${esc(m.from === 'user' ? t('thread.you') : m.name || t('thread.agent'))} · ${fmtTime(m.at)}${m.from === 'user' ? ` · ${esc(m.read_at ? t('thread.read') : t('thread.unread'))}` : ''}</div><div class="msg-text" dir="auto">${inline(m.text).replace(/\n/g, '<br>')}</div></div>`).join('');
 }
 
 // CSS grid for a document: named areas, or an automatic grid.
