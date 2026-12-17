@@ -250,6 +250,7 @@ if ('Notification' in window && Notification.permission === 'default') {
 }
 
 // ---------- plates (tabs) ----------
+const SHARED_ICON = '<svg class="shared-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="5.5" cy="5.5" r="2.3"/><path d="M1.5 13a4 4 0 0 1 8 0"/><path d="M10 3.4a2.3 2.3 0 0 1 0 4.2M11.4 9.4A4 4 0 0 1 14.5 13"/></svg>';
 function renderPlates() {
   if (dragged) return; // redrawn when the drag ends (it would pull the tab out from under the pointer)
   const el = $('#plates');
@@ -263,14 +264,19 @@ function renderPlates() {
       const st = STATUS[b.status] || STATUS.idle;
       const unseen = b.session_id !== state.current && (state.seen[b.session_id] ?? -1) < b.rev;
       return `<button type="button" class="plate ${st.cls}${b.session_id === state.current ? ' active' : ''}" data-sid="${esc(b.session_id)}"${state.user ? ' draggable="true"' : ''} title="${esc(b.title || b.name)} · ${st.label}">
-        <span class="dot"></span><span class="plate-name">${esc(b.name)}</span>${unseen ? `<span class="new">${esc(t('viewer.badge.new'))}</span>` : ''}</button>`;
+        <span class="dot"></span>${b.shared ? SHARED_ICON : ''}<span class="plate-name">${esc(b.name)}</span>${unseen ? `<span class="new">${esc(t('viewer.badge.new'))}</span>` : ''}</button>`;
     }).join('');
+  }
+  if (state.user && !state.showArchived) {
+    const add = esc(t('viewer.shared.add'));
+    el.insertAdjacentHTML('beforeend', `<button type="button" class="plate-add" title="${add}" aria-label="${add}">＋</button>`);
   }
   const archived = state.list.filter((b) => b.archived).length;
   $('#btn-archived').textContent = state.showArchived ? themeWord('back') : archived ? t('viewer.ledge.archivedCount', { n: archived }) : t('viewer.ledge.archived');
 }
 
 $('#plates').addEventListener('click', (e) => {
+  if (e.target.closest('.plate-add')) { openNewShared(); return; }
   const p = e.target.closest('.plate');
   if (p) select(p.dataset.sid);
 });
@@ -384,8 +390,8 @@ function renderBoard() {
         ${doc.subtitle ? `<div class="bh-sub" dir="auto">${inline(doc.subtitle)}</div>` : ''}
       </div>
       <div class="bh-side">
-        ${pg.kind === 'monitor' ? monitorBadge(pg) : ''}<span class="status ${st.cls}">${st.label}</span>
-        <span class="bh-meta"><b>${esc(b.name)}</b> · <span class="sid" title="${esc(b.session_id)}">${esc(b.session_id.slice(0, 8))}</span> · <span data-rel="${esc(b.updated_at)}">${esc(relTime(b.updated_at))}</span></span>
+        ${b.shared ? `<button type="button" class="mon-badge shared-badge" title="${esc(t('viewer.shared.badgeTitle'))}">${SHARED_ICON}${esc(t('viewer.shared.badge'))} · ${b.members.length}</button>` : ''}${pg.kind === 'monitor' ? monitorBadge(pg) : ''}<span class="status ${st.cls}">${st.label}</span>
+        <span class="bh-meta"><b>${esc(b.name)}</b> · ${!b.shared ? `<span class="sid" title="${esc(b.session_id)}">${esc(b.session_id.slice(0, 8))}</span> · ` : pg.by ? `${esc(t('viewer.shared.changedBy', { name: pg.by }))} · ` : ''}<span data-rel="${esc(b.updated_at)}">${esc(relTime(b.updated_at))}</span></span>
       </div>
     </header>`;
   // data-n: the block's place on the page, so a theme can tell blocks apart in the grid and in the focus view
@@ -764,6 +770,46 @@ async function copyDetail(btn) {
   }
   toast(t('common.copied'), btn.closest('.popup'));
 }
+// ---------- shared boards: the user makes one and hands its id to the agents ----------
+function openDialog(title, body) {
+  const inner = $('#modal .modal-inner');
+  inner.innerHTML = `<p class="modal-hint">${esc(t('viewer.modal.closeHint'))}</p><div class="popup popup-detail shared-dialog" role="dialog" aria-label="${esc(title)}">
+    <div class="popup-head"><h2 class="popup-title">${esc(title)}</h2></div>
+    <div class="popup-scroll">${body}</div>
+  </div>`;
+  $('#modal').hidden = false;
+  return inner;
+}
+function openNewShared() {
+  const inner = openDialog(t('viewer.shared.add'), `<p>${esc(t('viewer.shared.addHint'))}</p>
+    <form class="composer"><input class="chalk-input" name="name" maxlength="60" required autocomplete="off" placeholder="${esc(t('viewer.shared.name'))}" aria-label="${esc(t('viewer.shared.name'))}"><button type="submit" class="chalk-btn">${esc(t('viewer.shared.create'))}</button></form>`);
+  const form = $('form', inner);
+  form.elements.name.focus();
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('button', form);
+    btn.disabled = true;
+    try {
+      const { board_id: id } = await api('/api/boards', { method: 'POST', body: { name: form.elements.name.value } });
+      state.current = id;
+      localStorage.setItem('hb.current', id);
+      await loadList();
+      openShared();
+    } catch (err) { toast(err.message, $('.popup', inner)); btn.disabled = false; }
+  });
+}
+function openShared() {
+  const b = state.boards.get(state.current);
+  if (!b || !b.shared) return;
+  detailText = t('viewer.shared.prompt', { name: b.name, id: b.session_id });
+  openDialog(b.name, `<p>${esc(t('viewer.shared.howto'))}</p>
+    <blockquote class="shared-prompt" dir="auto">${esc(detailText)}</blockquote>
+    <div class="actions"><button type="button" class="chalk-btn" data-copy>${esc(t('common.copy'))}</button></div>
+    <h3>${esc(t('viewer.shared.members'))}</h3>
+    ${b.members.length ? `<ul class="shared-members">${b.members.map((m) => `<li><b dir="auto">${esc(m.name)}</b><span>${esc(m.client || t('viewer.shared.unknownClient'))}</span><span class="sid" title="${esc(m.session_id)}">${esc(m.session_id)}</span><span>${m.last_seen_at ? esc(relTime(m.last_seen_at)) : ''}</span></li>`).join('')}</ul>` : `<p class="muted">${esc(t('viewer.shared.noMembers'))}</p>`}`);
+}
+$('#board').addEventListener('click', (e) => { if (e.target.closest('.shared-badge')) openShared(); });
+
 // A row of an entries or logfeed block: open it. Returns true when the click was one.
 function detailClick(e) {
   const row = e.target.closest('[data-open]');

@@ -83,7 +83,7 @@ function makeBoard(snapshot, origin) {
   };
   // Waiting happens in waitForInbox below, across fresh loads of the state.
   const readInbox = ops.readInbox;
-  ops.readInbox = (board, args) => readInbox(board, { ...args, wait_seconds: 0 });
+  ops.readInbox = (board, args, who) => readInbox(board, { ...args, wait_seconds: 0 }, who);
   const guideFor = (text, board) => renderGuide(text, {
     trust: store.trust(board), maxPages: board ? store.maxPages(board) : store.settings.max_pages,
   });
@@ -96,6 +96,7 @@ function makeBoard(snapshot, origin) {
   });
   const userInputs = [];
   store.on('user-input', ({ sid, ev, wakes }) => { if (wakes) userInputs.push({ sid, ev }); });
+  store.on('session-update', ({ sid, ev, wakes }) => { if (wakes) userInputs.push({ sid, ev }); }); // shared boards
   const events = require('./events');
   const cloud = cloudSettings(fs);
   const route = makeRoutes({
@@ -133,7 +134,10 @@ function makeBoard(snapshot, origin) {
     for (const { sid, ev } of userInputs) {
       const b = store.get(sid);
       if (!b) continue;
-      if (b.event_subs && b.event_subs.length) context.waitUntil(events.notify(b, ev, send).catch(console.error));
+      for (const seat of store.seats(b)) {
+        if (!seat.event_subs?.length || !store.isFor(b, seat, ev)) continue;
+        context.waitUntil(events.notify(b, seat, ev, store.unreadFor(b, b.shared ? seat : null).length, send).catch(console.error));
+      }
       if (grok && grok.boards.includes(sid)) context.waitUntil(events.wakeRoutine(grok, b, ev, send).catch(console.error));
     }
   }
@@ -165,12 +169,13 @@ function sendJson(res, status, data) {
 // /api/admin/cloud...: the state of the cloud agents for the "Connect agents" page (owner only).
 async function cloudRoutes({ store, cloud, events, OpError }, res, action, m, jsonBody) {
   if (!action.startsWith('cloud')) return false;
-  const boards = [...store.boards.values()].map(b => ({ session_id: b.session_id, name: b.name }));
+  // A routine starts a new run with no session of its own, so it cannot take part in shared boards.
+  const boards = [...store.boards.values()].filter(b => !b.shared).map(b => ({ session_id: b.session_id, name: b.name }));
   const view = () => {
     const grok = cloud.get().grok;
     const subscriptions = [];
     for (const b of store.boards.values()) {
-      for (const s of b.event_subs || []) {
+      for (const s of store.seats(b).flatMap(seat => seat.event_subs || [])) {
         if (!s.expires_at || Date.parse(s.expires_at) > Date.now()) subscriptions.push({ session_id: b.session_id, name: b.name, id: s.id, expires_at: s.expires_at });
       }
     }
@@ -206,8 +211,9 @@ async function cloudRoutes({ store, cloud, events, OpError }, res, action, m, js
   if (action === 'cloud/unsubscribe' && m === 'POST') {
     const body = await jsonBody();
     const b = typeof body.session_id === 'string' && store.get(body.session_id);
-    if (b && b.event_subs) {
-      b.event_subs = b.event_subs.filter(s => s.id !== body.id);
+    for (const seat of b ? store.seats(b) : []) {
+      if (!seat.event_subs?.some(s => s.id === body.id)) continue;
+      seat.event_subs = seat.event_subs.filter(s => s.id !== body.id);
       store.save(b.session_id);
     }
     return sendJson(res, 200, view());
@@ -283,7 +289,7 @@ function agentCredentials(request, origin, env) {
 }
 
 async function waitForInbox(db, snapshot, board, req, url, messages, signal) {
-  let sid, wait;
+  let sid, wait, shared;
   if (req.url === '/mcp' && messages.length === 1) {
     const message = messages[0];
     const name = message?.method === 'tools/call' ? message.params?.name : null;
@@ -291,7 +297,7 @@ async function waitForInbox(db, snapshot, board, req, url, messages, signal) {
     // wait_for_user answers a client that supports MCP tasks with a task at once: nothing to hold.
     const caps = message.params?._meta?.['io.modelcontextprotocol/clientCapabilities'];
     if (name === 'wait_for_user' && caps?.extensions?.['io.modelcontextprotocol/tasks']) return snapshot;
-    ({ session_id: sid, wait_seconds: wait } = message.params.arguments ?? {});
+    ({ session_id: sid, wait_seconds: wait, board_id: shared } = message.params.arguments ?? {});
     if (name === 'wait_for_user') wait ??= 300;
   } else if (url.pathname === '/api/agent/inbox' && req.method === 'GET') {
     sid = board.tokenBoard(req)?.session_id;
@@ -302,8 +308,10 @@ async function waitForInbox(db, snapshot, board, req, url, messages, signal) {
   }
   const deadline = Date.now() + Math.min(20, Math.max(0, Number(wait) || 0)) * 1000;
   while (Date.now() < deadline && !signal.aborted) {
-    const target = typeof sid === 'string' && board.store.get(sid.trim());
-    if (!target || target.inbox.some(event => !event.read_at)) break;
+    const id = typeof shared === 'string' && shared.trim() ? shared : sid;
+    const target = typeof id === 'string' && typeof sid === 'string' && board.store.get(id.trim());
+    const who = target && target.shared ? board.store.member(target, sid.trim()) : null;
+    if (!target || target.archived || (target.shared && !who) || board.store.hasInput(target, who)) break;
     await new Promise(resolve => setTimeout(resolve, 750));
     if (await currentRevision(db) === snapshot.revision) continue;
     snapshot = await loadState(db);
@@ -399,7 +407,7 @@ async function handle(request, env, context) {
   };
   const db = discoveryOnly ? null : stateSession(env.DB);
   let snapshot = db ? await loadState(db) : { revision: '', files: new Map() };
-  const inbox = messages.some(message => message?.params?.name === 'read_inbox') || pathname === '/api/agent/inbox';
+  const inbox = messages.some(message => ['read_inbox', 'wait_for_user'].includes(message?.params?.name)) || pathname === '/api/agent/inbox';
   if (db && (owner || direct) && inbox) {
     snapshot = await waitForInbox(db, snapshot, makeBoard(snapshot, url.origin), req, url, messages, request.signal);
   }

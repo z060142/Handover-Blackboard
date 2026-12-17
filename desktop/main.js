@@ -71,7 +71,7 @@ function createWindow() {
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e, url) => {
-    if (!url.startsWith(serviceUrl)) { e.preventDefault(); if (/^(https?|mailto):/i.test(url)) shell.openExternal(url); }
+    if (!URL.canParse(url) || new URL(url).origin !== new URL(serviceUrl).origin) { e.preventDefault(); if (/^(https?|mailto):/i.test(url)) shell.openExternal(url); }
   });
   win.webContents.on('before-input-event', (e, input) => {
     if (input.type !== 'keyDown') return;

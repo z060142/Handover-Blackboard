@@ -7,6 +7,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const { archivedError } = require('./ops');
 
 const EVENTS_EXT = 'io.modelcontextprotocol/events';
 const USER_INPUT = 'board.user_input';
@@ -23,7 +24,10 @@ const EVENT_TYPES = [{
   delivery: ['webhook'],
   inputSchema: {
     type: 'object',
-    properties: { session_id: { type: 'string', description: 'The session_id you registered the board with.' } },
+    properties: {
+      session_id: { type: 'string', description: 'The session_id you registered the board with.' },
+      board_id: { type: 'string', description: 'Only for a shared board you joined: its id. You are then also told when another session changes it.' },
+    },
     required: ['session_id'],
     additionalProperties: false,
   },
@@ -31,6 +35,7 @@ const EVENT_TYPES = [{
     type: 'object',
     properties: {
       session_id: { type: 'string' },
+      board_id: { type: 'string' },
       kind: { type: 'string', description: 'What the user did: message, or the type of the block they answered.' },
       pending_user_events: { type: 'integer', description: 'Unread user events waiting in read_inbox.' },
     },
@@ -117,13 +122,15 @@ function makeEventMethods({ store, fetchFn, RpcError }) {
     const p = params || {};
     if (p.name !== USER_INPUT) throw new RpcError(-32023, `Unknown event: ${p.name}`, { kind: 'event' });
     const args = p.arguments || {};
-    const extra = Object.keys(args).filter((k) => k !== 'session_id');
+    const extra = Object.keys(args).filter((k) => k !== 'session_id' && k !== 'board_id');
     if (typeof args.session_id !== 'string' || !args.session_id.trim() || extra.length) {
-      throw invalid('arguments must be { session_id } and nothing else');
+      throw invalid('arguments must be { session_id }, with board_id for a shared board, and nothing else');
     }
     const sid = args.session_id.trim();
-    const board = store.get(sid);
-    if (!board) throw invalid(`No board for session "${sid}". Call register(session_id, name) first.`);
+    const shared = args.board_id !== undefined;
+    const board = store.get(shared ? String(args.board_id).trim() : sid);
+    const seat = shared ? store.member(board, sid) : board;
+    if (!seat || (!shared && board.shared)) throw invalid(shared ? 'You have not joined this shared board. Call register with board_id first.' : `No board for session "${sid}". Call register(session_id, name) first.`);
     const delivery = p.delivery || {};
     if (delivery.mode !== undefined && delivery.mode !== 'webhook') {
       throw new RpcError(-32026, 'Only webhook delivery is offered', { feature: 'deliveryMode', value: delivery.mode });
@@ -131,8 +138,8 @@ function makeEventMethods({ store, fetchFn, RpcError }) {
     const problem = callbackProblem(delivery.url);
     if (problem) throw invalid(problem);
     // One owner per board host, so the principal is fixed; the key is (principal, url, name, arguments).
-    const id = 'sub_' + sha(JSON.stringify(['owner', delivery.url, p.name, { session_id: sid }])).slice(0, 24);
-    return { board, delivery, id };
+    const id = 'sub_' + sha(JSON.stringify(['owner', delivery.url, p.name, { session_id: sid, ...(shared ? { board_id: board.session_id } : {}) }])).slice(0, 24);
+    return { board, seat, delivery, id };
   }
 
   function grant(ttlMs) {
@@ -143,12 +150,13 @@ function makeEventMethods({ store, fetchFn, RpcError }) {
   }
 
   async function subscribe(params) {
-    const { board, delivery, id } = target(params);
+    const { board, seat, delivery, id } = target(params);
     if (!secretKey(delivery.secret)) throw invalid('delivery.secret must be whsec_ followed by the base64 of 24 to 64 bytes');
     const ttl = grant(params.ttlMs);
-    const subs = (board.event_subs || []).filter((s) => live(s));
+    const subs = (seat.event_subs || []).filter((s) => live(s));
     let sub = subs.find((s) => s.id === id);
     if (!sub) {
+      if (board.archived) throw invalid(archivedError(board).message); // a refresh is still taken: the board may be reopened
       sub = { id, name: USER_INPUT, url: delivery.url, secret: delivery.secret };
       const reason = await verify(fetchFn, sub);
       if (reason) throw new RpcError(-32015, 'CallbackEndpointError', { reason });
@@ -157,16 +165,16 @@ function makeEventMethods({ store, fetchFn, RpcError }) {
     }
     sub.secret = delivery.secret; // a refresh may rotate it
     sub.expires_at = new Date(Date.now() + ttl).toISOString();
-    board.event_subs = subs;
+    seat.event_subs = subs;
     store.save(board.session_id);
     return { id, refreshBefore: sub.expires_at, cursor: null, truncated: false };
   }
 
   function unsubscribe(params) {
-    const { board, id } = target(params);
-    const before = (board.event_subs || []).length;
-    board.event_subs = (board.event_subs || []).filter((s) => s.id !== id && live(s));
-    if (board.event_subs.length !== before) store.save(board.session_id);
+    const { board, seat, id } = target(params);
+    const before = (seat.event_subs || []).length;
+    seat.event_subs = (seat.event_subs || []).filter((s) => s.id !== id && live(s));
+    if (seat.event_subs.length !== before) store.save(board.session_id);
     return {}; // idempotent, as ChatGPT asks
   }
 
@@ -177,11 +185,12 @@ function makeEventMethods({ store, fetchFn, RpcError }) {
   };
 }
 
-// Send one user-input event to every live subscription of the board, with bounded retries.
+// Send one event to every live subscription of a seat (a session's own board, or its place on a shared
+// one; pending: what it has not read), with bounded retries.
 // The payload is minimal and carries no instructions; the agent reads the input with read_inbox.
-function notify(board, ev, fetchFn) {
-  const subs = (board.event_subs || []).filter((s) => live(s));
-  const data = { session_id: board.session_id, kind: String(ev.kind), pending_user_events: board.inbox.filter((e) => !e.read_at).length };
+function notify(board, seat, ev, pending, fetchFn) {
+  const subs = (seat.event_subs || []).filter((s) => live(s));
+  const data = { session_id: seat.session_id, ...(board.shared ? { board_id: board.session_id } : {}), kind: String(ev.kind), pending_user_events: pending };
   return Promise.all(subs.map(async (sub) => {
     const eventId = 'evt_' + sha(`${sub.id}:${ev.seq}:${ev.at}`).slice(0, 32);
     const body = JSON.stringify({ eventId, name: USER_INPUT, timestamp: ev.at, data, cursor: null });

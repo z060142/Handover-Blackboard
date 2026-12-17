@@ -14,7 +14,13 @@ const FEED_POINTS = 600;    // recent points kept per number key, for the charts
 const FEED_TEXT_POINTS = 20; // recent values kept per text / true-false key, for tickers
 const PAGE_RE = /^[A-Za-z][A-Za-z0-9_-]{0,23}$/;
 const STATUS_RANK = ['waiting', 'blocked', 'working', 'done', 'idle'];
+// Shared boards: made by the user, joined by any number of sessions with the board's id.
+const SHARED_RE = /^shared-/;
+const MAX_MEMBERS = 50;
+const MAX_WAKE_ROUNDS = 20; // rounds of sessions waking each other without the user acting in between
 const INTERACTIVE_STORED = ['choice', 'form']; // html / popup sends are events only
+// Agent HTML (trust mode) can send by itself, without a click, so it must not speak as the user to others.
+const FROM_HTML = ['html', 'popup'];
 // UI languages (public/i18n/<code>.json). The setting is 'auto' (the browser picks) or one of these.
 const LANGUAGES = ['zh-TW', 'en', 'ja', 'ko', 'zh-CN', 'de', 'fr', 'es', 'it', 'pl', 'cs', 'he', 'ar'];
 const validLanguage = (v) => v === 'auto' || LANGUAGES.includes(v);
@@ -137,6 +143,81 @@ class Store extends EventEmitter {
     return { board: b, created: false };
   }
 
+  // ---------- shared boards ----------
+  // A shared board is a board whose key is its own id ("shared-...") instead of a session's. Each session
+  // that joined has a seat in b.members: what a one-session board keeps on itself (wake socket, waiting
+  // task, subscriptions, client) is kept on the seat, plus how far that session has read.
+  createShared(name) {
+    const { board } = this.register(`shared-${crypto.randomBytes(9).toString('hex')}`, name);
+    board.shared = true;
+    board.members = {};
+    this.touch(board, 'created');
+    return board;
+  }
+
+  member(b, sid) { return (b && b.shared && Object.hasOwn(b.members, sid) && b.members[sid]) || null; }
+
+  // Who is told about input on a board: its one session (the board itself), or everyone who joined.
+  seats(b) { return b.shared ? Object.values(b.members) : [b]; }
+
+  join(b, sid, name) {
+    const now = new Date().toISOString();
+    let who = this.member(b, sid);
+    const joined = !who;
+    if (!who) {
+      if (Object.keys(b.members).length >= MAX_MEMBERS) throw new Error(`this shared board already has ${MAX_MEMBERS} sessions`);
+      who = { session_id: sid, joined_at: now, read_seq: b.seq, seen: {} };
+      b.members = Object.fromEntries([...Object.entries(b.members), [sid, who]]);
+    }
+    who.name = name;
+    who.last_seen_at = now;
+    this.touch(b, 'members');
+    return { who, joined };
+  }
+
+  // The sessions of a shared board, as everyone may see them (no sockets, tasks or webhook secrets).
+  memberList(b) {
+    return this.seats(b).map((m) => ({
+      session_id: m.session_id, name: m.name, client: (m.last_client && m.last_client.name) || null, joined_at: m.joined_at, last_seen_at: m.last_seen_at || null,
+    }));
+  }
+
+  // Whether an event is for this seat. On a shared board: not its own changes, and what agent HTML sent
+  // only if it drew that block itself.
+  isFor(b, seat, e) {
+    if (!b.shared) return true;
+    return e.by !== seat.session_id && !(FROM_HTML.includes(e.kind) && e.asked_by && e.asked_by !== seat.session_id);
+  }
+
+  // What a session has not read yet. who: its seat on a shared board; null on its own board.
+  unreadFor(b, who) {
+    return who ? b.inbox.filter((e) => e.seq > who.read_seq && this.isFor(b, who, e)) : b.inbox.filter((e) => !e.read_at);
+  }
+
+  // Whether something unread should end a wait (a quiet update does not, see pushUpdate).
+  hasInput(b, who) { return this.unreadFor(b, who).some((e) => !e.quiet); }
+
+  // Tell the other sessions of a shared board that something changed: only that it did, and who did it;
+  // they look up the difference themselves. who: the writer's seat, or null for the user (a restore).
+  // One event per writer and page is kept, so many small edits stay one notice.
+  // Sessions could wake each other forever: after MAX_WAKE_ROUNDS rounds without the user, updates are
+  // still listed but wake nobody, until the user acts on the board.
+  // from_rev: the page's version before this change.
+  pushUpdate(b, who, { page = null, rev, from_rev, what }) {
+    const by = who ? who.session_id : null;
+    if (who) who.last_seen_at = new Date().toISOString();
+    const last = b.inbox.filter((e) => e.kind === 'update').pop();
+    if (!who) b.wake_rounds = 0;
+    else if (!last || this.seats(b).some((m) => m.session_id !== last.by && m.read_seq >= last.seq)) b.wake_rounds = (b.wake_rounds || 0) + 1;
+    b.inbox = b.inbox.filter((e) => !(e.kind === 'update' && e.by === by && e.page === page && e.what === what));
+    // read_at is set from the start: it counts what the user sent, and this is not from the user.
+    const ev = this.pushEvent(b, { kind: 'update', what, page, rev, from_rev, by, read_at: new Date().toISOString(), ...(b.wake_rounds > MAX_WAKE_ROUNDS ? { quiet: true } : {}) });
+    this.save(b.session_id);
+    this.wake(b.session_id);
+    this.emit('session-update', { sid: b.session_id, ev, wakes: !ev.quiet });
+    return ev;
+  }
+
   // ---------- settings ----------
   setSettings(patch) {
     if (patch.max_pages !== undefined) this.settings.max_pages = clampPages(patch.max_pages);
@@ -204,8 +285,8 @@ class Store extends EventEmitter {
     return true;
   }
 
-  // Returns the ids of blocks whose stored answer was dropped.
-  setDoc(b, pg, doc, source = 'agent') {
+  // Returns the ids of blocks whose stored answer was dropped. who: the writer's seat on a shared board.
+  setDoc(b, pg, doc, source = 'agent', who = null) {
     // Drop stored responses whose block disappeared, changed type, or was changed at all: a block the
     // agent rewrote is a new question, so the user sees it unanswered again.
     const cleared = [];
@@ -217,11 +298,21 @@ class Store extends EventEmitter {
         cleared.push(id);
       }
     }
+    if (b.shared) { // who drew each block, so an answer can say whose question it was
+      const was = pg.authors || {};
+      pg.authors = Object.fromEntries(doc.blocks.map((nb) => {
+        const old = pg.doc.blocks.find((x) => x.id === nb.id);
+        return [nb.id, old && JSON.stringify(old) === JSON.stringify(nb) ? was[nb.id] ?? null : who && who.session_id];
+      }));
+      pg.by = who ? who.session_id : null;
+    }
     pg.doc = doc;
+    const before = pg.rev;
     pg.rev = (b.rev || 0) + 1;
     if (source === 'agent') b.last_seen_at = new Date().toISOString();
-    this.pushHistory(b, pg, source);
+    this.pushHistory(b, pg, source, who);
     this.touch(b, 'doc');
+    if (b.shared) this.pushUpdate(b, who, { page: pg.id, rev: pg.rev, from_rev: before, what: 'page' });
     return cleared;
   }
 
@@ -308,9 +399,9 @@ class Store extends EventEmitter {
     return this.history.get(key);
   }
 
-  pushHistory(b, pg, source) {
+  pushHistory(b, pg, source, who = null) {
     const list = this.readHistory(b, pg.id);
-    list.push({ rev: pg.rev, at: new Date().toISOString(), source, doc: pg.doc });
+    list.push({ rev: pg.rev, at: new Date().toISOString(), source, ...(who ? { by: who.session_id } : {}), doc: pg.doc });
     if (list.length > HISTORY_KEEP) list.splice(0, list.length - HISTORY_KEEP);
     const file = this.historyFile(b, pg.id);
     try {
@@ -334,7 +425,8 @@ class Store extends EventEmitter {
   }
 
   respond(b, pg, block, value) {
-    const ev = this.pushEvent(b, { kind: block.type, page: pg.id, block_id: block.id, block_title: block.title || null, value });
+    const ev = this.pushEvent(b, { kind: block.type, page: pg.id, block_id: block.id, block_title: block.title || null, value, ...(b.shared ? { asked_by: pg.authors?.[block.id] ?? null } : {}) });
+    if (INTERACTIVE_STORED.includes(block.type)) b.wake_rounds = 0;
     if (INTERACTIVE_STORED.includes(block.type)) pg.responses[block.id] = { type: block.type, value, at: ev.at, seq: ev.seq };
     this.touch(b, 'response');
     this.wake(b.session_id);
@@ -343,6 +435,7 @@ class Store extends EventEmitter {
 
   userMessage(b, text) {
     const ev = this.pushEvent(b, { kind: 'message', value: { text } });
+    b.wake_rounds = 0;
     b.thread.push({ id: ev.seq, from: 'user', text, at: ev.at });
     if (b.thread.length > MAX_THREAD) b.thread.splice(0, b.thread.length - MAX_THREAD);
     this.touch(b, 'message');
@@ -350,36 +443,47 @@ class Store extends EventEmitter {
     return ev;
   }
 
-  agentMessage(b, text) {
+  agentMessage(b, text, who = null) {
     b.seq += 1;
-    const m = { id: b.seq, from: 'agent', text, at: new Date().toISOString() };
+    const m = { id: b.seq, from: 'agent', text, at: new Date().toISOString(), ...(who ? { by: who.session_id, name: who.name } : {}) };
     b.thread.push(m);
     if (b.thread.length > MAX_THREAD) b.thread.splice(0, b.thread.length - MAX_THREAD);
     this.touch(b, 'message');
+    if (b.shared) this.pushUpdate(b, who, { what: 'message' });
     return m;
   }
 
-  readInbox(b, { includeRead = false } = {}) {
+  readInbox(b, { includeRead = false, who = null } = {}) {
     const now = new Date().toISOString();
     const unread = b.inbox.filter((e) => !e.read_at);
-    const out = (includeRead ? b.inbox.slice(-50) : unread).map((e) => ({ ...e }));
-    if (unread.length) {
+    const out = (includeRead ? b.inbox.filter((e) => !who || this.isFor(b, who, e)).slice(-50) : this.unreadFor(b, who)).map((e) => ({ ...e }));
+    if (who) {
+      who.read_seq = b.seq;
+      who.last_seen_at = now;
+      this.save(b.session_id);
+    }
+    if (unread.length) { // on a shared board, "read" means a first session has read it
       unread.forEach((e) => { e.read_at = now; });
       for (const pg of b.pages) for (const r of Object.values(pg.responses)) if (!r.read_at) r.read_at = now;
       for (const m of b.thread) if (m.from === 'user' && !m.read_at) m.read_at = now;
       this.touch(b, 'read');
     }
-    this.emit('inbox-read', b.session_id);
+    this.emit('inbox-read', b.session_id, who ? who.session_id : b.session_id);
     b.last_seen_at = now;
     return out;
   }
 
-  waitInbox(sid, ms) {
+  // who: the seat waiting on a shared board; what is not for it (its own edits) does not end its wait.
+  waitInbox(sid, ms, who = null) {
     return new Promise((resolve) => {
       const set = this.waiters.get(sid) || new Set();
       this.waiters.set(sid, set);
-      const done = () => { clearTimeout(t); set.delete(done); resolve(); };
-      const t = setTimeout(done, ms);
+      const finish = () => { clearTimeout(t); set.delete(done); resolve(); };
+      const done = () => {
+        const b = this.boards.get(sid);
+        if (!who || !b || b.archived || this.hasInput(b, who)) finish();
+      };
+      const t = setTimeout(finish, ms);
       set.add(done);
     });
   }
@@ -389,7 +493,11 @@ class Store extends EventEmitter {
     if (set) for (const fn of [...set]) fn();
   }
 
-  setArchived(b, archived) { b.archived = !!archived; this.touch(b, 'archive'); }
+  setArchived(b, archived) {
+    b.archived = !!archived;
+    this.touch(b, 'archive');
+    if (b.archived) this.wake(b.session_id); // an agent waiting for the user is told at once
+  }
 
   remove(sid) {
     const b = this.boards.get(sid);
@@ -410,16 +518,17 @@ class Store extends EventEmitter {
     return {
       session_id: b.session_id, name: b.name, created_at: b.created_at, updated_at: b.updated_at,
       last_seen_at: b.last_seen_at || null, rev: b.rev, archived: b.archived,
-      pages: b.pages.map((pg) => ({ id: pg.id, title: pg.title, rev: pg.rev, doc: pg.doc, responses: pg.responses, ...(pg.kind ? { kind: pg.kind, feed: this.feedView(b, pg) } : {}) })),
+      pages: b.pages.map((pg) => ({ id: pg.id, title: pg.title, rev: pg.rev, doc: pg.doc, responses: pg.responses, ...(b.shared && pg.by ? { by: this.member(b, pg.by)?.name || pg.by } : {}), ...(pg.kind ? { kind: pg.kind, feed: this.feedView(b, pg) } : {}) })),
       trust: this.trust(b), thread: b.thread.slice(-100),
       unread_by_agent: b.inbox.filter((e) => !e.read_at).length,
+      ...(b.shared ? { shared: true, members: this.memberList(b) } : {}),
     };
   }
 
   summary(b) {
     return {
       session_id: b.session_id, name: b.name, title: b.pages[0].doc.title, status: this.status(b), created_at: b.created_at,
-      pages: b.pages.length,
+      pages: b.pages.length, ...(b.shared ? { shared: true } : {}),
       updated_at: b.updated_at, rev: b.rev, archived: b.archived,
       unread_by_agent: b.inbox.filter((e) => !e.read_at).length,
       last_agent_msg: (() => { const m = b.thread.filter((x) => x.from === 'agent').pop(); return m ? { id: m.id, text: m.text.slice(0, 160) } : null; })(),
@@ -427,4 +536,4 @@ class Store extends EventEmitter {
   }
 }
 
-module.exports = { Store, fileKey, PAGE_CAP, PAGE_RE, LANGUAGES, validLanguage, THEMES };
+module.exports = { Store, SHARED_RE, fileKey, PAGE_CAP, PAGE_RE, LANGUAGES, validLanguage, THEMES };

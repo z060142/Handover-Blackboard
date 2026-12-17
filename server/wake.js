@@ -97,7 +97,7 @@ function queueCodex(thread, text) {
 }
 
 function makeWaker(store, log = () => {}) {
-  const pending = new Map(); // session id -> when it was woken, until it reads its inbox
+  const pending = new Map(); // session id + board -> when it was woken, until it reads its inbox
   const REWAKE_MS = 5 * 60 * 1000; // a wake the agent never acted on stops blocking the next one after this
   const LISTEN_MS = 25 * 1000; // how long one listen request waits
   const SEEN_MS = 90 * 1000; // a plugin that listened for a board this recently gets its wakes
@@ -105,7 +105,20 @@ function makeWaker(store, log = () => {}) {
   const mail = new Map(); // board session id -> reminders not yet picked up by its plugin
   const waiting = new Set(); // open listen requests: { sids, wake }
 
-  function describe(b, ev) {
+  const key = (b, seat) => `${seat.session_id}\n${b.session_id}`;
+
+  // A reminder arrives as if the user typed it, so a name or title another session chose must stay a short
+  // quoted word in it: no line breaks, quotes or control characters.
+  const plain = (s) => String(s || '').replace(/[\p{C}\p{Z}"`“”「」\[\]]+/gu, ' ').trim().slice(0, 60);
+
+  function describe(b, seat, ev) {
+    if (b.shared) {
+      const m = ev.by && store.member(b, ev.by);
+      const what = ev.kind === 'update' ? `${m ? `Session "${plain(m.name)}"` : 'The user'} changed the shared board "${b.name}"`
+        : ev.kind === 'message' ? `The user left a message on the shared board "${b.name}"`
+          : `The user answered "${plain(ev.block_title || ev.block_id)}" on the shared board "${b.name}"`;
+      return `[Handover Blackboard] ${what}. Call read_inbox with session_id "${seat.session_id}" and board_id "${b.session_id}" to see it.`;
+    }
     const where = ev.kind === 'message' ? 'sent you a message'
       : `answered "${ev.block_title || ev.block_id}"${b.pages.length > 1 ? ` on page "${ev.page}"` : ''}`;
     return `[Handover Blackboard] The user ${where} on your board "${b.name}". `
@@ -113,31 +126,38 @@ function makeWaker(store, log = () => {}) {
   }
 
   // ev: the inbox event just pushed. wake: whether this kind of event may wake the agent.
+  // On a shared board every session that joined is woken, except the one that made the change.
   async function notify(b, ev, wake) {
     if (!wake || !store.settings.wake_agents) return;
+    await Promise.all(store.seats(b).filter((s) => store.isFor(b, s, ev)).map((s) => notifySeat(b, s, ev)));
+  }
+
+  async function notifySeat(b, seat, ev) {
+    const k = key(b, seat);
+    const sid = seat.session_id;
     // An agent waiting in an MCP task (wait_for_user) gets the input through the task: no second wake.
-    if (b.wait_task && b.wait_task.status === 'working') return;
-    if (Date.now() - (pending.get(b.session_id) || 0) < REWAKE_MS) return;
-    if (Date.now() - (seen.get(b.session_id) || 0) < SEEN_MS) {
-      pending.set(b.session_id, Date.now());
-      mail.set(b.session_id, [...(mail.get(b.session_id) || []), describe(b, ev)]);
-      for (const w of waiting) if (w.sids.includes(b.session_id)) w.wake();
+    if (seat.wait_task && seat.wait_task.status === 'working') return;
+    if (Date.now() - (pending.get(k) || 0) < REWAKE_MS) return;
+    if (Date.now() - (seen.get(sid) || 0) < SEEN_MS) {
+      pending.set(k, Date.now());
+      mail.set(sid, [...(mail.get(sid) || []), describe(b, seat, ev)]);
+      for (const w of waiting) if (w.sids.includes(sid)) w.wake();
       return;
     }
-    const peer = (b.wake_socket && findPeer(b.wake_socket)) || findPeer(null, b.session_id);
-    if (!peer && b.codex_thread) {
-      pending.set(b.session_id, Date.now());
-      const err = await queueCodex(b.codex_thread, describe(b, ev));
-      if (err) { pending.delete(b.session_id); log(`[wake] ${b.name}: codex queue failed: ${err}`); }
+    const peer = (seat.wake_socket && findPeer(seat.wake_socket)) || findPeer(null, sid);
+    if (!peer && seat.codex_thread) {
+      pending.set(k, Date.now());
+      const err = await queueCodex(seat.codex_thread, describe(b, seat, ev));
+      if (err) { pending.delete(k); log(`[wake] ${b.name}: codex queue failed: ${err}`); }
       return;
     }
     if (!peer) return log(`[wake] ${b.name}: no live Claude Code session for this board`);
-    pending.set(b.session_id, Date.now());
-    const ok = await send(peer, describe(b, ev));
-    if (!ok) { pending.delete(b.session_id); log(`[wake] ${b.name}: could not reach the session`); }
+    pending.set(k, Date.now());
+    const ok = await send(peer, describe(b, seat, ev));
+    if (!ok) { pending.delete(k); log(`[wake] ${b.name}: could not reach the session`); }
   }
 
-  function cleared(sid) { pending.delete(sid); }
+  function cleared(boardId, sid) { pending.delete(`${sid}\n${boardId}`); }
 
   function take(sids) {
     const events = [];
@@ -170,7 +190,7 @@ function makeWaker(store, log = () => {}) {
 
   // A live Claude Code session for this board: it is woken through its socket, so the local server
   // does not answer its wait_for_user with an MCP task.
-  const hasPeer = (b) => !!((b.wake_socket && findPeer(b.wake_socket)) || findPeer(null, b.session_id));
+  const hasPeer = (seat) => !!((seat.wake_socket && findPeer(seat.wake_socket)) || findPeer(null, seat.session_id));
 
   return { notify, cleared, listen, hasPeer };
 }

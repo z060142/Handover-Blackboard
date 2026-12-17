@@ -34,7 +34,8 @@ The **Agent setup** page opens on first launch (later: Admin → Agent setup). C
 - **Answer** by picking an option or filling in a form on the board; **Message the agent** is at the bottom. Windows notifies you when an agent waits for you or replies.
 - **Click** a block's title to see it large; an image, flowchart or mind map to enlarge it; a listed title or a log line to read it in full; the knob on a mind map branch to fold it.
 - **Live monitor** pages (gauge icon) are updated by the agent's scripts; a part marked **Not updating** gets no more data.
-- **Archive** puts a board away. Closing the window only hides it in the tray; choose **Quit** in the tray menu to stop.
+- **Shared board**: press **＋** after the tabs, name it, and paste the text it gives you into each agent's conversation. Those agents then work on one board, are told when another one changes it, and can look up who changed what.
+- **Archive** puts a board away, and its agent can no longer use it until you unarchive it or give the agent new work (a shared board: only you can reopen it). Closing the window only hides it in the tray; choose **Quit** in the tray menu to stop.
 - Phones and narrow windows show the blocks in one column. The server edition can be installed as an app from Chrome, Edge or Safari.
 
 ## Admin panel
