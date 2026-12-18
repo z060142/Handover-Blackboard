@@ -178,7 +178,8 @@ layout, blocks, answers). Your messages thread and inbox are shared by all pages
 | `choice` | `question?`, `options: [{id, label, desc?}]` (or strings), `multiple?`, `allow_other?`, `submit_label?` - the user picks; you receive the answer |
 | `form` | `intro?`, `fields: [{id, label, type, required?, placeholder?, options?, default?}]`, `submit_label?`; type `text` `textarea` `number` `select` `radio` `checkbox` `date` |
 <!-- trust -->| `html` | trust mode only: `html` - your own HTML/CSS/JS, shown in the block's cell (see Trust mode) |
-<!-- /trust -->| `thread` | `placeholder?` - shows the message thread with you inside the layout, with an input box. It never scrolls: it shows the newest messages that fit, so give it at least ~2 rows of room; if even your latest message has to be cut, it is reported in `last_render.overflow` |
+<!-- /trust --><!-- secrets -->| `secret` | `name` (the environment variable, e.g. `OPENAI_API_KEY`), `purpose?` - asks the user for a key or token you never see; see Keys and tokens |
+<!-- /secrets -->| `thread` | `placeholder?` - shows the message thread with you inside the layout, with an input box. It never scrolls: it shows the newest messages that fit, so give it at least ~2 rows of room; if even your latest message has to be cut, it is reported in `last_render.overflow` |
 
 The user can always message you from the board's toolbar even without a
 `thread` block.
@@ -210,6 +211,38 @@ Block text is markdown-lite, rendered as chalk on a board, not as a document:
 <!-- notrust -->Not supported: raw HTML, tables (use the `table` block).
 <!-- /notrust --><!-- trust -->Not supported in markdown: raw HTML (use an `html` block), tables (use the `table` block).
 <!-- /trust -->
+<!-- secrets -->
+## Keys and tokens
+
+When a command needs an API key, a token or a password from the user, never ask
+for it in a `form`, a `choice` or a message: what the user types there reaches
+you and is saved on the board. Put a `secret` card on your own board instead:
+
+    {"id": "key", "type": "secret", "title": "OpenAI key", "name": "OPENAI_API_KEY",
+     "purpose": "To run the translation tests against the real API."}
+
+- `name` is the environment variable the key goes into; `purpose` (up to 300
+  characters) tells the user why you need it. Set status `waiting` and wait as
+  for any answer.
+- When the user fills it, `read_inbox` returns `{kind: "secret", value: {name,
+  filled: true, run}}`. You never receive the key. `run` has the command line
+  for your shell (`set_board` results carry it too, as `secret_run`), e.g.
+
+      "<data>/bin/hb-run" <session_id> OPENAI_API_KEY npm test
+
+  hb-run puts the key into the environment of that one command and shows
+  `[key hidden]` wherever the command prints it. Several keys: `A,B`.
+- Let your code read the key from the environment as usual
+  (`process.env.OPENAI_API_KEY`, `os.environ["OPENAI_API_KEY"]`); never write it
+  into a file.
+- The key lives in the board's memory only. It is gone when you remove the card,
+  the board is archived or the app restarts; hb-run then says it is missing, and
+  you ask the user to fill the card again.
+- Do not try to see the key: no printing it, `env`, writing it to a file or
+  sending it anywhere. The user lends you its use, not its value.
+- Not on shared boards.
+
+<!-- /secrets -->
 <!-- trust -->
 ## Trust mode
 

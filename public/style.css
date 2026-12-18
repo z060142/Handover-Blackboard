@@ -385,6 +385,9 @@ input.other { margin-top: .4em; }
 .resp-note { margin-top: .55em; font-size: .85em; color: var(--chalk-2); }
 .resp-note .read { color: var(--green); }
 .resp-note .unread { color: var(--yellow); }
+.secret-name { margin: .2em 0 .5em; }
+.secret > .chalk-input { width: 100%; -webkit-text-security: disc; } /* a text field shown as dots: a password field would draw in password managers */
+.secret-note { margin: .6em 0 0; font-size: .8em; color: var(--chalk-dim); }
 
 /* ---------- thread ---------- */
 .inline-thread { display: flex; flex-direction: column; height: 100%; gap: .5em; }

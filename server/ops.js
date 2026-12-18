@@ -42,7 +42,11 @@ const MAX_FEED_KEYS = 64;
 const MONITOR_WORD = /monitor|dashboard|live|status|metrics|gauge|監控|监控|監視|监视|即時|实时|實時|儀表|仪表|看板|狀態|状态|モニター|ダッシュボード|ライブ|모니터|대시보드|실시간|überwachung|surveillance|tablero|monitoraggio|monitorowanie|sledování|ניטור|مراقبة/i;
 
 // who, in all of these: the session's seat on a shared board (store.member); null on a session's own board.
-function makeOps(store, { baseUrl = () => '' } = {}) {
+// secretRun(b): how the agent runs a command with the keys of its secret cards (hosts with hb-run only).
+function makeOps(store, { baseUrl = () => '', secretRun = null } = {}) {
+  // Secret cards: only where hb-run exists (the local server) and only on a session's own board.
+  const secretsFor = (b) => (!secretRun ? undefined : b.shared ? 'is not available on shared boards' : true);
+  const secretHint = (b, doc) => (secretRun && doc.blocks.some((x) => x.type === 'secret') ? { secret_run: secretRun(b) } : {});
   function checkSession(sessionId, name) {
     if (typeof sessionId !== 'string' || !sessionId.trim() || sessionId.length > 128) {
       throw new OpError(400, 'session_id must be a non-empty string of at most 128 chars');
@@ -172,7 +176,7 @@ function makeOps(store, { baseUrl = () => '' } = {}) {
   function commit(b, pg, input, { isNew = false, pageTitle, kind, who = null } = {}) {
     const current = isNew || sawLatest(pg, who);
     const monitor = (kind || pg.kind || 'normal') === 'monitor';
-    const { doc, errors, warnings } = validateDoc(input, { trust: store.trust(b), monitor });
+    const { doc, errors, warnings } = validateDoc(input, { trust: store.trust(b), monitor, secrets: secretsFor(b) });
     if (errors.length) {
       if (isNew) b.pages.splice(b.pages.indexOf(pg), 1);
       throw new OpError(422, 'Board document rejected; nothing was changed.', { errors, warnings });
@@ -184,7 +188,7 @@ function makeOps(store, { baseUrl = () => '' } = {}) {
     }
     const cleared = store.setDoc(b, pg, doc, 'agent', who);
     if (current) markSeen(b, pg, who); // otherwise it still has others' changes to look up
-    return { ok: true, page: pg.id, rev: b.rev, warnings, ...(cleared.length ? { responses_cleared: cleared } : {}), ...(isNew ? { note: `page "${pg.id}" created (${b.pages.length}/${store.maxPages(b)})` } : {}), ...renderInfo(b, pg), ...unread(b, who), ...trustNotice(b, who) };
+    return { ok: true, page: pg.id, rev: b.rev, warnings, ...(cleared.length ? { responses_cleared: cleared } : {}), ...(isNew ? { note: `page "${pg.id}" created (${b.pages.length}/${store.maxPages(b)})` } : {}), ...secretHint(b, doc), ...renderInfo(b, pg), ...unread(b, who), ...trustNotice(b, who) };
   }
 
   // ---------- shared boards: not undoing what another session wrote ----------
@@ -489,7 +493,7 @@ function makeOps(store, { baseUrl = () => '' } = {}) {
     return { ok: true };
   }
 
-  return { register, join, members, sharedBoard, boardHistory, setBoard, patchBoard, getBoard, removePage, attachFile, readInbox, reply, clearResponse, limits, monitorFeed, checkFeed };
+  return { register, join, members, sharedBoard, boardHistory, setBoard, patchBoard, getBoard, removePage, attachFile, readInbox, reply, clearResponse, limits, monitorFeed, checkFeed, secretsFor, secretRun };
 }
 
 module.exports = { makeOps, OpError, archivedError };

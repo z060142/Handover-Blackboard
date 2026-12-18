@@ -212,6 +212,23 @@ function makeRoutes(host) {
         userInput(board, ev, INTERACTIVE.includes(target.type) || (target.type === 'popup' ? !!block.popup.notify : !!block.notify));
         return send(res, 200, { ok: true });
       }
+      // A secret card: the key goes into the board's memory only. The agent hears that it is there, never what it is.
+      if (action === 'secret' && m === 'POST' && ops.secretRun) {
+        needOpen(board);
+        const { block_id: blockId, page, value, clear } = await jsonBody(req);
+        const pg = page ? store.page(board, String(page)) : board.pages[0];
+        const block = pg && pg.doc.blocks.find((x) => x.id === blockId && x.type === 'secret');
+        if (!block) throw new OpError(404, 'no such secret card', { code: 'no_such_block' });
+        const key = clear ? null : typeof value === 'string' ? value.trim() : '';
+        if (key !== null && !key) throw new OpError(400, 'paste the key first', { code: 'secret_required' });
+        if (key !== null && key.length > 16384) throw new OpError(400, 'the key is longer than 16 KB', { code: 'secret_too_long' });
+        store.setSecret(board, block.name, key);
+        const ev = store.secretEvent(board, pg, block, key === null
+          ? { name: block.name, filled: false, note: `The user removed ${block.name} from the board. Commands that need it will fail until the user fills the card again.` }
+          : { name: block.name, filled: true, note: `The user gave ${block.name}. You cannot read it, and must not try to: run the command that needs it through hb-run, which passes it to that command only.`, run: ops.secretRun(board) });
+        userInput(board, ev, true);
+        return send(res, 200, { ok: true });
+      }
       if (action === 'messages' && m === 'POST') {
         needOpen(board);
         const { text } = await jsonBody(req);
@@ -348,7 +365,7 @@ function makeRoutes(host) {
         if (!pg) throw new OpError(404, 'no such page', { code: 'no_such_page' });
         const v = store.readHistory(b, pg.id).find((x) => x.rev === Number(rev));
         if (!v) throw new OpError(404, 'that version is no longer kept', { code: 'version_gone' });
-        const { doc, errors } = validateDoc(v.doc, { trust: store.trust(b), monitor: pg.kind === 'monitor' });
+        const { doc, errors } = validateDoc(v.doc, { trust: store.trust(b), monitor: pg.kind === 'monitor', secrets: ops.secretsFor(b) });
         if (errors.length) throw new OpError(422, `this version cannot be restored under the current settings: ${errors[0]}`, { errors, code: 'restore_rejected', params: { detail: errors[0] } });
         store.setDoc(b, pg, doc, 'restore');
         store.pushEvent(b, { kind: 'restore', page: pg.id, value: { restored_rev: v.rev, note: `The user restored page "${pg.id}" to an earlier version (rev ${v.rev}) from the admin panel. Read it with get_board before changing that page.` } });

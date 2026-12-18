@@ -69,6 +69,9 @@ class Store extends EventEmitter {
     this.render = new Map(); // sid -> { page id -> last render report } (not persisted)
     this.feeds = new Map(); // feed id -> { sid, page } (monitor pages; the feed itself is stored on the page)
     this.feedHist = new Map(); // "<sid>\n<page>" -> Map(key -> [[time, value], ...]) (memory only)
+    // Keys the user gave on a board's secret cards: memory only, never saved, never in a view or event.
+    // A key lives while its card is on the board; archiving the board or quitting the app drops it.
+    this.secrets = new Map(); // "<sid>\n<name>" -> { value, at, uses, used_at }
     // Write each change at once instead of a moment later: hosts that stop after each request set this.
     this.sync = false;
     this.load();
@@ -113,6 +116,7 @@ class Store extends EventEmitter {
   flushAll() { for (const sid of [...this.timers.keys()]) this.flush(sid); }
 
   touch(b, kind) {
+    this.pruneSecrets(b);
     b.rev = (b.rev || 0) + 1;
     b.updated_at = new Date().toISOString();
     this.save(b.session_id);
@@ -502,6 +506,7 @@ class Store extends EventEmitter {
   remove(sid) {
     const b = this.boards.get(sid);
     if (!b) return;
+    this.pruneSecrets(b, true);
     for (const pg of b.pages) this.dropFeed(b, pg);
     this.boards.delete(sid);
     this.byToken.delete(b.token);
@@ -513,6 +518,60 @@ class Store extends EventEmitter {
     this.emit('change', { sid, rev: -1, kind: 'removed' });
   }
 
+  // ---------- secret cards ----------
+  secretNames(b) {
+    return new Set(b.archived ? [] : b.pages.flatMap((pg) => pg.doc.blocks.filter((x) => x.type === 'secret').map((x) => x.name)));
+  }
+
+  pruneSecrets(b, all = false) {
+    if (!this.secrets.size) return;
+    const keep = all ? new Set() : this.secretNames(b);
+    for (const k of [...this.secrets.keys()]) {
+      const [sid, name] = k.split('\n');
+      if (sid === b.session_id && !keep.has(name)) this.secrets.delete(k);
+    }
+  }
+
+  // value null: forget the key.
+  setSecret(b, name, value) {
+    if (value === null) this.secrets.delete(`${b.session_id}\n${name}`);
+    else this.secrets.set(`${b.session_id}\n${name}`, { value, at: new Date().toISOString(), uses: 0, used_at: null });
+  }
+
+  // What the board shows about each key: whether it is there and how often it was used, never the key.
+  secretStatus(b) {
+    const out = {};
+    for (const name of this.secretNames(b)) {
+      const s = this.secrets.get(`${b.session_id}\n${name}`);
+      if (s) out[name] = { filled_at: s.at, uses: s.uses, used_at: s.used_at };
+    }
+    return out;
+  }
+
+  // For hb-run only: the keys, counted as used. Returns { values } or { missing }.
+  takeSecrets(b, names) {
+    const missing = names.filter((n) => !this.secrets.has(`${b.session_id}\n${n}`));
+    if (missing.length) return { missing };
+    const now = new Date().toISOString();
+    const values = {};
+    for (const n of names) {
+      const s = this.secrets.get(`${b.session_id}\n${n}`);
+      s.uses += 1;
+      s.used_at = now;
+      values[n] = s.value;
+    }
+    this.emit('change', { sid: b.session_id, rev: b.rev, kind: 'secret-used' });
+    return { values };
+  }
+
+  secretEvent(b, pg, block, value) {
+    const ev = this.pushEvent(b, { kind: 'secret', page: pg.id, block_id: block.id, block_title: block.title || null, value });
+    b.wake_rounds = 0;
+    this.touch(b, 'secret');
+    this.wake(b.session_id);
+    return ev;
+  }
+
   // View for the browser UI and for agents (never includes the token).
   publicView(b) {
     return {
@@ -522,6 +581,7 @@ class Store extends EventEmitter {
       trust: this.trust(b), thread: b.thread.slice(-100),
       unread_by_agent: b.inbox.filter((e) => !e.read_at).length,
       ...(b.shared ? { shared: true, members: this.memberList(b) } : {}),
+      secrets: this.secretStatus(b),
     };
   }
 

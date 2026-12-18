@@ -714,6 +714,11 @@ async function onSubmit(e) {
       }
       await api(`/api/boards/${encodeURIComponent(sid)}/respond`, { method: 'POST', body: { page, block_id: blockId, value } });
       clearDrafts(blockId);
+    } else if (form.dataset.kind === 'secret') {
+      const input = form.querySelector('[name=__secret]');
+      await api(`/api/boards/${encodeURIComponent(sid)}/secret`, { method: 'POST', body: { page, block_id: blockId, value: input.value } });
+      input.value = '';
+      clearDrafts(blockId);
     } else if (form.dataset.kind === 'message') {
       const input = form.querySelector('[name=text]');
       if (!input.value.trim()) return;
@@ -866,6 +871,7 @@ board.addEventListener('click', (e) => {
     if (act.dataset.act === 'expand') openFocus(blk.dataset.id);
     if (act.dataset.act === 'open-thread') openDrawer();
     if (act.dataset.act === 'popup') openPopup(blk.dataset.id);
+    if (act.dataset.act === 'secret-clear') clearSecret(blk);
     return;
   }
   const img = e.target.closest('img[data-zoom]');
@@ -949,7 +955,14 @@ $('#focus').addEventListener('click', (e) => {
   if (act.dataset.act === 'cancel-edit') { state.editing.delete(key); clearDrafts(blk.dataset.id); renderBoard(); }
   if (act.dataset.act === 'popup') openPopup(blk.dataset.id);
   if (act.dataset.act === 'open-thread') { closeFocus(); openDrawer(); }
+  if (act.dataset.act === 'secret-clear') clearSecret(blk);
 });
+
+// The user takes a key back from a secret card; the board forgets it.
+function clearSecret(blk) {
+  api(`/api/boards/${encodeURIComponent(state.current)}/secret`, { method: 'POST', body: { page: curPageId(), block_id: blk.dataset.id, clear: true } })
+    .catch((err) => toast(err.message, blk));
+}
 
 const openImage = openViewer;
 

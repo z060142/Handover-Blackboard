@@ -7,7 +7,7 @@ const STATUSES = ['working', 'waiting', 'blocked', 'done', 'idle'];
 const TASK_STATES = ['todo', 'doing', 'done', 'blocked', 'skipped'];
 const FIELD_TYPES = ['text', 'textarea', 'number', 'select', 'radio', 'checkbox', 'date'];
 const BLOCK_TYPES = ['text', 'callout', 'stats', 'tasks', 'timeline', 'table', 'kv', 'image',
-  'links', 'code', 'progress', 'choice', 'form', 'thread', 'svg', 'flow', 'mindmap', 'entries', 'html'];
+  'links', 'code', 'progress', 'choice', 'form', 'thread', 'svg', 'flow', 'mindmap', 'entries', 'html', 'secret'];
 // Monitor components: only on monitor pages; scripts feed their values (see store.js, feed).
 const MONITOR_TYPES = ['metric', 'gauge', 'meter', 'ring', 'lamp', 'lamps', 'stages', 'timer', 'spark', 'line',
   'tank', 'bullet', 'digits', 'area', 'bars', 'heatstrip', 'donut', 'stack', 'histogram', 'livetable', 'ticker', 'radar', 'logfeed'];
@@ -18,6 +18,8 @@ const validKey = (k) => typeof k === 'string' && KEY_RE.test(k) && !RESERVED_KEY
 const MONITOR_OFF = 'is a monitor component; it only works on a monitor page (create the page with page_kind "monitor")';
 const TRUST_OFF = 'needs trust mode (放權模式), which the user has not turned on for your board in the admin panel; use the other block types';
 const MAX_HTML = 200000;
+// A secret card asks the user for a key; its name is the environment variable the key goes into.
+const SECRET_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 const INTERACTIVE = ['choice', 'form'];
 const GAPS = ['tight', 'normal', 'loose'];
 const ID_RE = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/;
@@ -52,7 +54,7 @@ function outlineTree(text) {
 }
 
 class Ctx {
-  constructor(opts = {}) { this.errors = []; this.warnings = []; this.trust = !!opts.trust; this.monitor = !!opts.monitor; }
+  constructor(opts = {}) { this.errors = []; this.warnings = []; this.trust = !!opts.trust; this.monitor = !!opts.monitor; this.secrets = opts.secrets; this.secretNames = new Set(); }
   err(p, m) { this.errors.push(`${p}: ${m}`); }
   warn(p, m) { this.warnings.push(`${p}: ${m}`); }
 }
@@ -407,6 +409,15 @@ const NORMALIZERS = {
       fields,
       submit_label: str(b.submit_label, `${p}.submit_label`, 30, c),
     };
+  },
+  // The key itself never enters the document: the user gives it on the card, the board keeps it in memory.
+  secret(b, p, c) {
+    if (c.secrets !== true) { c.err(p, `type "secret" ${c.secrets || 'is only available on the local blackboard'}`); return {}; }
+    const name = str(b.name, `${p}.name`, 64, c, { required: true, def: '' });
+    if (name && !SECRET_NAME_RE.test(name)) c.err(`${p}.name`, 'must be an environment variable name such as OPENAI_API_KEY (letters, digits, _)');
+    else if (name && c.secretNames.has(name)) c.err(`${p}.name`, `another secret card on this page already asks for ${name}`);
+    c.secretNames.add(name);
+    return { name, purpose: str(b.purpose, `${p}.purpose`, 300, c) };
   },
   thread(b, p, c) {
     return { placeholder: str(b.placeholder, `${p}.placeholder`, 80, c) };
@@ -836,5 +847,5 @@ function validateResponse(block, value) {
 
 module.exports = {
   validateDoc, validateResponse, safeUrl, boundKeys, logKeys, LOG_TEXT,
-  BLOCK_TYPES, MONITOR_TYPES, validKey, INTERACTIVE, TONES, STATUSES, ID_RE, MAX_HTML,
+  BLOCK_TYPES, MONITOR_TYPES, validKey, INTERACTIVE, TONES, STATUSES, ID_RE, MAX_HTML, SECRET_NAME_RE,
 };

@@ -77,7 +77,8 @@ read one only when you need it.
 | Ideas or a structure around one topic | `mindmap` (from an indented outline) |
 | Links, code, pictures | `links`, `code`, `image`, `svg` |
 | A question for the user | `choice` (options), `form` (fields) |
-| The message thread with the user | `thread` |
+<!-- secrets -->| An API key or token from the user (never a `form`) | `secret` (you never see the key; see "Keys and tokens" in `references/blocks.md`) |
+<!-- /secrets -->| The message thread with the user | `thread` |
 | Live values your scripts collect, logs | a monitor page: see `references/monitor.md` |
 
 The fields of each type are in `references/blocks.md`; read it the first time you

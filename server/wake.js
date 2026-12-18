@@ -120,6 +120,7 @@ function makeWaker(store, log = () => {}) {
       return `[Handover Blackboard] ${what}. Call read_inbox with session_id "${seat.session_id}" and board_id "${b.session_id}" to see it.`;
     }
     const where = ev.kind === 'message' ? 'sent you a message'
+      : ev.kind === 'secret' ? `${ev.value && ev.value.filled ? 'filled in' : 'emptied'} the secret card "${ev.block_title || ev.block_id}"`
       : `answered "${ev.block_title || ev.block_id}"${b.pages.length > 1 ? ` on page "${ev.page}"` : ''}`;
     return `[Handover Blackboard] The user ${where} on your board "${b.name}". `
       + `Call read_inbox with session_id "${b.session_id}" to read it, then update the board.`;

@@ -34,7 +34,7 @@ let revision = 0;
 const STARTED = Date.now();
 // The guide as a given agent (or, without one, any agent) should read it under the current settings.
 // Without a board (the shared skill) trust sections stay out: trust is per board, register/get_spec tell each agent.
-const guideFor = (text, b) => renderGuide(text, { trust: store.trust(b), maxPages: b ? store.maxPages(b) : store.settings.max_pages });
+const guideFor = (text, b) => renderGuide(text, { trust: store.trust(b), maxPages: b ? store.maxPages(b) : store.settings.max_pages, secrets: !b || !b.shared });
 const spec = (b) => guideFor(fs.readFileSync(path.join(ROOT, 'AGENT_GUIDE.md'), 'utf8'), b);
 const baseUrl = () => `http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}`;
 
@@ -54,7 +54,8 @@ for (const lvl of ['log', 'error', 'warn']) {
 }
 
 store = new Store(DATA);
-ops = makeOps(store, { baseUrl });
+writeRunner();
+ops = makeOps(store, { baseUrl, secretRun });
 // wait_for_user tasks: for the boards a Claude Code socket cannot wake (e.g. Claude Desktop); Claude Code keeps its socket.
 mcp = makeMcp({ store, ops, spec, guideFor, baseUrl, taskFor: (seat) => !waker.hasPeer(seat) });
 waker = makeWaker(store, (m) => console.log(m));
@@ -75,6 +76,34 @@ route = makeRoutes({
   }),
 });
 setInterval(() => { for (const res of clients) res.write(': ping\n\n'); }, 25000).unref();
+}
+
+// ---------- hb-run: commands with the keys of a board's secret cards ----------
+// Copied next to the data at each start (the source may sit inside the app's archive), with launchers
+// that run it on the executable already here: the app itself (as Node) or the server's own Node.
+const BIN = () => path.join(DATA, 'bin');
+function writeRunner() {
+  try {
+    const dir = BIN();
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'hb-run.js'), fs.readFileSync(path.join(__dirname, 'hb-run.js')));
+    const electron = !!process.versions.electron;
+    const fwd = (s) => s.replace(/\\/g, '/');
+    if (process.platform === 'win32') {
+      fs.writeFileSync(path.join(dir, 'hb-run.cmd'), ['@echo off', 'setlocal', `set "HB_URL=${baseUrl()}"`,
+        ...(electron ? ['set "ELECTRON_RUN_AS_NODE=1"'] : []), `"${process.execPath}" "%~dp0hb-run.js" %*`, ''].join('\r\n'));
+    }
+    fs.writeFileSync(path.join(dir, 'hb-run'), `#!/bin/sh\nHB_URL='${baseUrl()}' ${electron ? 'ELECTRON_RUN_AS_NODE=1 ' : ''}exec '${fwd(process.execPath)}' '${fwd(dir)}/hb-run.js' "$@"\n`, { mode: 0o755 });
+  } catch (e) { console.error(`[server] cannot write hb-run: ${e.message}`); }
+}
+function secretRun(b) {
+  const dir = BIN();
+  const args = `${b.session_id} <NAME> <command> [args...]`;
+  return {
+    bash: `"${dir.replace(/\\/g, '/')}/hb-run" ${args}`,
+    ...(process.platform === 'win32' ? { powershell: `& "${path.join(dir, 'hb-run.cmd')}" ${args}`, cmd: `"${path.join(dir, 'hb-run.cmd')}" ${args}` } : {}),
+    note: 'Use the line for your shell. Replace <NAME> with the name on the secret card (several: A,B) and <command> with the command that needs the key, e.g. npm test. The key reaches that command\'s environment only, and is replaced by [key hidden] wherever it prints it. Never print, save or send the key yourself.',
+  };
 }
 
 // ---------- live updates (SSE) ----------
@@ -178,6 +207,28 @@ async function extra(req, res, u) {
     res.write('retry: 2000\n\n');
     clients.add(res);
     req.on('close', () => clients.delete(res));
+    return true;
+  }
+  // --- hb-run asks for the keys of a board's secret cards (never a browser: no Origin, its own header) ---
+  if (p === '/api/secret/use' && req.method === 'POST') {
+    if (req.headers.origin || req.headers['x-hb-runner'] !== '1') { send(res, 403, { error: 'only hb-run may ask for keys' }); return true; }
+    let j;
+    try { j = JSON.parse(await readBody(req) || '{}'); } catch { send(res, 400, { error: 'invalid JSON body' }); return true; }
+    const b = typeof j.board === 'string' ? store.get(j.board) : null;
+    const names = Array.isArray(j.names) ? j.names.map(String).slice(0, 20) : [];
+    if (!b || b.shared) { send(res, 404, { error: `no board with session id ${String(j.board).slice(0, 80)}` }); return true; }
+    if (b.archived) { send(res, 409, { error: 'this board is archived, so its keys are gone' }); return true; }
+    if (!names.length) { send(res, 400, { error: 'name at least one key' }); return true; }
+    const r = store.takeSecrets(b, names);
+    if (r.missing) {
+      const cards = store.secretNames(b);
+      const none = r.missing.filter((n) => !cards.has(n));
+      send(res, 404, { error: none.length
+        ? `no secret card asks for ${none.join(', ')} on this board: add one (type "secret", name ${none[0]}) and wait for the user to fill it`
+        : `the user has not filled in ${r.missing.join(', ')} yet: wait until read_inbox reports it, then run again` });
+      return true;
+    }
+    send(res, 200, { values: r.values });
     return true;
   }
   // --- wake plugins (OpenCode, Pi): long poll for reminders to the boards their session uses (see wake.js) ---

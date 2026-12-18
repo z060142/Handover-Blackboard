@@ -218,6 +218,22 @@ const R = {
     </form>`;
   },
 
+  // A key for the agent's commands: it goes to the board's memory only and never comes back to the page.
+  secret: (b, ctx) => {
+    const st = (ctx.board.secrets || {})[b.name];
+    const draft = ctx.drafts.get(`${ctx.sid}|${b.id}|__secret`) || '';
+    return `<form class="bform secret${st ? ' locked' : ''}" data-block="${esc(b.id)}" data-kind="secret">
+      ${b.purpose ? `<div class="md">${md(b.purpose)}</div>` : ''}
+      <p class="secret-name"><code>${esc(b.name)}</code></p>
+      ${st
+    ? `<p class="resp-note"><span class="read">${esc(t('block.secret.filled', { n: st.uses }))}</span></p>
+      <div class="actions"><button type="button" class="link" data-act="secret-clear">${esc(t('block.secret.clear'))}</button></div>`
+    : `<input class="chalk-input" type="text" name="__secret" data-draft="__secret" value="${esc(draft)}" autocomplete="off" spellcheck="false" placeholder="${esc(t('block.secret.placeholder'))}" aria-label="${esc(b.name)}">
+      <div class="actions"><button type="submit" class="chalk-btn">${esc(t('block.secret.submit'))}</button></div>`}
+      <p class="secret-note">${esc(t('block.secret.note'))}</p>
+    </form>`;
+  },
+
   // Trust mode: the agent's own HTML/JS in a sandboxed iframe (opaque origin, no network).
   html: (b, ctx) => (ctx.trust
     ? `<iframe class="html-frame" sandbox="allow-scripts" srcdoc="${esc(htmlDoc(b.html))}" title="${esc(b.title || t('block.html.frameTitle'))}"></iframe>`
