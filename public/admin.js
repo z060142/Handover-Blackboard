@@ -197,6 +197,7 @@ function renderBoards() {
       <td class="actions">
         <button type="button" data-act="open">${esc(t('common.open'))}</button>
         <button type="button" data-act="pages">${esc(t('admin.boards.history'))}</button>
+        <button type="button" data-act="export" title="${esc(t('admin.boards.exportTitle'))}">${esc(t('admin.boards.export'))}</button>
         <button type="button" data-act="raw">JSON</button>
         <button type="button" data-act="archive">${esc(b.archived ? t('common.unarchive') : t('common.archive'))}</button>
         <button type="button" data-act="delete" class="danger">${esc(t('common.delete'))}</button>
@@ -244,6 +245,7 @@ $('#rows').addEventListener('click', async (e) => {
       case 'open': location.href = `/#/b/${enc}`; break;
       case 'raw': openSheet(sid); break;
       case 'pages': openHist(sid); break;
+      case 'export': exportPage(sid, act); break;
       case 'archive':
         await api(`/api/admin/boards/${enc}/archive`, { method: 'POST', body: { archived: !b.archived } });
         toast(b.archived ? t('admin.boards.unarchived') : t('admin.boards.archived'));
@@ -407,6 +409,34 @@ $('#hist-restore').addEventListener('click', async () => {
   } catch (err) { toast(err.message, true); }
 });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && state.hist && $('#confirm').hidden) closeHist(); });
+
+// ---------- download a board as one web page ----------
+// export.html draws the board in a hidden frame (with the board's own stylesheets) and posts the
+// finished file back; it is saved like the JSON export.
+function exportPage(sid, btn) {
+  if (btn.disabled) return;
+  btn.disabled = true;
+  toast(t('admin.boards.exporting'));
+  const frame = document.createElement('iframe');
+  frame.setAttribute('aria-hidden', 'true');
+  frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:1280px;height:800px;border:0;visibility:hidden';
+  const done = () => { removeEventListener('message', onMsg); clearTimeout(timer); frame.remove(); btn.disabled = false; };
+  const onMsg = (e) => {
+    if (e.source !== frame.contentWindow || e.origin !== location.origin || !e.data || e.data.hbExport !== sid) return;
+    done();
+    if (e.data.error) { toast(e.data.error, true); return; }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([e.data.html], { type: 'text/html' }));
+    a.download = e.data.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast(t('admin.boards.exported', { name: e.data.name }));
+  };
+  const timer = setTimeout(() => { done(); toast(t('error.network'), true); }, 60000);
+  addEventListener('message', onMsg);
+  frame.src = `/export.html?sid=${encodeURIComponent(sid)}`;
+  document.body.appendChild(frame);
+}
 
 // ---------- raw JSON sheet ----------
 async function openSheet(sid) {
