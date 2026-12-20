@@ -412,17 +412,26 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && state.hist && $('
 
 // ---------- download a board as one web page ----------
 // export.html draws the board in a hidden frame (with the board's own stylesheets) and posts the
-// finished file back; it is saved like the JSON export.
-function exportPage(sid, btn) {
+// finished file back; it is saved like the JSON export. The board is read here and handed to the
+// frame: in the desktop app only this page's own requests carry the user's key.
+async function exportPage(sid, btn) {
   if (btn.disabled) return;
   btn.disabled = true;
   toast(t('admin.boards.exporting'));
+  let board, theme;
+  try {
+    const [b, st] = await Promise.all([api(`/api/boards/${encodeURIComponent(sid)}`), api('/api/admin/settings')]);
+    board = b;
+    theme = st.settings && st.settings.theme;
+  } catch (err) { btn.disabled = false; toast(err.message, true); return; }
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
   frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:1280px;height:800px;border:0;visibility:hidden';
   const done = () => { removeEventListener('message', onMsg); clearTimeout(timer); frame.remove(); btn.disabled = false; };
   const onMsg = (e) => {
-    if (e.source !== frame.contentWindow || e.origin !== location.origin || !e.data || e.data.hbExport !== sid) return;
+    if (e.source !== frame.contentWindow || e.origin !== location.origin || !e.data) return;
+    if (e.data.hbExportReady) { frame.contentWindow.postMessage({ hbExport: sid, board, theme }, location.origin); return; }
+    if (e.data.hbExport !== sid) return;
     done();
     if (e.data.error) { toast(e.data.error, true); return; }
     const a = document.createElement('a');
@@ -434,7 +443,7 @@ function exportPage(sid, btn) {
   };
   const timer = setTimeout(() => { done(); toast(t('error.network'), true); }, 60000);
   addEventListener('message', onMsg);
-  frame.src = `/export.html?sid=${encodeURIComponent(sid)}`;
+  frame.src = '/export.html';
   document.body.appendChild(frame);
 }
 

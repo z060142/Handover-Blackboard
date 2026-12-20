@@ -1,22 +1,14 @@
 // Admin: one board with all its pages as a single HTML file that opens without the app.
-// export.html loads this in a hidden frame of the admin panel. It draws every page the way the
-// viewer does, puts the stylesheets, bundled fonts and board images into the file, and posts the
+// export.html loads this in a hidden frame of the admin panel, which reads the board and settings
+// itself (in the desktop app only the panel's own requests carry the user's key) and posts them
+// here. It draws every page the way the viewer does, puts the stylesheets, bundled fonts and board images into the file, and posts the
 // finished file to the admin page, which downloads it. The file is read-only: forms show the
 // answers given, nothing can be sent.
-import { blockHtml, inline, esc, md, gridStyle, threadHtml } from './render.js';
-import { t, fmtDateTime, apiError } from './i18n.js';
+import { blockHtml, inline, esc, md, gridStyle } from './render.js';
+import { t, fmtDateTime } from './i18n.js';
 import { applyTheme, themeFrame, DEFAULT_THEME } from './themes.js';
-import { keyHeader } from './key.js';
 
-const q = new URLSearchParams(location.search);
 const STATUS = ['working', 'waiting', 'blocked', 'done', 'idle'];
-
-const getJson = async (url) => {
-  const r = await fetch(url, { headers: keyHeader() });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(apiError(data, r.status));
-  return data;
-};
 
 // A file as a data: URL (fonts and images go into the page).
 async function dataUrl(url) {
@@ -146,7 +138,6 @@ function runtime() {
     const b = e.target.closest('.page-tab');
     if (b) show(tabs.indexOf(b));
   });
-  document.getElementById('btn-thread')?.addEventListener('click', () => open(modal, tpl('template[data-thread]')));
   board.addEventListener('click', (e) => {
     const blk = e.target.closest('[data-id]');
     const id = blk ? CSS.escape(blk.dataset.id) : '';
@@ -183,17 +174,11 @@ const EXTRA_CSS = `
 #board form { pointer-events: none; }
 #board form .actions, #board .composer, #board [data-act="edit-response"], #board [data-act="cancel-edit"], .focus-inner form .actions, .focus-inner [data-act] { display: none !important; }
 .hb-zoom { display: block; max-width: 92vw; max-height: 86vh; margin: auto; background: #fff; }
-.hb-zoom-svg { flex: 1; min-height: 0; display: grid; }
+.hb-zoom-svg { flex: 1; min-height: 0; display: grid; padding: 1.2em; border-radius: 6px; background: var(--viewer-paper, var(--slate)); }
 .hb-zoom-svg > svg { width: 100%; height: 100%; }
 `;
 
-async function build() {
-  const sid = q.get('sid') || '';
-  const [b, st] = await Promise.all([
-    getJson(`/api/boards/${encodeURIComponent(sid)}`),
-    getJson('/api/admin/settings'),
-  ]);
-  const theme = st.settings && st.settings.theme;
+async function build(b, theme) {
   applyTheme(theme);
   const themeName = document.documentElement.dataset.theme || DEFAULT_THEME;
   const when = t('export.savedAt', { time: fmtDateTime(new Date()) });
@@ -203,18 +188,12 @@ async function build() {
     const s = statusOf(pg.doc);
     return `<button type="button" class="page-tab st-${s}" title="${esc(pg.doc.title || pg.id)} · ${esc(t(`status.${s}`))}"><span class="dot"></span><span class="plate-name">${esc(pg.title || pg.doc.title || pg.id)}</span></button>`;
   }).join('');
-  const thread = b.thread && b.thread.length
-    ? `<template data-thread><p class="modal-hint">${esc(t('viewer.modal.closeHint'))}</p><div class="popup popup-detail" role="dialog" aria-label="${esc(t('viewer.drawer.title'))}">
-        <div class="popup-head"><h2 class="popup-title">${esc(t('viewer.drawer.title'))}</h2></div>
-        <div class="popup-scroll" tabindex="0"><div class="thread-list">${threadHtml(b.thread)}</div></div></div></template>`
-    : '';
 
   let body = `<div id="room">
   <main id="frame"><section id="board" aria-live="polite"></section></main>
   <footer id="ledge">
     <div class="ledge-side">
       <div class="chalks" aria-hidden="true"><i class="c1"></i><i class="c2"></i><i class="c3"></i></div>
-      ${thread ? `<button id="btn-thread" class="ledge-btn" type="button">${esc(t('viewer.drawer.title'))} <span class="count">${b.thread.length}</span></button>` : ''}
       <div class="ledge-info">${esc(when)}</div>
     </div>
     <nav id="pages" aria-label="${esc(t('viewer.pages.aria'))}"${tabs ? '' : ' hidden'}>${tabs}</nav>
@@ -224,8 +203,7 @@ async function build() {
 <div id="focus" hidden><div class="modal-inner focus-inner"></div></div>
 <div id="modal" hidden><div class="modal-inner"></div></div>
 <template id="hint"><p class="modal-hint">${esc(t('viewer.modal.closeHint'))}</p></template>
-${pageList}
-${thread}`;
+${pageList}`;
 
   // The board's own pictures (/assets/...) go into the file; pictures from the web stay links.
   const assets = new Set();
@@ -269,7 +247,16 @@ ${body}
   return { html, name };
 }
 
-build().then(
-  (r) => parent.postMessage({ hbExport: q.get('sid'), ...r }, location.origin),
-  (err) => parent.postMessage({ hbExport: q.get('sid'), error: err.message || String(err) }, location.origin),
-);
+// This frame says it is ready (its modules can finish after the frame's load event), then the
+// panel sends { hbExport: sid, board, theme }.
+let started = false;
+addEventListener('message', (e) => {
+  if (started || e.source !== parent || e.origin !== location.origin || !e.data || !e.data.board) return;
+  started = true;
+  const sid = e.data.hbExport;
+  build(e.data.board, e.data.theme).then(
+    (r) => parent.postMessage({ hbExport: sid, ...r }, location.origin),
+    (err) => parent.postMessage({ hbExport: sid, error: err.message || String(err) }, location.origin),
+  );
+});
+parent.postMessage({ hbExportReady: true }, location.origin);
