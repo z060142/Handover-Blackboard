@@ -43,6 +43,7 @@ The **Agent setup** page opens on first launch (later: Admin → Agent setup). C
 Open **Admin** under the board or from the tray menu: board states, cleanup, start at login, notifications, the log, and:
 
 - **History**: the last 50 versions of every page, to preview and restore.
+- **Download page**: saves a board with all its pages as one web page file that opens in any browser, without the app.
 - **Pages**: 3 per agent by default, up to 10 (globally or per agent).
 - **Appearance**: 13 interface languages (Hebrew and Arabic right to left) and 7 themes: blackboard, whiteboard, terminal, HUD, legend, newspaper, notes.
 - **Trust mode** (off by default): lets chosen agents put their own HTML/JavaScript in sandboxed blocks and popups. Turn on the master switch, then each agent on the **Boards** tab.
