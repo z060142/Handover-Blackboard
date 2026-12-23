@@ -1013,22 +1013,60 @@ function renderDrawer() {
   const last = b.thread.filter((m) => m.from === 'agent').pop();
   if (last) localStorage.setItem(`hb.reply.${b.session_id}`, last.id);
   $('#btn-thread .count').hidden = true;
-  // Shared board: one button per session that joined; "@name" in a message tells only those sessions.
-  const ms = $('#drawer-mentions');
-  const named = b.shared ? b.members.filter((m) => m.name) : [];
-  ms.hidden = !named.length;
-  ms.innerHTML = named.map((m) => `<button type="button" data-name="${esc(m.name)}" title="${esc(t('viewer.drawer.mention', { name: m.name }))}" dir="auto">@${esc(m.name)}</button>`).join('');
 }
-$('#drawer-mentions').addEventListener('click', (e) => {
-  const btn = e.target.closest('button[data-name]');
-  if (!btn) return;
-  const ta = $('#drawer textarea');
-  const at = ta.selectionStart ?? ta.value.length;
-  const before = ta.value.slice(0, at);
-  const tag = `${before && !/\s$/.test(before) ? ' ' : ''}@${btn.dataset.name} `;
-  ta.setRangeText(tag, at, ta.selectionEnd ?? at, 'end');
-  ta.focus();
-});
+
+// ---------- @ mentions (shared boards) ----------
+// Typing "@" or "!@" (at the start or after a space) in a message box of a shared board opens a list of
+// the sessions that joined; picking one writes "@name ". "@name" wakes only those sessions (server).
+const mention = { el: null, at: 0, items: [], i: 0 };
+const menu = $('#mention-menu');
+function closeMention() { menu.hidden = true; mention.el = null; }
+function mentionQuery(el) {
+  const b = state.boards.get(state.current);
+  if (!b || !b.shared || el.selectionStart !== el.selectionEnd) return null;
+  const before = el.value.slice(0, el.selectionStart);
+  const m = /(?:^|\s)!?@([^@\n]{0,40})$/.exec(before);
+  if (!m) return null;
+  const q = m[1].toLowerCase();
+  const items = b.members.filter((x) => x.name && x.name.toLowerCase().startsWith(q));
+  return items.length ? { at: before.length - m[1].length, items } : null;
+}
+function showMention(el) {
+  const q = mentionQuery(el);
+  if (!q) return closeMention();
+  Object.assign(mention, { el, at: q.at, items: q.items, i: Math.min(mention.el === el ? mention.i : 0, q.items.length - 1) });
+  menu.innerHTML = q.items.map((x, k) => `<li role="option" id="mention-${k}" data-k="${k}" aria-selected="${k === mention.i}" title="${esc(t('viewer.drawer.mention', { name: x.name }))}"><b dir="auto">@${esc(x.name)}</b>${x.client ? `<span>${esc(x.client)}</span>` : ''}</li>`).join('');
+  const r = el.getBoundingClientRect();
+  menu.style.left = `${Math.max(8, Math.min(r.left, innerWidth - 288))}px`;
+  menu.style.bottom = `${innerHeight - r.top + 6}px`;
+  menu.hidden = false;
+  el.setAttribute('aria-activedescendant', `mention-${mention.i}`);
+}
+function pickMention(k) {
+  const el = mention.el;
+  const x = mention.items[k];
+  if (!el || !x) return;
+  el.setRangeText(`${x.name} `, mention.at, el.selectionStart, 'end');
+  el.dispatchEvent(new Event('input', { bubbles: true })); // keeps a block's draft
+  closeMention();
+  el.focus();
+}
+const mentionBox = (el) => el && el.matches && el.matches('#drawer textarea, .composer[data-kind="message"] input');
+document.addEventListener('input', (e) => { if (mentionBox(e.target)) showMention(e.target); });
+document.addEventListener('click', (e) => { if (!menu.contains(e.target) && e.target !== mention.el) closeMention(); });
+// Capture: runs before the box's own Enter-to-send.
+document.addEventListener('keydown', (e) => {
+  if (menu.hidden || e.target !== mention.el || e.isComposing) return;
+  const n = mention.items.length;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { mention.i = (mention.i + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; showMention(e.target); }
+  else if (e.key === 'Enter' || e.key === 'Tab') pickMention(mention.i);
+  else if (e.key === 'Escape') closeMention();
+  else return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+}, true);
+menu.addEventListener('mousedown', (e) => e.preventDefault()); // keep the focus in the box
+menu.addEventListener('click', (e) => { const li = e.target.closest('li[data-k]'); if (li) pickMention(Number(li.dataset.k)); });
 $('#btn-thread').addEventListener('click', () => ($('#drawer').hidden ? openDrawer() : closeDrawer()));
 $('#drawer [data-close]').addEventListener('click', closeDrawer);
 $('#drawer-form').addEventListener('submit', async (e) => {
