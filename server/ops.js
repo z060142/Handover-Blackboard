@@ -469,7 +469,7 @@ function makeOps(store, { baseUrl = () => '' } = {}) {
       const updates = events.some((e) => e.kind === 'update');
       return {
         board_id: b.session_id, events: events.map((e) => sharedEvent(b, who, e)), count: events.length,
-        hint: [user ? 'The user acted: an answer is for the session in asked_by; a message is for everyone, or for the sessions in its "to" (you get it because you are one, or because it starts with "!@"), so do only your part.' : '',
+        hint: [user ? 'The user acted: an answer is for the session in asked_by; a message is for everyone, so do only your part; one with "to" is for the sessions in it (only they were woken), the others just take note.' : '',
           updates ? 'Other sessions changed the board: look the change up with board_history (since_rev from the event), or with get_board for a message. Do not answer an update just to acknowledge it.' : ''].filter(Boolean).join(' ') || 'Nothing new on this shared board.',
         ...trustNotice(b, who),
       };

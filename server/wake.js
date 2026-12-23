@@ -128,10 +128,10 @@ function makeWaker(store, log = () => {}) {
 
   // ev: the inbox event just pushed. wake: whether this kind of event may wake the agent.
   // On a shared board every session that joined is woken, except the one that made the change
-  // (and for a message that mentions sessions, only those: store.isFor).
+  // (and for a message that mentions sessions, only those: store.wakes).
   async function notify(b, ev, wake) {
     if (!wake || !store.settings.wake_agents) return;
-    await Promise.all(store.seats(b).filter((s) => store.isFor(b, s, ev)).map((s) => notifySeat(b, s, ev)));
+    await Promise.all(store.seats(b).filter((s) => store.wakes(b, s, ev)).map((s) => notifySeat(b, s, ev)));
   }
 
   async function notifySeat(b, seat, ev) {

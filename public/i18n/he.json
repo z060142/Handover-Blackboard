@@ -91,7 +91,7 @@
   "viewer.drawer.title": "הודעות",
   "viewer.drawer.titleFor": "הודעות · {name}",
   "viewer.drawer.placeholder": "כתבו לסוכן (Enter לשליחה, Shift+Enter לשורה חדשה)",
-  "viewer.drawer.mention": "אזכור של {name}: הודעה עם @שמות מגיעה רק לסוכנים שמוזכרים בה. התחילו ב־!@ כדי ליידע בכל זאת את כולם.",
+  "viewer.drawer.mention": "אזכור של {name}: הודעה עם @שמות מעירה רק את הסוכנים שמוזכרים בה, והשאר יקראו אותה אחר כך. התחילו ב־!@ כדי להעיר את כולם.",
   "block.resp.sent": "נשלח {time}",
   "block.resp.read": "הסוכן קרא {time}",
   "block.resp.unread": "הסוכן עוד לא קרא",

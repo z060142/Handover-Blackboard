@@ -182,13 +182,18 @@ class Store extends EventEmitter {
     }));
   }
 
-  // Whether an event is for this seat. On a shared board: not its own changes, what agent HTML sent
-  // only if it drew that block itself, and a message that mentions sessions only for those (unless it
-  // starts with "!@": all).
+  // Whether an event is for this seat. On a shared board: not its own changes, and what agent HTML sent
+  // only if it drew that block itself.
   isFor(b, seat, e) {
     if (!b.shared) return true;
-    if (e.to && !e.all && !e.to.includes(seat.session_id)) return false;
     return e.by !== seat.session_id && !(FROM_HTML.includes(e.kind) && e.asked_by && e.asked_by !== seat.session_id);
+  }
+
+  // Whether an event for this seat may wake it (and end its wait). A message that mentions sessions wakes
+  // only those, unless it starts with "!@" (all); the others find it in their inbox when they next read it.
+  wakes(b, seat, e) {
+    if (e.quiet || !this.isFor(b, seat, e)) return false;
+    return !b.shared || !e.to || !!e.all || e.to.includes(seat.session_id);
   }
 
   // Whom a message on a shared board mentions with "@name": session ids, and "user" for "@user" in a
@@ -215,8 +220,9 @@ class Store extends EventEmitter {
     return who ? b.inbox.filter((e) => e.seq > who.read_seq && this.isFor(b, who, e)) : b.inbox.filter((e) => !e.read_at);
   }
 
-  // Whether something unread should end a wait (a quiet update does not, see pushUpdate).
-  hasInput(b, who) { return this.unreadFor(b, who).some((e) => !e.quiet); }
+  // Whether something unread should end a wait (a quiet update does not, see pushUpdate, nor a message
+  // that mentions other sessions, see wakes).
+  hasInput(b, who) { return this.unreadFor(b, who).some((e) => (who ? this.wakes(b, who, e) : !e.quiet)); }
 
   // Tell the other sessions of a shared board that something changed: only that it did, and who did it;
   // they look up the difference themselves. who: the writer's seat, or null for the user (a restore).
@@ -456,7 +462,7 @@ class Store extends EventEmitter {
     return ev;
   }
 
-  // A message that mentions sessions of a shared board goes to those only (to), see isFor; each of them
+  // A message that mentions sessions of a shared board wakes those only (to), see wakes; every session
   // reading it is kept in read_by.
   userMessage(b, text) {
     const aim = this.mentions(b, text);
@@ -483,14 +489,14 @@ class Store extends EventEmitter {
   readInbox(b, { includeRead = false, who = null } = {}) {
     const now = new Date().toISOString();
     // A message for some sessions only counts as read once one of them has read it.
-    const unread = b.inbox.filter((e) => !e.read_at && (!who || !e.to || e.all || e.to.includes(who.session_id)));
+    const unread = b.inbox.filter((e) => !e.read_at && (!who || !e.to || e.to.includes(who.session_id)));
     const out = (includeRead ? b.inbox.filter((e) => !who || this.isFor(b, who, e)).slice(-50) : this.unreadFor(b, who)).map((e) => ({ ...e }));
     let mentioned = false;
     if (who) {
-      // Each session a message mentions has read it once it reads its inbox (the message is in it, or
-      // for a session's message the update that points to it).
+      // Who has read a message that mentions sessions: each session that read its inbox since (the message
+      // is in it, or for a session's message the update that points to it).
       for (const m of b.thread) {
-        if (!m.to || !m.to.includes(who.session_id) || (m.read_by && m.read_by[who.session_id])) continue;
+        if (!m.to || m.by === who.session_id || (m.read_by && m.read_by[who.session_id])) continue;
         m.read_by = { ...m.read_by, [who.session_id]: now };
         mentioned = true;
       }

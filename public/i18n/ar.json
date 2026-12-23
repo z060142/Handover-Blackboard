@@ -100,7 +100,7 @@
   "viewer.drawer.title": "الرسائل",
   "viewer.drawer.titleFor": "الرسائل · {name}",
   "viewer.drawer.placeholder": "اكتب إلى الوكيل (Enter للإرسال، Shift+Enter لسطر جديد)",
-  "viewer.drawer.mention": "إشارة إلى {name}: الرسالة التي فيها @أسماء تصل فقط إلى الوكلاء المذكورين. ابدأها بـ !@ لإبلاغ جميع الوكلاء رغم ذلك.",
+  "viewer.drawer.mention": "إشارة إلى {name}: الرسالة التي فيها @أسماء توقظ الوكلاء المذكورين فقط، ويقرؤها الباقون لاحقًا. ابدأها بـ !@ لإيقاظ جميع الوكلاء.",
   "block.resp.sent": "أُرسل {time}",
   "block.resp.read": "قرأه الوكيل {time}",
   "block.resp.unread": "لم يقرأه الوكيل بعد",
