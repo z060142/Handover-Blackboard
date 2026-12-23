@@ -79,6 +79,7 @@
   "viewer.drawer.title": "메시지",
   "viewer.drawer.titleFor": "메시지 · {name}",
   "viewer.drawer.placeholder": "에이전트에게 보낼 메시지(Enter로 전송, Shift+Enter로 줄 바꿈)",
+  "viewer.drawer.mention": "{name} 멘션: @이름이 들어간 메시지는 지목한 agent에게만 전달됩니다. !@로 시작하면 모든 agent에게 알립니다.",
   "block.resp.sent": "{time} 보냄",
   "block.resp.read": "{time} 에이전트가 읽음",
   "block.resp.unread": "에이전트가 아직 읽지 않음",

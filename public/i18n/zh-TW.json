@@ -79,6 +79,7 @@
   "viewer.drawer.title": "留言板",
   "viewer.drawer.titleFor": "留言 · {name}",
   "viewer.drawer.placeholder": "寫給 agent 的話（Enter 送出，Shift+Enter 換行）",
+  "viewer.drawer.mention": "提及 {name}：有 @名稱 的留言只會送給被點名的 agent。開頭寫 !@ 則仍會通知所有 agent。",
   "block.resp.sent": "已送出 {time}",
   "block.resp.read": "agent 已讀 {time}",
   "block.resp.unread": "agent 尚未讀取",

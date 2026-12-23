@@ -398,6 +398,7 @@ input.other { margin-top: .4em; }
 .msg { max-width: 88%; padding: .35em .7em; border-radius: 10px 14px 12px 8px; border: 1.5px solid var(--chalk-line); }
 .msg.from-user { align-self: flex-end; border-color: color-mix(in srgb, var(--pink) 45%, transparent); }
 .msg.from-agent { align-self: flex-start; border-color: color-mix(in srgb, var(--blue) 45%, transparent); }
+.msg.from-agent.to-you { border-color: var(--accent); }
 .msg-meta { font-size: .75em; color: var(--chalk-dim); }
 .msg-text { overflow-wrap: anywhere; }
 .composer { display: flex; gap: .5em; align-items: flex-end; flex: none; }
@@ -481,6 +482,10 @@ input.other { margin-top: .4em; }
 #drawer h2 { margin: 0; font-size: 18px; color: var(--accent); }
 #drawer .x { background: none; border: 0; color: var(--chalk-dim); cursor: pointer; }
 #drawer .thread-list { flex: 1; min-height: 0; overflow-y: auto; padding-inline-end: 4px; }
+#drawer .mentions { display: flex; flex-wrap: wrap; gap: 4px 6px; max-height: 5.2em; overflow-y: auto; }
+#drawer .mentions[hidden] { display: none; }
+#drawer .mentions button { padding: 1px 9px; border: 1px solid var(--chalk-line); border-radius: 12px; background: transparent; color: var(--chalk-dim); font: inherit; font-size: 13px; cursor: pointer; max-width: 16em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#drawer .mentions button:hover, #drawer .mentions button:focus-visible { color: var(--accent); border-color: var(--accent); }
 #drawer .composer textarea { flex: 1; resize: none; background: var(--field-bg-focus); border: 0; border-bottom: 2px solid var(--chalk-line); padding: 6px 8px; outline: none; color: var(--chalk); border-radius: 4px 4px 0 0; }
 #drawer .composer button { padding: 6px 14px; border-radius: 20px; border: 2px solid var(--pink); background: transparent; color: var(--pink); font-weight: 700; cursor: pointer; }
 #drawer .thread-list::-webkit-scrollbar { width: 6px; }

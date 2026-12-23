@@ -79,6 +79,7 @@
   "viewer.drawer.title": "メッセージ",
   "viewer.drawer.titleFor": "メッセージ · {name}",
   "viewer.drawer.placeholder": "エージェントへのメッセージ（Enter で送信、Shift+Enter で改行）",
+  "viewer.drawer.mention": "{name} をメンション：@名前 を含むメッセージは、名前を挙げた agent にだけ届きます。先頭を !@ にすると全 agent に知らせます。",
   "block.resp.sent": "送信済み {time}",
   "block.resp.read": "エージェント既読 {time}",
   "block.resp.unread": "エージェント未読",

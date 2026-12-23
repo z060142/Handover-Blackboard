@@ -1008,12 +1008,27 @@ function renderDrawer() {
   if (d.hidden || !b) return;
   $('h2', d).textContent = t('viewer.drawer.titleFor', { name: b.name });
   const list = $('#drawer-list');
-  list.innerHTML = threadHtml(b.thread);
+  list.innerHTML = threadHtml(b.thread, b.members);
   list.scrollTop = list.scrollHeight;
   const last = b.thread.filter((m) => m.from === 'agent').pop();
   if (last) localStorage.setItem(`hb.reply.${b.session_id}`, last.id);
   $('#btn-thread .count').hidden = true;
+  // Shared board: one button per session that joined; "@name" in a message tells only those sessions.
+  const ms = $('#drawer-mentions');
+  const named = b.shared ? b.members.filter((m) => m.name) : [];
+  ms.hidden = !named.length;
+  ms.innerHTML = named.map((m) => `<button type="button" data-name="${esc(m.name)}" title="${esc(t('viewer.drawer.mention', { name: m.name }))}" dir="auto">@${esc(m.name)}</button>`).join('');
 }
+$('#drawer-mentions').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-name]');
+  if (!btn) return;
+  const ta = $('#drawer textarea');
+  const at = ta.selectionStart ?? ta.value.length;
+  const before = ta.value.slice(0, at);
+  const tag = `${before && !/\s$/.test(before) ? ' ' : ''}@${btn.dataset.name} `;
+  ta.setRangeText(tag, at, ta.selectionEnd ?? at, 'end');
+  ta.focus();
+});
 $('#btn-thread').addEventListener('click', () => ($('#drawer').hidden ? openDrawer() : closeDrawer()));
 $('#drawer [data-close]').addEventListener('click', closeDrawer);
 $('#drawer-form').addEventListener('submit', async (e) => {

@@ -114,8 +114,9 @@ function makeWaker(store, log = () => {}) {
   function describe(b, seat, ev) {
     if (b.shared) {
       const m = ev.by && store.member(b, ev.by);
-      const what = ev.kind === 'update' ? `${m ? `Session "${plain(m.name)}"` : 'The user'} changed the shared board "${b.name}"`
-        : ev.kind === 'message' ? `The user left a message on the shared board "${b.name}"`
+      const mention = ev.to && ev.to.includes(seat.session_id);
+      const what = ev.kind === 'update' ? `${m ? `Session "${plain(m.name)}"` : 'The user'} ${mention ? 'mentioned you in a message on' : 'changed'} the shared board "${b.name}"`
+        : ev.kind === 'message' ? `The user ${mention ? 'mentioned you in a message' : 'left a message'} on the shared board "${b.name}"`
           : `The user answered "${plain(ev.block_title || ev.block_id)}" on the shared board "${b.name}"`;
       return `[Handover Blackboard] ${what}. Call read_inbox with session_id "${seat.session_id}" and board_id "${b.session_id}" to see it.`;
     }
@@ -126,7 +127,8 @@ function makeWaker(store, log = () => {}) {
   }
 
   // ev: the inbox event just pushed. wake: whether this kind of event may wake the agent.
-  // On a shared board every session that joined is woken, except the one that made the change.
+  // On a shared board every session that joined is woken, except the one that made the change
+  // (and for a message that mentions sessions, only those: store.isFor).
   async function notify(b, ev, wake) {
     if (!wake || !store.settings.wake_agents) return;
     await Promise.all(store.seats(b).filter((s) => store.isFor(b, s, ev)).map((s) => notifySeat(b, s, ev)));

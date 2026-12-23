@@ -89,6 +89,7 @@
   "viewer.drawer.title": "Wiadomości",
   "viewer.drawer.titleFor": "Wiadomości · {name}",
   "viewer.drawer.placeholder": "Napisz do agenta (Enter – wyślij, Shift+Enter – nowy wiersz)",
+  "viewer.drawer.mention": "Wspomnij {name}: wiadomość z @nazwami trafia tylko do wymienionych agentów. Zacznij od !@, aby mimo to powiadomić wszystkich.",
   "block.resp.sent": "Wysłano o {time}",
   "block.resp.read": "agent przeczytał o {time}",
   "block.resp.unread": "agent jeszcze nie przeczytał",

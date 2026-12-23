@@ -88,6 +88,7 @@
   "viewer.drawer.title": "Messages",
   "viewer.drawer.titleFor": "Messages · {name}",
   "viewer.drawer.placeholder": "Écrivez à l’agent (Enter pour envoyer, Shift+Enter pour aller à la ligne)",
+  "viewer.drawer.mention": "Mentionner {name} : un message avec des @noms ne va qu’aux agents nommés. Commencez par !@ pour prévenir tous les agents quand même.",
   "block.resp.sent": "Réponse envoyée à {time}",
   "block.resp.read": "lue par l’agent à {time}",
   "block.resp.unread": "pas encore lue par l’agent",

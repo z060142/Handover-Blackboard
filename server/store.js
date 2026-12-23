@@ -182,11 +182,32 @@ class Store extends EventEmitter {
     }));
   }
 
-  // Whether an event is for this seat. On a shared board: not its own changes, and what agent HTML sent
-  // only if it drew that block itself.
+  // Whether an event is for this seat. On a shared board: not its own changes, what agent HTML sent
+  // only if it drew that block itself, and a message that mentions sessions only for those (unless it
+  // starts with "!@": all).
   isFor(b, seat, e) {
     if (!b.shared) return true;
+    if (e.to && !e.all && !e.to.includes(seat.session_id)) return false;
     return e.by !== seat.session_id && !(FROM_HTML.includes(e.kind) && e.asked_by && e.asked_by !== seat.session_id);
+  }
+
+  // Whom a message on a shared board mentions with "@name": session ids, and "user" for "@user" in a
+  // session's message (self: that session, never mentioned by itself). Longer names are matched first and
+  // use up their text, so "@Claude2" does not also mention "Claude". A message starting with "!@" still
+  // goes to everyone (all). Returns {} when it mentions nobody.
+  mentions(b, text, self = null) {
+    if (!b.shared) return {};
+    let rest = text.toLowerCase();
+    const names = this.seats(b).filter((x) => x.name && x !== self).map((x) => [x.name.toLowerCase(), x.session_id]);
+    if (self) names.push(['user', 'user']);
+    const to = [];
+    for (const [name, id] of names.sort((x, y) => y[0].length - x[0].length)) {
+      if (!rest.includes(`@${name}`)) continue;
+      if (!to.includes(id)) to.push(id);
+      rest = rest.split(`@${name}`).join(' ');
+    }
+    if (!to.length) return {};
+    return { to, ...(/^\s*!@/.test(text) ? { all: true } : {}) };
   }
 
   // What a session has not read yet. who: its seat on a shared board; null on its own board.
@@ -203,15 +224,17 @@ class Store extends EventEmitter {
   // Sessions could wake each other forever: after MAX_WAKE_ROUNDS rounds without the user, updates are
   // still listed but wake nobody, until the user acts on the board.
   // from_rev: the page's version before this change.
-  pushUpdate(b, who, { page = null, rev, from_rev, what }) {
+  // to, all: whom a message mentions (see mentions); only a message to the same people is merged.
+  pushUpdate(b, who, { page = null, rev, from_rev, what, to, all }) {
     const by = who ? who.session_id : null;
     if (who) who.last_seen_at = new Date().toISOString();
     const last = b.inbox.filter((e) => e.kind === 'update').pop();
     if (!who) b.wake_rounds = 0;
     else if (!last || this.seats(b).some((m) => m.session_id !== last.by && m.read_seq >= last.seq)) b.wake_rounds = (b.wake_rounds || 0) + 1;
-    b.inbox = b.inbox.filter((e) => !(e.kind === 'update' && e.by === by && e.page === page && e.what === what));
+    const aim = (e) => `${e.all ? '!' : ''}${(e.to || []).join(',')}`;
+    b.inbox = b.inbox.filter((e) => !(e.kind === 'update' && e.by === by && e.page === page && e.what === what && aim(e) === aim({ to, all })));
     // read_at is set from the start: it counts what the user sent, and this is not from the user.
-    const ev = this.pushEvent(b, { kind: 'update', what, page, rev, from_rev, by, read_at: new Date().toISOString(), ...(b.wake_rounds > MAX_WAKE_ROUNDS ? { quiet: true } : {}) });
+    const ev = this.pushEvent(b, { kind: 'update', what, page, rev, from_rev, by, ...(to ? { to } : {}), ...(all ? { all } : {}), read_at: new Date().toISOString(), ...(b.wake_rounds > MAX_WAKE_ROUNDS ? { quiet: true } : {}) });
     this.save(b.session_id);
     this.wake(b.session_id);
     this.emit('session-update', { sid: b.session_id, ev, wakes: !ev.quiet });
@@ -433,10 +456,13 @@ class Store extends EventEmitter {
     return ev;
   }
 
+  // A message that mentions sessions of a shared board goes to those only (to), see isFor; each of them
+  // reading it is kept in read_by.
   userMessage(b, text) {
-    const ev = this.pushEvent(b, { kind: 'message', value: { text } });
+    const aim = this.mentions(b, text);
+    const ev = this.pushEvent(b, { kind: 'message', value: { text }, ...aim });
     b.wake_rounds = 0;
-    b.thread.push({ id: ev.seq, from: 'user', text, at: ev.at });
+    b.thread.push({ id: ev.seq, from: 'user', text, at: ev.at, ...aim });
     if (b.thread.length > MAX_THREAD) b.thread.splice(0, b.thread.length - MAX_THREAD);
     this.touch(b, 'message');
     this.wake(b.session_id);
@@ -445,19 +471,29 @@ class Store extends EventEmitter {
 
   agentMessage(b, text, who = null) {
     b.seq += 1;
-    const m = { id: b.seq, from: 'agent', text, at: new Date().toISOString(), ...(who ? { by: who.session_id, name: who.name } : {}) };
+    const aim = this.mentions(b, text, who);
+    const m = { id: b.seq, from: 'agent', text, at: new Date().toISOString(), ...(who ? { by: who.session_id, name: who.name } : {}), ...aim };
     b.thread.push(m);
     if (b.thread.length > MAX_THREAD) b.thread.splice(0, b.thread.length - MAX_THREAD);
     this.touch(b, 'message');
-    if (b.shared) this.pushUpdate(b, who, { what: 'message' });
+    if (b.shared) this.pushUpdate(b, who, { what: 'message', ...aim });
     return m;
   }
 
   readInbox(b, { includeRead = false, who = null } = {}) {
     const now = new Date().toISOString();
-    const unread = b.inbox.filter((e) => !e.read_at);
+    // A message for some sessions only counts as read once one of them has read it.
+    const unread = b.inbox.filter((e) => !e.read_at && (!who || !e.to || e.all || e.to.includes(who.session_id)));
     const out = (includeRead ? b.inbox.filter((e) => !who || this.isFor(b, who, e)).slice(-50) : this.unreadFor(b, who)).map((e) => ({ ...e }));
+    let mentioned = false;
     if (who) {
+      // Each session a message mentions has read it once it reads its inbox (the message is in it, or
+      // for a session's message the update that points to it).
+      for (const m of b.thread) {
+        if (!m.to || !m.to.includes(who.session_id) || (m.read_by && m.read_by[who.session_id])) continue;
+        m.read_by = { ...m.read_by, [who.session_id]: now };
+        mentioned = true;
+      }
       who.read_seq = b.seq;
       who.last_seen_at = now;
       this.save(b.session_id);
@@ -465,9 +501,10 @@ class Store extends EventEmitter {
     if (unread.length) { // on a shared board, "read" means a first session has read it
       unread.forEach((e) => { e.read_at = now; });
       for (const pg of b.pages) for (const r of Object.values(pg.responses)) if (!r.read_at) r.read_at = now;
-      for (const m of b.thread) if (m.from === 'user' && !m.read_at) m.read_at = now;
+      const left = new Set(b.inbox.filter((e) => !e.read_at).map((e) => e.seq));
+      for (const m of b.thread) if (m.from === 'user' && !m.read_at && !left.has(m.id)) m.read_at = now;
       this.touch(b, 'read');
-    }
+    } else if (mentioned) this.touch(b, 'read');
     this.emit('inbox-read', b.session_id, who ? who.session_id : b.session_id);
     b.last_seen_at = now;
     return out;

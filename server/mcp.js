@@ -200,7 +200,7 @@ const TOOLS = [
   {
     name: 'reply',
     title: 'Message the user',
-    description: 'Post a message to the user in your board\'s message thread.',
+    description: 'Post a message to the user in your board\'s message thread. On a shared board, "@name" tells only the sessions you name, "@user" the user alone; start with "!@" to tell everyone anyway.',
     inputSchema: { type: 'object', properties: { session_id: sid, text: { type: 'string' } }, required: ['text'] },
   },
   {

@@ -289,7 +289,7 @@ function makeOps(store, { baseUrl = () => '' } = {}) {
       name: b.name, rev: b.rev, archived: b.archived,
       pages: pageList(b), limits: limits(b, true, who), page: pg.id, ...(who ? { page_rev: pg.rev, changed_by: authorOf(b, pg.by) } : {}),
       ...(pg.kind ? { page_kind: pg.kind, feed: feedInfo(b, pg) } : {}),
-      doc: pg.doc, responses: pg.responses, thread: b.thread.slice(-20).map((m) => (m.by ? { ...m, by: tag(b, m.by) } : m)),
+      doc: pg.doc, responses: pg.responses, thread: b.thread.slice(-20).map((m) => threadItem(b, m, who)),
       pending_user_events: store.unreadFor(b, who).length, ...renderInfo(b, pg),
     };
   }
@@ -303,8 +303,22 @@ function makeOps(store, { baseUrl = () => '' } = {}) {
   // A session as the others see it.
   function person(b, sid, who) {
     if (!b.shared) return { you: true }; // its own board
+    if (sid === 'user') return { user: true }; // "@user" in a session's message
     const m = store.member(b, sid);
     return { id: tag(b, sid), name: (m && m.name) || null, client: (m && m.last_client && m.last_client.name) || null, ...(who && sid === who.session_id ? { you: true } : {}) };
+  }
+
+  // Whom a message mentions (see store.mentions), as a session sees them: tags, never session ids.
+  const aimed = (b, e, who) => (e.to ? { to: e.to.map((sid) => person(b, sid, who)), ...(e.all ? { all: true } : {}) } : {});
+
+  // A thread message as a session sees it.
+  function threadItem(b, m, who) {
+    if (!b.shared) return m;
+    const { by, to, all, read_by: readBy, ...rest } = m;
+    return {
+      ...rest, ...(by ? { by: tag(b, by) } : {}), ...aimed(b, m, who),
+      ...(readBy ? { read_by: Object.keys(readBy).map((sid) => tag(b, sid)) } : {}),
+    };
   }
 
   // Who changed what: the kept versions of a page, or with since_rev / rev the difference in full.
@@ -455,7 +469,7 @@ function makeOps(store, { baseUrl = () => '' } = {}) {
       const updates = events.some((e) => e.kind === 'update');
       return {
         board_id: b.session_id, events: events.map((e) => sharedEvent(b, who, e)), count: events.length,
-        hint: [user ? 'The user acted: an answer is for the session in asked_by, a message is for everyone, so do only your part.' : '',
+        hint: [user ? 'The user acted: an answer is for the session in asked_by; a message is for everyone, or for the sessions in its "to" (you get it because you are one, or because it starts with "!@"), so do only your part.' : '',
           updates ? 'Other sessions changed the board: look the change up with board_history (since_rev from the event), or with get_board for a message. Do not answer an update just to acknowledge it.' : ''].filter(Boolean).join(' ') || 'Nothing new on this shared board.',
         ...trustNotice(b, who),
       };
@@ -466,11 +480,11 @@ function makeOps(store, { baseUrl = () => '' } = {}) {
   // An inbox event as one session of a shared board sees it.
   function sharedEvent(b, who, e) {
     if (e.kind !== 'update') {
-      const { asked_by: asked, ...rest } = e;
-      return { ...rest, from: 'user', ...(asked ? { asked_by: person(b, asked, who) } : {}) };
+      const { asked_by: asked, to, all, ...rest } = e;
+      return { ...rest, from: 'user', ...(asked ? { asked_by: person(b, asked, who) } : {}), ...aimed(b, e, who) };
     }
     return {
-      seq: e.seq, at: e.at, kind: 'update', what: e.what, ...(e.page ? { page: e.page } : {}),
+      seq: e.seq, at: e.at, kind: 'update', what: e.what, ...(e.page ? { page: e.page } : {}), ...aimed(b, e, who),
       by: e.by ? person(b, e.by, who) : { user: true }, ...(e.what === 'page' ? { rev: e.rev, since_rev: Math.min(who.seen[e.page] || 0, e.from_rev ?? e.rev) } : {}),
     };
   }

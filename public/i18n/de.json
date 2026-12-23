@@ -88,6 +88,7 @@
   "viewer.drawer.title": "Nachrichten",
   "viewer.drawer.titleFor": "Nachrichten · {name}",
   "viewer.drawer.placeholder": "Nachricht an den Agenten (Enter: senden, Shift+Enter: neue Zeile)",
+  "viewer.drawer.mention": "{name} erwähnen: Eine Nachricht mit @Namen erreicht nur die genannten Agents. Beginnt sie mit !@, werden trotzdem alle benachrichtigt.",
   "block.resp.sent": "Gesendet um {time}",
   "block.resp.read": "vom Agenten gelesen um {time}",
   "block.resp.unread": "vom Agenten noch nicht gelesen",
