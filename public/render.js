@@ -224,7 +224,7 @@ const R = {
     : trustOff()),
 
   thread: (b, ctx) => `<div class="inline-thread">
-      <div class="thread-list compact">${threadHtml(ctx.board.thread.slice(-30))}</div>
+      <div class="thread-list compact">${threadHtml(ctx.board.thread.slice(-30), ctx.board.members)}</div>
       <form class="composer" data-kind="message"><input class="chalk-input" name="text" data-draft="__msg" data-block="${esc(b.id)}" placeholder="${esc(b.placeholder || t('block.thread.placeholder'))}" value="${esc(ctx.drafts.get(`${ctx.sid}|${b.id}|__msg`) || '')}"><button type="submit" class="chalk-btn small">${esc(t('common.send'))}</button></form>
     </div>`,
 };
@@ -258,9 +258,18 @@ addEventListener('load',()=>{size();new ResizeObserver(size).observe(document.bo
 </head><body>${html}</body></html>`;
 }
 
-export function threadHtml(msgs) {
+// members: a shared board's sessions. A message that mentions some of them (to) shows, for each, whether
+// that one has read it; a session's message that mentions the user is marked.
+export function threadHtml(msgs, members = []) {
   if (!msgs.length) return `<div class="thread-empty">${esc(t('thread.empty'))}</div>`;
-  return msgs.map((m) => `<div class="msg from-${m.from}"><div class="msg-meta">${esc(m.from === 'user' ? t('thread.you') : m.name || t('thread.agent'))} · ${fmtTime(m.at)}${m.from === 'user' ? ` · ${esc(m.read_at ? t('thread.read') : t('thread.unread'))}` : ''}</div><div class="msg-text" dir="auto">${inline(m.text).replace(/\n/g, '<br>')}</div></div>`).join('');
+  const nameOf = (sid) => (members.find((x) => x.session_id === sid) || {}).name || sid;
+  const read = (m) => {
+    const aim = (m.to || []).filter((sid) => sid !== 'user');
+    if (aim.length) return aim.map((sid) => ` · @${esc(nameOf(sid))} ${esc(m.read_by && m.read_by[sid] ? t('thread.read') : t('thread.unread'))}`).join('');
+    return m.from === 'user' ? ` · ${esc(m.read_at ? t('thread.read') : t('thread.unread'))}` : '';
+  };
+  const toYou = (m) => m.from === 'agent' && m.to && m.to.includes('user');
+  return msgs.map((m) => `<div class="msg from-${m.from}${toYou(m) ? ' to-you' : ''}"><div class="msg-meta">${esc(m.from === 'user' ? t('thread.you') : m.name || t('thread.agent'))} · ${fmtTime(m.at)}${toYou(m) ? ` · @${esc(t('thread.you'))}` : ''}${read(m)}</div><div class="msg-text" dir="auto">${inline(m.text).replace(/\n/g, '<br>')}</div></div>`).join('');
 }
 
 // CSS grid for a document: named areas, or an automatic grid.

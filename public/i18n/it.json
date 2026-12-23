@@ -88,6 +88,7 @@
   "viewer.drawer.title": "Messaggi",
   "viewer.drawer.titleFor": "Messaggi · {name}",
   "viewer.drawer.placeholder": "Scrivi all'agente (Enter per inviare, Shift+Enter per andare a capo)",
+  "viewer.drawer.mention": "Menziona {name}: un messaggio con @nomi sveglia solo gli agent nominati, gli altri lo leggono dopo. Inizia con !@ per svegliarli tutti.",
   "block.resp.sent": "Inviata alle {time}",
   "block.resp.read": "letta dall'agente alle {time}",
   "block.resp.unread": "non ancora letta dall'agente",

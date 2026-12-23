@@ -94,6 +94,7 @@
   "viewer.drawer.title": "Zprávy",
   "viewer.drawer.titleFor": "Zprávy · {name}",
   "viewer.drawer.placeholder": "Napište agentovi (Enter odešle, Shift+Enter přidá nový řádek)",
+  "viewer.drawer.mention": "Zmínit {name}: zpráva s @jmény probudí jen jmenované agenty, ostatní si ji přečtou později. Začněte ji !@ a probudí všechny.",
   "block.resp.sent": "Odesláno v {time}",
   "block.resp.read": "agent přečetl v {time}",
   "block.resp.unread": "agent zatím nečetl",

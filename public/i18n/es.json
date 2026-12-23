@@ -88,6 +88,7 @@
   "viewer.drawer.title": "Mensajes",
   "viewer.drawer.titleFor": "Mensajes · {name}",
   "viewer.drawer.placeholder": "Escribe al agente (Enter para enviar, Shift+Enter para una línea nueva)",
+  "viewer.drawer.mention": "Mencionar a {name}: un mensaje con @nombres solo despierta a los agentes nombrados; los demás lo leen después. Empiézalo con !@ para despertar a todos.",
   "block.resp.sent": "Enviada a las {time}",
   "block.resp.read": "leída por el agente a las {time}",
   "block.resp.unread": "el agente aún no la ha leído",

@@ -398,6 +398,7 @@ input.other { margin-top: .4em; }
 .msg { max-width: 88%; padding: .35em .7em; border-radius: 10px 14px 12px 8px; border: 1.5px solid var(--chalk-line); }
 .msg.from-user { align-self: flex-end; border-color: color-mix(in srgb, var(--pink) 45%, transparent); }
 .msg.from-agent { align-self: flex-start; border-color: color-mix(in srgb, var(--blue) 45%, transparent); }
+.msg.from-agent.to-you { border-color: var(--accent); }
 .msg-meta { font-size: .75em; color: var(--chalk-dim); }
 .msg-text { overflow-wrap: anywhere; }
 .composer { display: flex; gap: .5em; align-items: flex-end; flex: none; }
@@ -469,6 +470,14 @@ input.other { margin-top: .4em; }
 .conn { width: 9px; height: 9px; border-radius: 50%; background: #888; flex: none; }
 .conn.on { background: #7fd36b; box-shadow: 0 0 6px #7fd36b; }
 .conn.off { background: #e36b5c; }
+
+/* ---------- @ mention list (shared boards) ---------- */
+#mention-menu { position: fixed; z-index: 26; width: 280px; max-height: 40vh; overflow-y: auto; margin: 0; padding: 4px; list-style: none; background: var(--slate-deep); color: var(--chalk); border: 1px solid var(--chalk-line); border-radius: 6px; box-shadow: 0 10px 26px rgba(0, 0, 0, .5); font-size: 14px; }
+#mention-menu[hidden] { display: none; }
+#mention-menu li { display: flex; align-items: baseline; gap: .6em; padding: 5px 8px; border-radius: 4px; cursor: pointer; }
+#mention-menu li b { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#mention-menu li span { margin-inline-start: auto; color: var(--chalk-dim); font-size: .85em; white-space: nowrap; }
+#mention-menu li[aria-selected="true"], #mention-menu li:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 
 /* ---------- drawer ---------- */
 #drawer {

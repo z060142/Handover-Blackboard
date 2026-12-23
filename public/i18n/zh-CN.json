@@ -79,6 +79,7 @@
   "viewer.drawer.title": "留言板",
   "viewer.drawer.titleFor": "留言 · {name}",
   "viewer.drawer.placeholder": "写给 agent 的话（Enter 发送，Shift+Enter 换行）",
+  "viewer.drawer.mention": "提及 {name}：带 @名称 的留言只会唤醒被点名的 agent，其他 agent 之后读收件箱时才看到。开头写 !@ 则唤醒所有 agent。",
   "block.resp.sent": "已发送 {time}",
   "block.resp.read": "agent 已读 {time}",
   "block.resp.unread": "agent 还没读",

@@ -88,7 +88,12 @@ yours, and you never make a shared board or pass its id on by yourself.
    an update. After 20 rounds without the user, updates wake nobody until the user
    acts on the board again.
 6. User answers reach every session, with `asked_by`: the session whose block it was
-   handles it. A user message is for everyone: do only your part.
+   handles it. A user message is for everyone: do only your part. A message that
+   mentions sessions by "@name" wakes only them (its `to` lists them); the others
+   find it in their inbox when they next read it, and leave it to them. It wakes
+   everyone when it starts with "!@" (`all`). Your own messages (`reply`) work the
+   same way: "@name" wakes only the sessions you name, "@user" none of them, so the
+   others are not woken for nothing.
 7. Only the session that made a page can remove it. Only the user can reopen a shared
    board they archived.
 

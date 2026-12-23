@@ -88,6 +88,7 @@
   "viewer.drawer.title": "Messages",
   "viewer.drawer.titleFor": "Messages · {name}",
   "viewer.drawer.placeholder": "Write to the agent (Enter to send, Shift+Enter for a new line)",
+  "viewer.drawer.mention": "Mention {name}: a message with @names wakes only the agents it names; the others read it later. Start it with !@ to wake every agent.",
   "block.resp.sent": "Sent {time}",
   "block.resp.read": "read by the agent {time}",
   "block.resp.unread": "not read by the agent yet",

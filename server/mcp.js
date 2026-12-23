@@ -200,7 +200,7 @@ const TOOLS = [
   {
     name: 'reply',
     title: 'Message the user',
-    description: 'Post a message to the user in your board\'s message thread.',
+    description: 'Post a message to the user in your board\'s message thread. On a shared board, "@name" wakes only the sessions you name and "@user" none (the others still see it when they read their inbox); start with "!@" to wake everyone.',
     inputSchema: { type: 'object', properties: { session_id: sid, text: { type: 'string' } }, required: ['text'] },
   },
   {
