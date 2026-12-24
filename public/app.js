@@ -1010,6 +1010,8 @@ function renderDrawer() {
   const list = $('#drawer-list');
   list.innerHTML = threadHtml(b.thread, b.members);
   list.scrollTop = list.scrollHeight;
+  // Pictures load after the list is drawn and push it down: keep the newest message in view.
+  for (const img of list.querySelectorAll('img')) img.addEventListener('load', () => { list.scrollTop = list.scrollHeight; }, { once: true });
   const last = b.thread.filter((m) => m.from === 'agent').pop();
   if (last) localStorage.setItem(`hb.reply.${b.session_id}`, last.id);
   $('#btn-thread .count').hidden = true;
@@ -1069,6 +1071,8 @@ menu.addEventListener('mousedown', (e) => e.preventDefault()); // keep the focus
 menu.addEventListener('click', (e) => { const li = e.target.closest('li[data-k]'); if (li) pickMention(Number(li.dataset.k)); });
 $('#btn-thread').addEventListener('click', () => ($('#drawer').hidden ? openDrawer() : closeDrawer()));
 $('#drawer [data-close]').addEventListener('click', closeDrawer);
+// A picture in a message opens large, like pictures on the board.
+$('#drawer-list').addEventListener('click', (e) => { const img = e.target.closest('img[data-zoom]'); if (img) openViewer(img.src, img.alt); });
 $('#drawer-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const ta = e.target.text;
