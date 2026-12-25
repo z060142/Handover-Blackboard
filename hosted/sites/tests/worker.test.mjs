@@ -436,6 +436,10 @@ test('a picture the user puts in a message is shown to the agent after the text'
   assert.deepEqual(done.result.result.content[1], { type: 'image', data: png, mimeType: 'image/png' });
   const raw = await (await request('/api/admin/boards/remote-claude-0002/raw')).text();
   assert.ok(!raw.includes(png), 'the board keeps the picture as a URL, not its bytes');
+  assert.equal((await request('/api/boards/remote-claude-0002/archive', { archived: true })).status, 200);
+  const archived = await rpc('tasks/get', { taskId: wait.result.taskId, _meta: tasks });
+  assert.deepEqual(archived.result.result.content.map((c) => c.type), ['text'], 'an archived board\'s agent is not shown its pictures any more');
+  assert.equal((await request('/api/boards/remote-claude-0002/archive', { archived: false })).status, 200);
   await request('/api/boards/remote-claude-0002/messages', { text: `again ![](${url})` });
   const read = await rpc('tools/call', { name: 'read_inbox', arguments: { session_id: 'remote-claude-0002' } });
   assert.deepEqual(read.result.content.map((c) => c.type), ['text', 'image']);

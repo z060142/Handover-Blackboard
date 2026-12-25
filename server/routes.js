@@ -239,7 +239,7 @@ function makeRoutes(host) {
       if (action === 'attach' && m === 'POST') {
         needOpen(board);
         const { data_base64: data, filename } = await jsonBody(req);
-        if (typeof data !== 'string' || !/\.(png|jpe?g|gif|webp)$/i.test(String(filename || ''))) throw new OpError(415, 'only png, jpg, gif or webp pictures', { code: 'image_type' });
+        if (typeof data !== 'string' || typeof filename !== 'string' || !/\.(png|jpe?g|gif|webp)$/i.test(filename)) throw new OpError(415, 'only png, jpg, gif or webp pictures', { code: 'image_type' });
         return send(res, 200, ops.attachFile(board, { data_base64: data, filename }));
       }
       if (action === 'messages' && m === 'POST') {

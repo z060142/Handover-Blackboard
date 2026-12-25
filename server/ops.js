@@ -472,11 +472,20 @@ function makeOps(store, { baseUrl = () => '' } = {}) {
     }
     return urls;
   }
+  // A picture over 5 MB (a large GIF: the viewer makes others smaller) or past 12 MB in all is not sent.
+  const IMAGE_ONE = 5 * 1024 * 1024, IMAGE_ALL = 12 * 1024 * 1024;
   function imageContent(b, urls) {
     const out = [];
+    let total = 0;
     for (const u of urls || []) {
       const name = u.slice(u.lastIndexOf('/') + 1);
-      try { out.push({ type: 'image', data: fs.readFileSync(path.join(store.assetDir, b.file_key, name)).toString('base64'), mimeType: IMAGE_MIME[name.slice(name.lastIndexOf('.') + 1)] }); } catch { /* gone */ }
+      const file = path.join(store.assetDir, b.file_key, name);
+      try {
+        const size = fs.statSync(file).size;
+        if (size > IMAGE_ONE || total + size > IMAGE_ALL) continue;
+        total += size;
+        out.push({ type: 'image', data: fs.readFileSync(file).toString('base64'), mimeType: IMAGE_MIME[name.slice(name.lastIndexOf('.') + 1)] });
+      } catch { /* gone */ }
     }
     return out;
   }

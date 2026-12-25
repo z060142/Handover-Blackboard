@@ -83,8 +83,10 @@ function makeBoard(snapshot, origin, bucket) {
   };
   // Pictures for agents: the file under /data/assets holds the bucket key; one uploaded in this request is
   // still in pendingAssets.
+  // The same limits as server/ops.js: a picture over 5 MB or past 12 MB in all is not sent.
   ops.imageContent = async (board, urls) => {
     const out = [];
+    let total = 0;
     for (const u of urls || []) {
       const file = dataDir + u;
       try {
@@ -93,7 +95,9 @@ function makeBoard(snapshot, origin, bucket) {
           const object = await bucket.get(fs.readFileSync(file).toString());
           if (object && object.body) bytes = Buffer.from(await object.arrayBuffer());
         }
-        if (bytes) out.push({ type: 'image', data: Buffer.from(bytes).toString('base64'), mimeType: MIME[posixPath.extname(u)] });
+        if (!bytes || bytes.length > 5 * 1024 * 1024 || total + bytes.length > 12 * 1024 * 1024) continue;
+        total += bytes.length;
+        out.push({ type: 'image', data: Buffer.from(bytes).toString('base64'), mimeType: MIME[posixPath.extname(u)] });
       } catch { /* gone */ }
     }
     return out;

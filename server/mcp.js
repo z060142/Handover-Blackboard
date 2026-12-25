@@ -337,7 +337,8 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note 
         store.save(b.session_id);
       }
     }
-    const result = w.images && w.images.length ? { ...w.result, content: [...w.result.content, ...await ops.imageContent(b, w.images)] } : w.result;
+    // An archived board's agent is not shown its pictures any more.
+    const result = w.images && w.images.length && !b.archived ? { ...w.result, content: [...w.result.content, ...await ops.imageContent(b, w.images)] } : w.result;
     return taskView(w, w.status === 'completed' ? { result } : {});
   }
   function cancelTask(params) {
