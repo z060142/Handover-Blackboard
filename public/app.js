@@ -397,7 +397,7 @@ function placeRooms() {
   const top = r.top - 7 < 10 ? 0 : Math.round(r.top - 7); // near the window edge: hang from the edge itself
   roomMenu.style.top = `${top}px`;
   roomMenu.style.paddingTop = `${Math.round(r.bottom - top + 7)}px`;
-  roomMenu.style.minWidth = `${Math.round(r.width + 24)}px`;
+  roomMenu.style.width = `${Math.round(r.width + 24)}px`; // as wide as the name, open or closed
   roomMenu.style.left = rtl ? '' : `${Math.max(0, Math.round(r.left - 12))}px`;
   roomMenu.style.right = rtl ? `${Math.max(0, Math.round(innerWidth - r.right - 12))}px` : '';
 }
