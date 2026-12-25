@@ -40,7 +40,7 @@
   "viewer.ledge.message": "给 agent 留言",
   "viewer.ledge.archived": "已归档",
   "viewer.ledge.archivedCount": "已归档 ({n})",
-  "viewer.rooms.main": "Blackboard",
+  "viewer.rooms.main": "Handover Blackboard",
   "viewer.rooms.button": "分组：切换和整理黑板",
   "viewer.rooms.aria": "分组",
   "viewer.rooms.add": "新建分组",

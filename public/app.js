@@ -26,7 +26,7 @@ const state = {
   seenPage: JSON.parse(localStorage.getItem('hb.seenp') || '{}'), // "sid#page" -> page rev
   lastReport: new Map(),
   focus: null, // { page, id }: the block shown on its own (focus view)
-  rooms: [], // the user's groups of boards: [{ id, name }]; '' is the main room (Blackboard)
+  rooms: [], // the user's groups of boards: [{ id, name }]; '' is the main room (Handover Blackboard)
   room: localStorage.getItem('hb.room') || '', // the room this window shows
   roomCur: JSON.parse(localStorage.getItem('hb.roomcur') || '{}'), // room -> board last open in it
 };
@@ -379,7 +379,7 @@ document.addEventListener('dragend', async () => {
 // The name at the top left opens a menu of rooms, one tile each, under it. It stays open until the
 // name is clicked again. Pick a tile to show that room's boards; drag a board tab onto a tile to move
 // the board there. Double-click a tile to rename it; its x removes the room (its boards go back to
-// the main room, Blackboard, which is always there).
+// the main room, Handover Blackboard, which is always there).
 const roomMenu = $('#room-menu');
 const roomsBtn = $('#btn-rooms');
 let roomEdit = null; // { id } of the tile being named ('+' for a new room)
@@ -390,15 +390,23 @@ function openRooms(open) {
   localStorage.setItem('hb.rooms', open ? 'open' : '');
   if (open) { placeRooms(); renderRooms(); }
 }
+// The menu grows out of the name: it starts behind it, so the name heads the menu and the tiles hang below.
 function placeRooms() {
   const r = roomsBtn.getBoundingClientRect();
   const rtl = getComputedStyle(roomsBtn).direction === 'rtl';
-  roomMenu.style.top = `${Math.round(r.bottom + 6)}px`;
-  roomMenu.style.left = rtl ? '' : `${Math.max(6, Math.round(r.left))}px`;
-  roomMenu.style.right = rtl ? `${Math.max(6, Math.round(innerWidth - r.right))}px` : '';
+  const top = r.top - 7 < 10 ? 0 : Math.round(r.top - 7); // near the window edge: hang from the edge itself
+  roomMenu.style.top = `${top}px`;
+  roomMenu.style.paddingTop = `${Math.round(r.bottom - top + 7)}px`;
+  roomMenu.style.minWidth = `${Math.round(r.width + 24)}px`;
+  roomMenu.style.left = rtl ? '' : `${Math.max(0, Math.round(r.left - 12))}px`;
+  roomMenu.style.right = rtl ? `${Math.max(0, Math.round(innerWidth - r.right - 12))}px` : '';
 }
 addEventListener('resize', () => { if (!roomMenu.hidden) placeRooms(); });
 function renderRooms() {
+  // The name at the top left is the room you are in.
+  const cur = state.rooms.find((r) => r.id === state.room);
+  $('.rm-title', roomsBtn).textContent = cur ? cur.name : t('viewer.rooms.main');
+  if (!roomMenu.hidden) placeRooms();
   const alerts = new Map([['', roomAlert('')], ...state.rooms.map((r) => [r.id, roomAlert(r.id)])]);
   // Closed menu: the name lights up when another room needs you.
   const other = [...alerts].filter(([id, a]) => a && id !== state.room).map(([, a]) => a);

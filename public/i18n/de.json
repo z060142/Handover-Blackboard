@@ -40,7 +40,7 @@
   "viewer.ledge.message": "Dem Agenten schreiben",
   "viewer.ledge.archived": "Archiviert",
   "viewer.ledge.archivedCount": "Archiviert ({n})",
-  "viewer.rooms.main": "Blackboard",
+  "viewer.rooms.main": "Handover Blackboard",
   "viewer.rooms.button": "Räume: Boards wechseln und ordnen",
   "viewer.rooms.aria": "Räume",
   "viewer.rooms.add": "Neuer Raum",

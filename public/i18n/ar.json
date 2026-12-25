@@ -40,7 +40,7 @@
   "viewer.ledge.message": "رسالة إلى الوكيل",
   "viewer.ledge.archived": "المؤرشفة",
   "viewer.ledge.archivedCount": "المؤرشفة ({n})",
-  "viewer.rooms.main": "Blackboard",
+  "viewer.rooms.main": "Handover Blackboard",
   "viewer.rooms.button": "الغرف: التبديل بين اللوحات وترتيبها",
   "viewer.rooms.aria": "الغرف",
   "viewer.rooms.add": "غرفة جديدة",

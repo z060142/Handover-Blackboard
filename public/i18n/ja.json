@@ -40,7 +40,7 @@
   "viewer.ledge.message": "メッセージを送る",
   "viewer.ledge.archived": "アーカイブ済み",
   "viewer.ledge.archivedCount": "アーカイブ済み ({n})",
-  "viewer.rooms.main": "Blackboard",
+  "viewer.rooms.main": "Handover Blackboard",
   "viewer.rooms.button": "ルーム：ボードの切り替えと整理",
   "viewer.rooms.aria": "ルーム",
   "viewer.rooms.add": "新しいルーム",

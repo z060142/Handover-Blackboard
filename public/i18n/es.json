@@ -40,7 +40,7 @@
   "viewer.ledge.message": "Escribir al agente",
   "viewer.ledge.archived": "Archivadas",
   "viewer.ledge.archivedCount": "Archivadas ({n})",
-  "viewer.rooms.main": "Blackboard",
+  "viewer.rooms.main": "Handover Blackboard",
   "viewer.rooms.button": "Salas: cambia y ordena tus pizarras",
   "viewer.rooms.aria": "Salas",
   "viewer.rooms.add": "Nueva sala",

@@ -72,7 +72,9 @@ a:hover { color: var(--link-hover); }
   position: relative; flex: none; align-self: center; margin-inline-end: 10px; padding: 0 0 4px; border: 0; background: none; cursor: pointer;
   font-size: 12.5px; color: rgba(230, 211, 184, .55); white-space: nowrap;
 }
-#btn-rooms:hover, #btn-rooms[aria-expanded="true"] { text-decoration: underline; text-underline-offset: 4px; }
+#btn-rooms:hover { text-decoration: underline; text-underline-offset: 4px; }
+/* Open: the name sits on top of the menu that grew out of it. */
+#btn-rooms[aria-expanded="true"] { z-index: 25; min-width: 190px; text-align: start; color: var(--chalk); text-decoration: none; } /* as wide as the menu: the tabs start beside it */
 #btn-rooms .rm-dot { position: absolute; top: -1px; inset-inline-end: -9px; }
 #plate-list { display: contents; }
 .plates-empty { color: var(--chalk-dim); font-size: 13px; padding-bottom: 6px; }
@@ -483,20 +485,25 @@ input.other { margin-top: .4em; }
 /* ---------- room menu: one tile per room, under the name ---------- */
 #room-menu {
   position: fixed; z-index: 24; display: flex; flex-direction: column; gap: 6px;
-  width: 172px; max-height: calc(100vh - 90px); overflow-y: auto; padding: 8px;
-  background: var(--slate-deep); color: var(--chalk); border: 1px solid var(--chalk-line); border-radius: 8px;
+  width: 214px; max-height: calc(100vh - 20px); overflow-y: auto; padding: 8px 12px 12px;
+  /* the wall behind the name, carried on down over the board */
+  background: inherit; background-attachment: fixed; color: var(--chalk); border-radius: 0 0 8px 8px;
   box-shadow: 0 12px 30px rgba(0, 0, 0, .5); font-size: 14px;
+  animation: rm-drop .2s ease-out;
 }
+/* It slides down out of the name, over the board. */
+@keyframes rm-drop { from { clip-path: inset(0 0 calc(100% - 34px) 0); } to { clip-path: inset(0 -40px -40px -40px); } }
+@media (prefers-reduced-motion: reduce) { #room-menu { animation: none; } }
 .rm-tile { position: relative; flex: none; }
 .rm-pick {
   display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 4px;
   width: 100%; min-height: 58px; padding: 8px 10px; text-align: start; cursor: pointer;
-  background: var(--field-bg); border: 1px solid var(--chalk-line); border-radius: 6px;
+  background: var(--slate-deep); border: 1px solid var(--chalk-line); border-radius: 6px;
 }
 .rm-pick:hover { border-color: var(--chalk-dim); }
-.rm-tile.active .rm-pick { border-color: var(--accent); background: var(--field-bg-focus); }
-.rm-tile.drop-over .rm-pick { border: 1px dashed var(--accent); background: var(--field-bg-focus); }
-.rm-name { max-width: calc(100% - 14px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.rm-tile.active .rm-pick { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.rm-tile.drop-over .rm-pick { border: 1px dashed var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.rm-name { max-width: calc(100% - 14px); overflow-wrap: anywhere; font-weight: 600; }
 .rm-count { font-size: 12px; color: var(--chalk-dim); }
 .rm-add .rm-pick { min-height: 40px; align-items: center; justify-content: center; border-style: dashed; color: var(--chalk-dim); font-size: 18px; }
 .rm-input { width: 100%; min-height: 58px; padding: 8px 10px; background: var(--field-bg-focus); border: 1px solid var(--accent); border-radius: 6px; outline: none; }
@@ -582,7 +589,7 @@ html.desktop #plates {
   -webkit-app-region: drag; app-region: drag;
   min-height: 40px; padding-right: 150px; padding-top: 6px;
 }
-html.desktop .plate, html.desktop #btn-rooms { -webkit-app-region: no-drag; app-region: no-drag; }
+html.desktop .plate, html.desktop #btn-rooms, html.desktop #room-menu { -webkit-app-region: no-drag; app-region: no-drag; }
 
 /* ---------- check marks: drawn masks anchored to their box (font-independent) ---------- */
 :root {

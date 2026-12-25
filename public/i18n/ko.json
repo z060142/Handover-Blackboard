@@ -40,7 +40,7 @@
   "viewer.ledge.message": "에이전트에게 메시지",
   "viewer.ledge.archived": "보관함",
   "viewer.ledge.archivedCount": "보관함({n})",
-  "viewer.rooms.main": "Blackboard",
+  "viewer.rooms.main": "Handover Blackboard",
   "viewer.rooms.button": "룸: 보드 전환과 정리",
   "viewer.rooms.aria": "룸",
   "viewer.rooms.add": "새 룸",
