@@ -198,6 +198,8 @@ The user can always message you from the board's toolbar even without a
 - To ask a *new* question, use a new block id (e.g. `ask2`).
 - `read_inbox` returns events `{seq, kind: choice|form|message, block_id, value, at}`
   and marks them read; the user sees that you have read them.
+- A message can carry pictures the user pasted, written in its text as `![](/assets/...)`.
+  Over MCP, `read_inbox` and `wait_for_user` show you those pictures after the JSON.
 
 ## Board markdown
 

@@ -89,7 +89,21 @@
   "viewer.shared.changedBy": "{name} 更新",
   "viewer.drawer.title": "留言板",
   "viewer.drawer.titleFor": "留言 · {name}",
-  "viewer.drawer.placeholder": "寫給 agent 的話（Enter 送出，Shift+Enter 換行）",
+  "viewer.drawer.placeholder": "寫給 agent 的話（Enter 送出，Shift+Enter 換行）",
+
+  "viewer.drawer.enlarge": "放大",
+
+  "viewer.drawer.shrink": "縮小",
+
+  "viewer.drawer.addPic": "＋ 圖片",
+
+  "viewer.drawer.attach": "加入圖片，也可以直接貼上或拖進留言板",
+
+  "viewer.drawer.removePic": "拿掉這張圖",
+
+  "viewer.drawer.badPic": "只能放 png、jpg、gif、webp 圖片",
+
+  "viewer.drawer.tooMany": "一次最多 {n} 張圖",
   "viewer.drawer.mention": "提及 {name}：有 @名稱 的留言只會叫醒被點名的 agent，其他 agent 之後讀收件匣時才看到。開頭寫 !@ 則叫醒所有 agent。",
   "block.resp.sent": "已送出 {time}",
   "block.resp.read": "agent 已讀 {time}",

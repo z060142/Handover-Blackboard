@@ -55,8 +55,9 @@
   </footer>
 </div>
 <aside id="drawer" hidden>
-  <header><h2 data-i18n="viewer.drawer.title">留言板</h2><button type="button" class="x" data-close data-i18n="common.close">關閉</button></header>
+  <header><h2 data-i18n="viewer.drawer.title">留言板</h2><span class="drawer-acts"><button type="button" class="x" id="drawer-big" aria-pressed="false" data-i18n="viewer.drawer.enlarge">放大</button><button type="button" class="x" data-close data-i18n="common.close">關閉</button></span></header>
   <div class="thread-list" id="drawer-list"></div>
+  <div class="pics" id="drawer-pics"><button type="button" class="x add-pic" id="drawer-addpic" title="加入圖片，也可以直接貼上或拖進留言板" data-i18n-title="viewer.drawer.attach" data-i18n="viewer.drawer.addPic">＋ 圖片</button><input type="file" id="drawer-file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden></div>
   <form class="composer" id="drawer-form">
     <textarea name="text" rows="2" placeholder="寫給 agent 的話（Enter 送出，Shift+Enter 換行）" data-i18n-placeholder="viewer.drawer.placeholder"></textarea>
     <button type="submit" data-i18n="common.send">送出</button>

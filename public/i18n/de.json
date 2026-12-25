@@ -98,7 +98,21 @@
   "viewer.shared.changedBy": "Aktualisiert von {name}",
   "viewer.drawer.title": "Nachrichten",
   "viewer.drawer.titleFor": "Nachrichten · {name}",
-  "viewer.drawer.placeholder": "Nachricht an den Agenten (Enter: senden, Shift+Enter: neue Zeile)",
+  "viewer.drawer.placeholder": "Nachricht an den Agenten (Enter: senden, Shift+Enter: neue Zeile)",
+
+  "viewer.drawer.enlarge": "Vergrößern",
+
+  "viewer.drawer.shrink": "Verkleinern",
+
+  "viewer.drawer.addPic": "+ Bild",
+
+  "viewer.drawer.attach": "Bilder hinzufügen. Sie können sie auch einfügen oder hierher ziehen",
+
+  "viewer.drawer.removePic": "Dieses Bild entfernen",
+
+  "viewer.drawer.badPic": "Nur Bilder im Format png, jpg, gif oder webp",
+
+  "viewer.drawer.tooMany": "Höchstens {n} Bilder auf einmal",
   "viewer.drawer.mention": "{name} erwähnen: Eine Nachricht mit @Namen weckt nur die genannten Agents, die anderen lesen sie später. Beginnt sie mit !@, werden alle geweckt.",
   "block.resp.sent": "Gesendet um {time}",
   "block.resp.read": "vom Agenten gelesen um {time}",

@@ -45,7 +45,7 @@ function fixture() {
     BUCKET: {
       async put(key, bytes) { objects.set(key, Buffer.from(bytes)); },
       async delete(keys) { for (const key of keys) objects.delete(key); },
-      async get(key) { return objects.has(key) ? { body: objects.get(key) } : null; },
+      async get(key) { const bytes = objects.get(key); return bytes ? { body: bytes, async arrayBuffer() { return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length); } } : null; },
     },
   };
   const waits = [];
@@ -416,6 +416,29 @@ test('wait_for_user wakes a client with MCP tasks: the task completes when the u
   assert.equal(JSON.parse(done.result.result.content[0].text).events[0].value.text, 'go ahead');
   const noCap = await rpc('tasks/get', { taskId: wait.result.taskId });
   assert.equal(noCap.error.code, -32021);
+});
+
+test('a picture the user puts in a message is shown to the agent after the text', async () => {
+  const { rpc, request } = fixture();
+  const tasks = { [protocol]: '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': { extensions: { 'io.modelcontextprotocol/tasks': {} } } };
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4nGP8z8Dwn4GBgYGJAQoAAP//AwEBAAAAAElFTkSuQmCC';
+  await rpc('tools/call', { name: 'register', arguments: { session_id: 'remote-claude-0002', name: 'Claude' } });
+  const wait = await rpc('tools/call', { name: 'wait_for_user', arguments: { session_id: 'remote-claude-0002' }, _meta: tasks });
+  const up = await request('/api/boards/remote-claude-0002/attach', { data_base64: png, filename: 'picture.png' });
+  assert.equal(up.status, 200);
+  const { url } = await up.json();
+  assert.match(url, /^\/assets\/.+\.png$/);
+  assert.equal((await request('/api/boards/remote-claude-0002/attach', { data_base64: png, filename: 'picture.svg' })).status, 415);
+  assert.equal((await request('/api/boards/remote-claude-0002/messages', { text: `look\n![](${url})` })).status, 200);
+  const done = await rpc('tasks/get', { taskId: wait.result.taskId, _meta: tasks });
+  assert.equal(done.result.status, 'completed');
+  assert.deepEqual(done.result.result.content.map((c) => c.type), ['text', 'image']);
+  assert.deepEqual(done.result.result.content[1], { type: 'image', data: png, mimeType: 'image/png' });
+  const raw = await (await request('/api/admin/boards/remote-claude-0002/raw')).text();
+  assert.ok(!raw.includes(png), 'the board keeps the picture as a URL, not its bytes');
+  await request('/api/boards/remote-claude-0002/messages', { text: `again ![](${url})` });
+  const read = await rpc('tools/call', { name: 'read_inbox', arguments: { session_id: 'remote-claude-0002' } });
+  assert.deepEqual(read.result.content.map((c) => c.type), ['text', 'image']);
 });
 
 test('MCP Events: ChatGPT subscribes with a webhook, and the user answering sends a signed event', async () => {

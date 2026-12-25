@@ -150,9 +150,13 @@ function makeRoutes(host) {
         if (m === 'PATCH') return send(res, 200, ops.patchBoard(board, await jsonBody(req)));
       }
       if (action === 'inbox' && m === 'GET') {
-        return send(res, 200, await ops.readInbox(board, {
+        const r = await ops.readInbox(board, {
           wait_seconds: u.searchParams.get('wait'), include_read: u.searchParams.get('include_read') === '1',
-        }));
+        });
+        // Pictures the user put in messages: where to open them (the file on this computer, or the URL).
+        const pics = ops.messageImages(board, r.events);
+        if (pics.length) r.images = pics.map((x) => ({ url: baseUrl() + x, ...(features.local_paths ? { file: path.join(store.assetDir, board.file_key, x.slice(x.lastIndexOf('/') + 1)) } : {}) }));
+        return send(res, 200, r);
       }
       if (action === 'reply' && m === 'POST') return send(res, 200, ops.reply(board, (await jsonBody(req)).text));
       if (action === 'attach' && m === 'POST') return send(res, 200, ops.attachFile(board, await jsonBody(req)));
@@ -230,6 +234,13 @@ function makeRoutes(host) {
         // Choices and forms are sent with a submit button; agent HTML wakes the agent only if it asked (notify).
         userInput(board, ev, INTERACTIVE.includes(target.type) || (target.type === 'popup' ? !!block.popup.notify : !!block.notify));
         return send(res, 200, { ok: true });
+      }
+      // A picture for a message: pasted or dropped in the message box, uploaded before the message is sent.
+      if (action === 'attach' && m === 'POST') {
+        needOpen(board);
+        const { data_base64: data, filename } = await jsonBody(req);
+        if (typeof data !== 'string' || !/\.(png|jpe?g|gif|webp)$/i.test(String(filename || ''))) throw new OpError(415, 'only png, jpg, gif or webp pictures', { code: 'image_type' });
+        return send(res, 200, ops.attachFile(board, { data_base64: data, filename }));
       }
       if (action === 'messages' && m === 'POST') {
         needOpen(board);

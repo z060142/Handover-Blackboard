@@ -110,7 +110,21 @@
   "viewer.shared.changedBy": "آخر تحديث: {name}",
   "viewer.drawer.title": "الرسائل",
   "viewer.drawer.titleFor": "الرسائل · {name}",
-  "viewer.drawer.placeholder": "اكتب إلى الوكيل (Enter للإرسال، Shift+Enter لسطر جديد)",
+  "viewer.drawer.placeholder": "اكتب إلى الوكيل (Enter للإرسال، Shift+Enter لسطر جديد)",
+
+  "viewer.drawer.enlarge": "تكبير",
+
+  "viewer.drawer.shrink": "تصغير",
+
+  "viewer.drawer.addPic": "+ صورة",
+
+  "viewer.drawer.attach": "أضف صورًا، ويمكنك أيضًا لصقها أو سحبها إلى هنا",
+
+  "viewer.drawer.removePic": "إزالة هذه الصورة",
+
+  "viewer.drawer.badPic": "الصور بصيغ png أو jpg أو gif أو webp فقط",
+
+  "viewer.drawer.tooMany": "{n} صور كحد أقصى في المرة الواحدة",
   "viewer.drawer.mention": "إشارة إلى {name}: الرسالة التي فيها @أسماء توقظ الوكلاء المذكورين فقط، ويقرؤها الباقون لاحقًا. ابدأها بـ !@ لإيقاظ جميع الوكلاء.",
   "block.resp.sent": "أُرسل {time}",
   "block.resp.read": "قرأه الوكيل {time}",

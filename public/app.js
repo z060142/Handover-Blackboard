@@ -1219,6 +1219,7 @@ function renderDrawer() {
   const b = state.boards.get(state.current);
   if (d.hidden || !b) return;
   $('h2', d).textContent = t('viewer.drawer.titleFor', { name: b.name });
+  if (pics.board !== b.session_id) setPics([]); // pictures waiting to be sent belong to the board they were added on
   const list = $('#drawer-list');
   list.innerHTML = threadHtml(b.thread, b.members);
   list.scrollTop = list.scrollHeight;
@@ -1285,14 +1286,98 @@ $('#btn-thread').addEventListener('click', () => ($('#drawer').hidden ? openDraw
 $('#drawer [data-close]').addEventListener('click', closeDrawer);
 // A picture in a message opens large, like pictures on the board.
 $('#drawer-list').addEventListener('click', (e) => { const img = e.target.closest('img[data-zoom]'); if (img) openViewer(img.src, img.alt); });
+// One step larger: most of the window, top to bottom. Remembered.
+function setDrawerBig(big) {
+  $('#drawer').classList.toggle('big', big);
+  const btn = $('#drawer-big');
+  btn.setAttribute('aria-pressed', String(big));
+  btn.dataset.i18n = big ? 'viewer.drawer.shrink' : 'viewer.drawer.enlarge';
+  btn.textContent = t(btn.dataset.i18n);
+  localStorage.setItem('hb.drawerbig', big ? '1' : '');
+}
+$('#drawer-big').addEventListener('click', () => setDrawerBig(!$('#drawer').classList.contains('big')));
+setDrawerBig(localStorage.getItem('hb.drawerbig') === '1');
+
+// Pictures for the next message: pasted, dropped on the drawer or picked. Up to 4; a large one is made
+// smaller first (long side 1600 px), so the agent reading it is not sent more than it needs.
+const MAX_PICS = 4;
+const PIC_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
+const pics = { board: null, list: [] }; // list: [{ blob, url }]
+function setPics(list) {
+  for (const p of pics.list) if (!list.includes(p)) URL.revokeObjectURL(p.url);
+  pics.list = list;
+  pics.board = state.current;
+  const box = $('#drawer-pics');
+  for (const el of box.querySelectorAll('.pic')) el.remove();
+  box.insertAdjacentHTML('afterbegin', list.map((p, i) => `<span class="pic"><img src="${esc(p.url)}" alt=""><button type="button" data-k="${i}" title="${esc(t('viewer.drawer.removePic'))}" aria-label="${esc(t('viewer.drawer.removePic'))}">×</button></span>`).join(''));
+}
+async function smaller(file) {
+  if (file.type === 'image/gif') return file; // keep it moving
+  let bmp;
+  try { bmp = await createImageBitmap(file); } catch { return file; }
+  const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  if (k === 1 && file.size <= 2 * 1024 * 1024) { bmp.close(); return file; }
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close();
+  // Screenshots stay PNG (sharp text, transparency); photos become JPEG.
+  const type = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+  return new Promise((ok) => c.toBlob((b) => ok(b || file), type, 0.9));
+}
+async function addPics(files) {
+  const imgs = [...files].filter((f) => PIC_TYPES.includes(f.type));
+  if (imgs.length < files.length) toast(t('viewer.drawer.badPic'), $('#drawer'));
+  if (!imgs.length) return;
+  if (pics.list.length + imgs.length > MAX_PICS) toast(t('viewer.drawer.tooMany', { n: MAX_PICS }), $('#drawer'));
+  const add = [];
+  for (const f of imgs.slice(0, MAX_PICS - pics.list.length)) { const blob = await smaller(f); add.push({ blob, url: URL.createObjectURL(blob) }); }
+  if (pics.board !== state.current) pics.list = [];
+  setPics([...pics.list, ...add]);
+}
+$('#drawer-addpic').addEventListener('click', () => $('#drawer-file').click());
+$('#drawer-file').addEventListener('change', (e) => { addPics(e.target.files); e.target.value = ''; });
+$('#drawer-pics').addEventListener('click', (e) => {
+  const x = e.target.closest('.pic button');
+  if (x) setPics(pics.list.filter((_, i) => i !== Number(x.dataset.k)));
+});
+$('#drawer textarea').addEventListener('paste', (e) => {
+  const files = [...(e.clipboardData && e.clipboardData.files || [])];
+  if (!files.length) return;
+  if (!e.clipboardData.getData('text/plain')) e.preventDefault(); // a picture alone: nothing to paste as text
+  addPics(files);
+});
+const hasFiles = (e) => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+$('#drawer').addEventListener('dragover', (e) => { if (hasFiles(e)) { e.preventDefault(); $('#drawer').classList.add('drop'); } });
+$('#drawer').addEventListener('dragleave', (e) => { if (!$('#drawer').contains(e.relatedTarget)) $('#drawer').classList.remove('drop'); });
+$('#drawer').addEventListener('drop', (e) => {
+  $('#drawer').classList.remove('drop');
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  addPics(e.dataTransfer.files);
+});
+const blobBase64 = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, '')); r.onerror = no; r.readAsDataURL(blob); });
 $('#drawer-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const ta = e.target.text;
-  if (!ta.value.trim() || !state.current) return;
+  const send = $('button[type="submit"]', e.target);
+  const list = pics.board === state.current ? pics.list : [];
+  if ((!ta.value.trim() && !list.length) || !state.current || send.disabled) return;
+  const sid = encodeURIComponent(state.current);
+  send.disabled = true;
   try {
-    await api(`/api/boards/${encodeURIComponent(state.current)}/messages`, { method: 'POST', body: { text: ta.value } });
+    // The pictures go up first; the message carries them as ![](url), which the board shows and the agent is given.
+    const urls = [];
+    for (const p of list) {
+      const ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' }[p.blob.type] || 'png';
+      urls.push((await api(`/api/boards/${sid}/attach`, { method: 'POST', body: { data_base64: await blobBase64(p.blob), filename: `picture.${ext}` } })).url);
+    }
+    const text = [ta.value.trim().slice(0, 3600), ...urls.map((u) => `![](${u})`)].filter(Boolean).join('\n'); // room for the pictures in 4000
+    await api(`/api/boards/${sid}/messages`, { method: 'POST', body: { text } });
     ta.value = '';
+    setPics([]);
   } catch (err) { toast(err.message, $('#drawer')); }
+  finally { send.disabled = false; }
 });
 $('#drawer textarea').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#drawer-form').requestSubmit(); }

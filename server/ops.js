@@ -459,6 +459,28 @@ function makeOps(store, { baseUrl = () => '' } = {}) {
     throw new OpError(400, 'give path or data_base64 + filename');
   }
 
+  // Pictures the user put in messages (![..](/assets/<this board>/<file>)): their URLs, for the agent to
+  // be shown. imageContent reads them as MCP image content (raw base64; a missing file is left out); a host
+  // that keeps pictures elsewhere replaces it, and callers await it.
+  const MESSAGE_IMG = /!\[[^\]]*\]\((\/assets\/([A-Za-z0-9_-]+)\/([a-f0-9]{16}\.(?:png|jpg|gif|webp)))\)/g;
+  const IMAGE_MIME = { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
+  function messageImages(b, events) {
+    const urls = [];
+    for (const e of events || []) {
+      if (e.kind !== 'message' || !e.value || typeof e.value.text !== 'string') continue;
+      for (const m of e.value.text.matchAll(MESSAGE_IMG)) if (m[2] === b.file_key && !urls.includes(m[1]) && urls.length < 8) urls.push(m[1]);
+    }
+    return urls;
+  }
+  function imageContent(b, urls) {
+    const out = [];
+    for (const u of urls || []) {
+      const name = u.slice(u.lastIndexOf('/') + 1);
+      try { out.push({ type: 'image', data: fs.readFileSync(path.join(store.assetDir, b.file_key, name)).toString('base64'), mimeType: IMAGE_MIME[name.slice(name.lastIndexOf('.') + 1)] }); } catch { /* gone */ }
+    }
+    return out;
+  }
+
   async function readInbox(b, { wait_seconds: wait = 0, include_read: includeRead = false } = {}, who = null) {
     wait = Math.max(0, Math.min(600, Number(wait) || 0));
     if (wait > 0 && !store.hasInput(b, who)) await store.waitInbox(b.session_id, wait * 1000, who);
@@ -503,7 +525,7 @@ function makeOps(store, { baseUrl = () => '' } = {}) {
     return { ok: true };
   }
 
-  return { register, join, members, sharedBoard, boardHistory, setBoard, patchBoard, getBoard, removePage, attachFile, readInbox, reply, clearResponse, limits, monitorFeed, checkFeed };
+  return { register, join, members, sharedBoard, boardHistory, setBoard, patchBoard, getBoard, removePage, attachFile, messageImages, imageContent, readInbox, reply, clearResponse, limits, monitorFeed, checkFeed };
 }
 
 module.exports = { makeOps, OpError, archivedError };

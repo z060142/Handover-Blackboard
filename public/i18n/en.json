@@ -98,7 +98,21 @@
   "viewer.shared.changedBy": "Updated by {name}",
   "viewer.drawer.title": "Messages",
   "viewer.drawer.titleFor": "Messages · {name}",
-  "viewer.drawer.placeholder": "Write to the agent (Enter to send, Shift+Enter for a new line)",
+  "viewer.drawer.placeholder": "Write to the agent (Enter to send, Shift+Enter for a new line)",
+
+  "viewer.drawer.enlarge": "Enlarge",
+
+  "viewer.drawer.shrink": "Shrink",
+
+  "viewer.drawer.addPic": "+ Picture",
+
+  "viewer.drawer.attach": "Add pictures. You can also paste them or drop them on the drawer",
+
+  "viewer.drawer.removePic": "Remove this picture",
+
+  "viewer.drawer.badPic": "Only png, jpg, gif or webp pictures",
+
+  "viewer.drawer.tooMany": "Up to {n} pictures at a time",
   "viewer.drawer.mention": "Mention {name}: a message with @names wakes only the agents it names; the others read it later. Start it with !@ to wake every agent.",
   "block.resp.sent": "Sent {time}",
   "block.resp.read": "read by the agent {time}",

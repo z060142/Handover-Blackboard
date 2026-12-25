@@ -89,7 +89,21 @@
   "viewer.shared.changedBy": "{name} 업데이트",
   "viewer.drawer.title": "메시지",
   "viewer.drawer.titleFor": "메시지 · {name}",
-  "viewer.drawer.placeholder": "에이전트에게 보낼 메시지(Enter로 전송, Shift+Enter로 줄 바꿈)",
+  "viewer.drawer.placeholder": "에이전트에게 보낼 메시지(Enter로 전송, Shift+Enter로 줄 바꿈)",
+
+  "viewer.drawer.enlarge": "크게",
+
+  "viewer.drawer.shrink": "작게",
+
+  "viewer.drawer.addPic": "+ 그림",
+
+  "viewer.drawer.attach": "그림 추가(붙여넣거나 끌어다 놓아도 됩니다)",
+
+  "viewer.drawer.removePic": "이 그림 빼기",
+
+  "viewer.drawer.badPic": "png, jpg, gif, webp 그림만 넣을 수 있습니다",
+
+  "viewer.drawer.tooMany": "한 번에 {n}장까지",
   "viewer.drawer.mention": "{name} 멘션: @이름이 들어간 메시지는 지목한 agent만 깨우고, 다른 agent는 나중에 읽습니다. !@로 시작하면 모든 agent를 깨웁니다.",
   "block.resp.sent": "{time} 보냄",
   "block.resp.read": "{time} 에이전트가 읽음",

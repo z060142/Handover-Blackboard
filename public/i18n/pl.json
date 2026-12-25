@@ -99,7 +99,21 @@
   "viewer.shared.changedBy": "Ostatnia zmiana: {name}",
   "viewer.drawer.title": "Wiadomości",
   "viewer.drawer.titleFor": "Wiadomości · {name}",
-  "viewer.drawer.placeholder": "Napisz do agenta (Enter – wyślij, Shift+Enter – nowy wiersz)",
+  "viewer.drawer.placeholder": "Napisz do agenta (Enter – wyślij, Shift+Enter – nowy wiersz)",
+
+  "viewer.drawer.enlarge": "Powiększ",
+
+  "viewer.drawer.shrink": "Pomniejsz",
+
+  "viewer.drawer.addPic": "+ Obraz",
+
+  "viewer.drawer.attach": "Dodaj obrazy. Możesz je też wkleić lub upuścić tutaj",
+
+  "viewer.drawer.removePic": "Usuń ten obraz",
+
+  "viewer.drawer.badPic": "Tylko obrazy png, jpg, gif lub webp",
+
+  "viewer.drawer.tooMany": "Najwyżej {n} obrazy naraz",
   "viewer.drawer.mention": "Wspomnij {name}: wiadomość z @nazwami budzi tylko wymienionych agentów, pozostali przeczytają ją później. Zacznij od !@, aby obudzić wszystkich.",
   "block.resp.sent": "Wysłano o {time}",
   "block.resp.read": "agent przeczytał o {time}",

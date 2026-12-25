@@ -98,7 +98,21 @@
   "viewer.shared.changedBy": "Actualizada por {name}",
   "viewer.drawer.title": "Mensajes",
   "viewer.drawer.titleFor": "Mensajes · {name}",
-  "viewer.drawer.placeholder": "Escribe al agente (Enter para enviar, Shift+Enter para una línea nueva)",
+  "viewer.drawer.placeholder": "Escribe al agente (Enter para enviar, Shift+Enter para una línea nueva)",
+
+  "viewer.drawer.enlarge": "Ampliar",
+
+  "viewer.drawer.shrink": "Reducir",
+
+  "viewer.drawer.addPic": "+ Imagen",
+
+  "viewer.drawer.attach": "Añadir imágenes. También puedes pegarlas o soltarlas aquí",
+
+  "viewer.drawer.removePic": "Quitar esta imagen",
+
+  "viewer.drawer.badPic": "Solo imágenes png, jpg, gif o webp",
+
+  "viewer.drawer.tooMany": "Hasta {n} imágenes a la vez",
   "viewer.drawer.mention": "Mencionar a {name}: un mensaje con @nombres solo despierta a los agentes nombrados; los demás lo leen después. Empiézalo con !@ para despertar a todos.",
   "block.resp.sent": "Enviada a las {time}",
   "block.resp.read": "leída por el agente a las {time}",

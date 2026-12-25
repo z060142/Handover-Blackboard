@@ -104,7 +104,21 @@
   "viewer.shared.changedBy": "Poslední změna: {name}",
   "viewer.drawer.title": "Zprávy",
   "viewer.drawer.titleFor": "Zprávy · {name}",
-  "viewer.drawer.placeholder": "Napište agentovi (Enter odešle, Shift+Enter přidá nový řádek)",
+  "viewer.drawer.placeholder": "Napište agentovi (Enter odešle, Shift+Enter přidá nový řádek)",
+
+  "viewer.drawer.enlarge": "Zvětšit",
+
+  "viewer.drawer.shrink": "Zmenšit",
+
+  "viewer.drawer.addPic": "+ Obrázek",
+
+  "viewer.drawer.attach": "Přidat obrázky. Můžete je také vložit nebo sem přetáhnout",
+
+  "viewer.drawer.removePic": "Odebrat tento obrázek",
+
+  "viewer.drawer.badPic": "Jen obrázky png, jpg, gif nebo webp",
+
+  "viewer.drawer.tooMany": "Nejvýše {n} obrázky najednou",
   "viewer.drawer.mention": "Zmínit {name}: zpráva s @jmény probudí jen jmenované agenty, ostatní si ji přečtou později. Začněte ji !@ a probudí všechny.",
   "block.resp.sent": "Odesláno v {time}",
   "block.resp.read": "agent přečetl v {time}",

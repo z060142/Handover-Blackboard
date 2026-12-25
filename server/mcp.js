@@ -187,7 +187,7 @@ const TOOLS = [
   {
     name: 'read_inbox',
     title: 'Read user input',
-    description: 'Get new user input (choice/form answers and messages) and mark it read. With wait_seconds > 0, waits until input arrives or the time runs out.',
+    description: 'Get new user input (choice/form answers and messages) and mark it read. Pictures the user put in new messages come after the JSON as images. With wait_seconds > 0, waits until input arrives or the time runs out.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -278,6 +278,9 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note 
 
   const text = (obj) => ({ content: [{ type: 'text', text: typeof obj === 'string' ? obj : JSON.stringify(obj, null, 1) }] });
   const fail = (msg, details) => ({ ...text(details ? { error: msg, ...details } : { error: msg }), isError: true });
+  // New input, with the pictures the user put in their messages shown to the agent after the text
+  // (imageContent may be async: the hosted edition reads them from its bucket).
+  const inbox = async (b, r) => { const out = text(r); out.content.push(...await ops.imageContent(b, ops.messageImages(b, r.events))); return out; };
 
   const events = webhooks && makeEventMethods({ store, fetchFn: webhooks, RpcError });
 
@@ -329,11 +332,13 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note 
         const r = unread ? await ops.readInbox(b, {}, who) : { events: [], count: 0, hint: 'No input from the user within 24 hours. Call wait_for_user again if you still need them.' };
         w.status = 'completed';
         w.result = text(r);
+        w.images = ops.messageImages(b, r.events); // kept as URLs: the pictures are read when the result is
         w.updated_at = new Date().toISOString();
         store.save(b.session_id);
       }
     }
-    return taskView(w, w.status === 'completed' ? { result: w.result } : {});
+    const result = w.images && w.images.length ? { ...w.result, content: [...w.result.content, ...await ops.imageContent(b, w.images)] } : w.result;
+    return taskView(w, w.status === 'completed' ? { result } : {});
   }
   function cancelTask(params) {
     const { b, w } = taskBoard(params);
@@ -432,11 +437,11 @@ function makeMcp({ store, ops, spec, guideFor, baseUrl, stateless = false, note 
       case 'get_board': return text(ops.getBoard(board, rest, who));
       case 'board_history': return text(ops.boardHistory(board, rest, who));
       case 'remove_page': return text(ops.removePage(board, rest.page, who));
-      case 'read_inbox': return text(await ops.readInbox(board, rest, who));
+      case 'read_inbox': { const r = await ops.readInbox(board, rest, who); return rest.include_read ? text(r) : inbox(board, r); } // pictures only with new input
       case 'wait_for_user': {
-        if (store.hasInput(board, who)) return text(await ops.readInbox(board, {}, who));
+        if (store.hasInput(board, who)) return inbox(board, await ops.readInbox(board, {}, who));
         if (declaresTasks(meta) && taskFor(seat)) return startWait(board, seat);
-        return text(await ops.readInbox(board, { wait_seconds: rest.wait_seconds ?? 300 }, who));
+        return inbox(board, await ops.readInbox(board, { wait_seconds: rest.wait_seconds ?? 300 }, who));
       }
       case 'reply': return text(ops.reply(board, rest.text, who));
       case 'attach_file': return text(ops.attachFile(board, rest));

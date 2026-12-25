@@ -89,7 +89,21 @@
   "viewer.shared.changedBy": "{name} が更新",
   "viewer.drawer.title": "メッセージ",
   "viewer.drawer.titleFor": "メッセージ · {name}",
-  "viewer.drawer.placeholder": "エージェントへのメッセージ（Enter で送信、Shift+Enter で改行）",
+  "viewer.drawer.placeholder": "エージェントへのメッセージ（Enter で送信、Shift+Enter で改行）",
+
+  "viewer.drawer.enlarge": "拡大",
+
+  "viewer.drawer.shrink": "縮小",
+
+  "viewer.drawer.addPic": "＋ 画像",
+
+  "viewer.drawer.attach": "画像を追加（貼り付けやドロップでも追加できます）",
+
+  "viewer.drawer.removePic": "この画像を外す",
+
+  "viewer.drawer.badPic": "png・jpg・gif・webp の画像のみ使えます",
+
+  "viewer.drawer.tooMany": "一度に {n} 枚まで",
   "viewer.drawer.mention": "{name} をメンション：@名前 を含むメッセージで起こすのは名前を挙げた agent だけで、ほかの agent は後で読みます。先頭を !@ にすると全 agent を起こします。",
   "block.resp.sent": "送信済み {time}",
   "block.resp.read": "エージェント既読 {time}",

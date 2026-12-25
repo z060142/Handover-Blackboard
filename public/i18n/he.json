@@ -101,7 +101,21 @@
   "viewer.shared.changedBy": "עודכן על ידי {name}",
   "viewer.drawer.title": "הודעות",
   "viewer.drawer.titleFor": "הודעות · {name}",
-  "viewer.drawer.placeholder": "כתבו לסוכן (Enter לשליחה, Shift+Enter לשורה חדשה)",
+  "viewer.drawer.placeholder": "כתבו לסוכן (Enter לשליחה, Shift+Enter לשורה חדשה)",
+
+  "viewer.drawer.enlarge": "הגדלה",
+
+  "viewer.drawer.shrink": "הקטנה",
+
+  "viewer.drawer.addPic": "+ תמונה",
+
+  "viewer.drawer.attach": "הוספת תמונות. אפשר גם להדביק או לגרור אותן לכאן",
+
+  "viewer.drawer.removePic": "הסרת התמונה",
+
+  "viewer.drawer.badPic": "רק תמונות png,‏ jpg,‏ gif או webp",
+
+  "viewer.drawer.tooMany": "עד {n} תמונות בכל פעם",
   "viewer.drawer.mention": "אזכור של {name}: הודעה עם @שמות מעירה רק את הסוכנים שמוזכרים בה, והשאר יקראו אותה אחר כך. התחילו ב־!@ כדי להעיר את כולם.",
   "block.resp.sent": "נשלח {time}",
   "block.resp.read": "הסוכן קרא {time}",

@@ -56,7 +56,7 @@ function modulesFor(fs) {
   return require;
 }
 
-function makeBoard(snapshot, origin) {
+function makeBoard(snapshot, origin, bucket) {
   const bundled = new Map(Object.entries(skillFiles).map(([name, contents]) => [name, Buffer.from(contents)]));
   const fs = virtualFiles(snapshot.files, bundled);
   const require = modulesFor(fs);
@@ -80,6 +80,23 @@ function makeBoard(snapshot, origin) {
   ops.attachFile = (board, args) => {
     if (args.path) throw new OpError(400, 'Use data_base64 and filename with the hosted board.');
     return attachFile(board, args);
+  };
+  // Pictures for agents: the file under /data/assets holds the bucket key; one uploaded in this request is
+  // still in pendingAssets.
+  ops.imageContent = async (board, urls) => {
+    const out = [];
+    for (const u of urls || []) {
+      const file = dataDir + u;
+      try {
+        let bytes = fs.pendingAssets.get(file);
+        if (!bytes && bucket) {
+          const object = await bucket.get(fs.readFileSync(file).toString());
+          if (object && object.body) bytes = Buffer.from(await object.arrayBuffer());
+        }
+        if (bytes) out.push({ type: 'image', data: Buffer.from(bytes).toString('base64'), mimeType: MIME[posixPath.extname(u)] });
+      } catch { /* gone */ }
+    }
+    return out;
   };
   // Waiting happens in waitForInbox below, across fresh loads of the state.
   const readInbox = ops.readInbox;
@@ -413,7 +430,7 @@ async function handle(request, env, context) {
   }
 
   for (let attempt = 0; attempt < 5; attempt++) {
-    const board = makeBoard(snapshot, url.origin);
+    const board = makeBoard(snapshot, url.origin, env.BUCKET);
     const response = responseAdapter();
     try { await board.route(req, response); }
     catch (error) {
