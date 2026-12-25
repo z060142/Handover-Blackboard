@@ -99,7 +99,7 @@
   "viewer.shared.changedBy": "Ostatnia zmiana: {name}",
   "viewer.drawer.title": "Wiadomości",
   "viewer.drawer.titleFor": "Wiadomości · {name}",
-  "viewer.drawer.placeholder": "Napisz do agenta (Enter – wyślij, Shift+Enter – nowy wiersz)",
+  "viewer.drawer.placeholder": "Napisz do agenta (Enter – wyślij, Shift+Enter – nowy wiersz)",
 
   "viewer.drawer.enlarge": "Powiększ",
 

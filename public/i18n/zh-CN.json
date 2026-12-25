@@ -89,7 +89,7 @@
   "viewer.shared.changedBy": "{name} 更新",
   "viewer.drawer.title": "留言板",
   "viewer.drawer.titleFor": "留言 · {name}",
-  "viewer.drawer.placeholder": "写给 agent 的话（Enter 发送，Shift+Enter 换行）",
+  "viewer.drawer.placeholder": "写给 agent 的话（Enter 发送，Shift+Enter 换行）",
 
   "viewer.drawer.enlarge": "放大",
 

@@ -98,7 +98,7 @@
   "viewer.shared.changedBy": "Aktualisiert von {name}",
   "viewer.drawer.title": "Nachrichten",
   "viewer.drawer.titleFor": "Nachrichten · {name}",
-  "viewer.drawer.placeholder": "Nachricht an den Agenten (Enter: senden, Shift+Enter: neue Zeile)",
+  "viewer.drawer.placeholder": "Nachricht an den Agenten (Enter: senden, Shift+Enter: neue Zeile)",
 
   "viewer.drawer.enlarge": "Vergrößern",
 

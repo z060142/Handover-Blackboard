@@ -98,7 +98,7 @@
   "viewer.shared.changedBy": "Actualizada por {name}",
   "viewer.drawer.title": "Mensajes",
   "viewer.drawer.titleFor": "Mensajes · {name}",
-  "viewer.drawer.placeholder": "Escribe al agente (Enter para enviar, Shift+Enter para una línea nueva)",
+  "viewer.drawer.placeholder": "Escribe al agente (Enter para enviar, Shift+Enter para una línea nueva)",
 
   "viewer.drawer.enlarge": "Ampliar",
 

@@ -89,7 +89,7 @@
   "viewer.shared.changedBy": "{name} が更新",
   "viewer.drawer.title": "メッセージ",
   "viewer.drawer.titleFor": "メッセージ · {name}",
-  "viewer.drawer.placeholder": "エージェントへのメッセージ（Enter で送信、Shift+Enter で改行）",
+  "viewer.drawer.placeholder": "エージェントへのメッセージ（Enter で送信、Shift+Enter で改行）",
 
   "viewer.drawer.enlarge": "拡大",
 

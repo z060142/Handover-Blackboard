@@ -110,7 +110,7 @@
   "viewer.shared.changedBy": "آخر تحديث: {name}",
   "viewer.drawer.title": "الرسائل",
   "viewer.drawer.titleFor": "الرسائل · {name}",
-  "viewer.drawer.placeholder": "اكتب إلى الوكيل (Enter للإرسال، Shift+Enter لسطر جديد)",
+  "viewer.drawer.placeholder": "اكتب إلى الوكيل (Enter للإرسال، Shift+Enter لسطر جديد)",
 
   "viewer.drawer.enlarge": "تكبير",
 

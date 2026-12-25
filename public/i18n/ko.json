@@ -89,7 +89,7 @@
   "viewer.shared.changedBy": "{name} 업데이트",
   "viewer.drawer.title": "메시지",
   "viewer.drawer.titleFor": "메시지 · {name}",
-  "viewer.drawer.placeholder": "에이전트에게 보낼 메시지(Enter로 전송, Shift+Enter로 줄 바꿈)",
+  "viewer.drawer.placeholder": "에이전트에게 보낼 메시지(Enter로 전송, Shift+Enter로 줄 바꿈)",
 
   "viewer.drawer.enlarge": "크게",
 
