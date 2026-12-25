@@ -117,6 +117,9 @@ test('the served homepage selects an existing board and refreshes it when the re
     history: { replaceState() {} }, renderPlates() {}, renderBoard() {},
     loadBoard: async sid => { displayed.push(await (await request('/api/boards/' + sid)).json()); },
     setConn: value => connectionStates.push(value), notifyChanges() {},
+    // rooms (app.js): every board in the main room
+    takeRooms() {}, roomOf: () => '', setRoomState() {}, rememberCurrent() {},
+    pickInRoom: () => state.list.filter(board => !board.archived)[0] || null,
   };
   for (const name of languageImports) sandbox[name] = name === 'setLang'
     ? async setting => languageSettings.push(setting) : () => {};

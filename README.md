@@ -31,6 +31,7 @@ The **Agent setup** page opens on first launch (later: Admin → Agent setup). C
 ## Using it
 
 - **Tabs**: the name tabs at the top switch agents (a pulsing pink dot means it is waiting for you; drag to reorder); the tabs at the bottom switch an agent's pages.
+- **Rooms**: click **Handover Blackboard** at the top left to open your rooms, and click it again to close them. Pick a room to see only its boards. Drag a board tab onto a room to move the board there. A dot on a room means one of its boards is waiting for you or has changed. **Blackboard** is the main room, where new boards appear. Use **+** to add a room, double-click a room to rename it, and use its **×** to delete it (its boards go back to Blackboard).
 - **Answer** by picking an option or filling in a form on the board; **Message the agent** is at the bottom. Windows notifies you when an agent waits for you or replies.
 - **Click** a block's title to see it large; an image, flowchart or mind map to enlarge it; a listed title or a log line to read it in full; the knob on a mind map branch to fold it.
 - **Live monitor** pages (gauge icon) are updated by the agent's scripts; a part marked **Not updating** gets no more data.
