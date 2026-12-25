@@ -69,16 +69,20 @@ a:hover { color: var(--link-hover); }
 }
 /* The name at the top left: opens the room menu. */
 #btn-rooms {
-  position: relative; flex: none; align-self: center; margin-inline-end: 10px; padding: 0 0 4px; border: 0; background: none; cursor: pointer;
+  position: relative; flex: none; align-self: center; margin-inline-end: 10px; padding: 3px 12px; border: 0; border-radius: 6px; cursor: pointer;
   font-size: 12.5px; color: rgba(230, 211, 184, .55); white-space: nowrap;
+  /* a faint plate in its own text colour, so it reads as something to press */
+  background: color-mix(in srgb, currentColor 12%, transparent); transition: background-color .15s;
 }
-#btn-rooms:hover .rm-title { text-decoration: underline; text-underline-offset: 4px; }
+#btn-rooms:hover { background: color-mix(in srgb, currentColor 22%, transparent); }
 /* Open: the name sits on top of the menu that grew out of it. */
 #btn-rooms[aria-expanded="true"] { z-index: 25; color: var(--chalk); text-decoration: none; }
 /* Always as wide as "Handover Blackboard": a hidden copy sets the width, the room name sits over it. */
 #btn-rooms .rm-size { visibility: hidden; }
-#btn-rooms .rm-title { position: absolute; inset: 0 0 4px; overflow: hidden; text-overflow: ellipsis; text-align: start; }
-#btn-rooms .rm-dot { position: absolute; top: -1px; inset-inline-end: -9px; }
+/* The room name is centred; a long one is set smaller to fit (fitRoomTitle in app.js). */
+#btn-rooms .rm-title { position: absolute; inset: 0; padding: inherit; display: flex; align-items: center; justify-content: center; }
+#btn-rooms .rm-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#btn-rooms .rm-dot { position: absolute; top: -3px; inset-inline-end: -3px; }
 #plate-list { display: contents; }
 .plates-empty { color: var(--chalk-dim); font-size: 13px; padding-bottom: 6px; }
 .plate {
@@ -499,8 +503,8 @@ input.other { margin-top: .4em; }
 @media (prefers-reduced-motion: reduce) { #room-menu { animation: none; } }
 .rm-tile { position: relative; flex: none; }
 .rm-pick {
-  display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 4px;
-  width: 100%; min-height: 58px; padding: 8px 10px; text-align: start; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 4px;
+  width: 100%; min-height: 58px; padding: 8px 14px; text-align: center; cursor: pointer;
   background: var(--slate-deep); border: 1px solid var(--chalk-line); border-radius: 6px;
 }
 .rm-pick:hover { border-color: var(--chalk-dim); }

@@ -397,15 +397,34 @@ function placeRooms() {
   const top = r.top - 7 < 10 ? 0 : Math.round(r.top - 7); // near the window edge: hang from the edge itself
   roomMenu.style.top = `${top}px`;
   roomMenu.style.paddingTop = `${Math.round(r.bottom - top + 7)}px`;
-  roomMenu.style.width = `${Math.round(r.width + 24)}px`; // as wide as the name, open or closed
-  roomMenu.style.left = rtl ? '' : `${Math.max(0, Math.round(r.left - 12))}px`;
-  roomMenu.style.right = rtl ? `${Math.max(0, Math.round(innerWidth - r.right - 12))}px` : '';
+  roomMenu.style.width = `${Math.round(r.width + 12)}px`; // as wide as the name, open or closed
+  roomMenu.style.left = rtl ? '' : `${Math.max(0, Math.round(r.left - 6))}px`;
+  roomMenu.style.right = rtl ? `${Math.max(0, Math.round(innerWidth - r.right - 6))}px` : '';
 }
 addEventListener('resize', () => { if (!roomMenu.hidden) placeRooms(); });
+// Room names keep to their width: a longer one is set smaller to fit, down to 70%. Past that the name
+// at the top left stays at 70% and ends in "...", and a tile wraps the name at full size.
+function fitText(el, room, wrap) {
+  el.style.fontSize = '';
+  el.style.whiteSpace = 'nowrap';
+  if (!(room > 0 && el.scrollWidth > room)) return;
+  const k = room / el.scrollWidth;
+  if (k < 0.7 && wrap) { el.style.whiteSpace = ''; return; }
+  el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * Math.max(0.7, k) * 0.98}px`;
+}
+function fitRooms() {
+  const el = $('.rm-text', roomsBtn), box = el.parentElement, cs = getComputedStyle(box);
+  fitText(el, box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
+  for (const name of roomMenu.querySelectorAll('.rm-name')) fitText(name, name.clientWidth, true);
+}
+// A theme or a font arriving changes the width of "Handover Blackboard": fit again.
+new ResizeObserver(fitRooms).observe($('.rm-size', roomsBtn));
 function renderRooms() {
   // The name at the top left is the room you are in.
   const cur = state.rooms.find((r) => r.id === state.room);
-  $('.rm-title', roomsBtn).textContent = cur ? cur.name : t('viewer.rooms.main');
+  const name = cur ? cur.name : t('viewer.rooms.main');
+  const text = $('.rm-text', roomsBtn);
+  if (text.textContent !== name) { text.textContent = name; fitRooms(); }
   if (!roomMenu.hidden) placeRooms();
   const alerts = new Map([['', roomAlert('')], ...state.rooms.map((r) => [r.id, roomAlert(r.id)])]);
   // Closed menu: the name lights up when another room needs you.
@@ -429,6 +448,7 @@ function renderRooms() {
     ? `<div class="rm-tile rm-add" data-room="+"><input class="rm-input" maxlength="40" placeholder="${esc(t('viewer.rooms.name'))}" aria-label="${esc(t('viewer.rooms.name'))}"></div>`
     : `<div class="rm-tile rm-add" data-room="+"><button type="button" class="rm-pick" title="${esc(t('viewer.rooms.add'))}" aria-label="${esc(t('viewer.rooms.add'))}">＋</button></div>`;
   roomMenu.innerHTML = tile('', t('viewer.rooms.main')) + state.rooms.map((r) => tile(r.id, r.name)).join('') + add;
+  fitRooms();
   const input = $('.rm-input', roomMenu);
   if (input) { input.focus(); input.select(); }
 }
