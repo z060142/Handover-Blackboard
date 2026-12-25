@@ -40,6 +40,17 @@
   "viewer.ledge.message": "Napisz do agenta",
   "viewer.ledge.archived": "Archiwum",
   "viewer.ledge.archivedCount": "Archiwum ({n})",
+  "viewer.rooms.main": "Handover Blackboard",
+  "viewer.rooms.button": "Pokoje: przełączaj i porządkuj tablice",
+  "viewer.rooms.aria": "Pokoje",
+  "viewer.rooms.add": "Nowy pokój",
+  "viewer.rooms.name": "Nazwa pokoju",
+  "viewer.rooms.count": "Tablice: {n}",
+  "viewer.rooms.tileHint": "Kliknij dwukrotnie, aby zmienić nazwę. Upuść tu kartę tablicy, aby ją przenieść.",
+  "viewer.rooms.remove": "Usuń pokój „{name}” (jego tablice wrócą do Blackboard)",
+  "viewer.rooms.empty": "W tym pokoju nie ma jeszcze tablic",
+  "viewer.rooms.emptyHint": "Kliknij nazwę w lewym górnym rogu, aby otworzyć pokoje, i przeciągnij kartę tablicy na kafelek tego pokoju.",
+  "viewer.rooms.emptyArchived": "W tym pokoju nie ma zarchiwizowanych tablic.",
   "viewer.ledge.admin": "Panel",
   "viewer.ledge.setup": "Podłącz agentów",
   "viewer.readonly": "Tylko podgląd",
@@ -89,6 +100,20 @@
   "viewer.drawer.title": "Wiadomości",
   "viewer.drawer.titleFor": "Wiadomości · {name}",
   "viewer.drawer.placeholder": "Napisz do agenta (Enter – wyślij, Shift+Enter – nowy wiersz)",
+
+  "viewer.drawer.enlarge": "Powiększ",
+
+  "viewer.drawer.shrink": "Pomniejsz",
+
+  "viewer.drawer.addPic": "+ Obraz",
+
+  "viewer.drawer.attach": "Dodaj obrazy. Możesz je też wkleić lub upuścić tutaj",
+
+  "viewer.drawer.removePic": "Usuń ten obraz",
+
+  "viewer.drawer.badPic": "Tylko obrazy png, jpg, gif lub webp",
+
+  "viewer.drawer.tooMany": "Najwyżej {n} obrazy naraz",
   "viewer.drawer.mention": "Wspomnij {name}: wiadomość z @nazwami budzi tylko wymienionych agentów, pozostali przeczytają ją później. Zacznij od !@, aby obudzić wszystkich.",
   "block.resp.sent": "Wysłano o {time}",
   "block.resp.read": "agent przeczytał o {time}",
@@ -167,6 +192,8 @@
   "admin.boards.count": "Tablice: {shown} / {n}",
   "admin.boards.none": "Brak pasujących tablic",
   "admin.boards.col.agent": "Agent / tytuł",
+  "admin.boards.col.room": "Pokój",
+  "admin.boards.roomSaved": "Przeniesiono {name} do „{room}”",
   "admin.boards.col.session": "Sesja",
   "admin.boards.col.pages": "Strony",
   "admin.boards.col.blocks": "Bloki",

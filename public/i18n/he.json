@@ -40,6 +40,17 @@
   "viewer.ledge.message": "הודעה לסוכן",
   "viewer.ledge.archived": "בארכיון",
   "viewer.ledge.archivedCount": "בארכיון ({n})",
+  "viewer.rooms.main": "Handover Blackboard",
+  "viewer.rooms.button": "חדרים: מעבר בין לוחות וסידורם",
+  "viewer.rooms.aria": "חדרים",
+  "viewer.rooms.add": "חדר חדש",
+  "viewer.rooms.name": "שם החדר",
+  "viewer.rooms.count": "לוחות: {n}",
+  "viewer.rooms.tileHint": "לחיצה כפולה לשינוי שם. שחררו כאן לשונית של לוח כדי להעביר אותו.",
+  "viewer.rooms.remove": "מחיקת החדר \"{name}\" (הלוחות שבו חוזרים ל-Blackboard)",
+  "viewer.rooms.empty": "אין עדיין לוחות בחדר הזה",
+  "viewer.rooms.emptyHint": "לחצו על השם בפינה העליונה כדי לפתוח את החדרים, וגררו לשונית של לוח אל האריח של החדר הזה.",
+  "viewer.rooms.emptyArchived": "אין לוחות בארכיון בחדר הזה.",
   "viewer.ledge.admin": "ניהול",
   "viewer.ledge.setup": "חיבור סוכנים",
   "viewer.readonly": "צפייה בלבד",
@@ -91,6 +102,20 @@
   "viewer.drawer.title": "הודעות",
   "viewer.drawer.titleFor": "הודעות · {name}",
   "viewer.drawer.placeholder": "כתבו לסוכן (Enter לשליחה, Shift+Enter לשורה חדשה)",
+
+  "viewer.drawer.enlarge": "הגדלה",
+
+  "viewer.drawer.shrink": "הקטנה",
+
+  "viewer.drawer.addPic": "+ תמונה",
+
+  "viewer.drawer.attach": "הוספת תמונות. אפשר גם להדביק או לגרור אותן לכאן",
+
+  "viewer.drawer.removePic": "הסרת התמונה",
+
+  "viewer.drawer.badPic": "רק תמונות png,‏ jpg,‏ gif או webp",
+
+  "viewer.drawer.tooMany": "עד {n} תמונות בכל פעם",
   "viewer.drawer.mention": "אזכור של {name}: הודעה עם @שמות מעירה רק את הסוכנים שמוזכרים בה, והשאר יקראו אותה אחר כך. התחילו ב־!@ כדי להעיר את כולם.",
   "block.resp.sent": "נשלח {time}",
   "block.resp.read": "הסוכן קרא {time}",
@@ -170,6 +195,8 @@
   },
   "admin.boards.none": "אין לוחות מתאימים",
   "admin.boards.col.agent": "סוכן / כותרת",
+  "admin.boards.col.room": "חדר",
+  "admin.boards.roomSaved": "{name} הועבר אל \"{room}\"",
   "admin.boards.col.session": "הפעלה",
   "admin.boards.col.pages": "דפים",
   "admin.boards.col.blocks": "בלוקים",

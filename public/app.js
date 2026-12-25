@@ -26,6 +26,9 @@ const state = {
   seenPage: JSON.parse(localStorage.getItem('hb.seenp') || '{}'), // "sid#page" -> page rev
   lastReport: new Map(),
   focus: null, // { page, id }: the block shown on its own (focus view)
+  rooms: [], // the user's groups of boards: [{ id, name }]; '' is the main room (Handover Blackboard)
+  room: localStorage.getItem('hb.room') || '', // the room this window shows
+  roomCur: JSON.parse(localStorage.getItem('hb.roomcur') || '{}'), // room -> board last open in it
 };
 
 // ---------- api ----------
@@ -43,23 +46,25 @@ async function api(path, opt = {}) {
 async function loadList(r = null) {
   r ??= await api('/api/boards');
   state.list = r.boards;
+  takeRooms(r.rooms);
   state.features = r.features || {};
   // Without the user's key (a plain browser) the board can only be looked at; see server.js.
   state.user = !!r.user;
   $('#readonly').hidden = !!r.user;
   $('#btn-admin').hidden = !r.user;
   setTheme(r.theme);
-  const visible = visibleList();
-  if (!state.current || !state.list.some((b) => b.session_id === state.current)) {
-    const route = parseRoute(location.hash);
+  const cur = state.list.find((b) => b.session_id === state.current);
+  if (!cur || roomOf(cur) !== state.room) { // none yet, gone, or moved to another room (in another window)
+    const route = !cur && parseRoute(location.hash);
     const fromHash = route && route.sid;
     if (route && route.page) state.page.set(route.sid, route.page);
-    const last = localStorage.getItem('hb.current');
-    const pick = (fromHash && state.list.find((b) => b.session_id === fromHash))
-      || visible.find((b) => b.session_id === last) || visible[0];
+    const hashed = fromHash && state.list.find((b) => b.session_id === fromHash);
+    if (hashed) setRoomState(roomOf(hashed)); // a link to a board opens its room
+    const pick = hashed || pickInRoom();
     state.current = pick ? pick.session_id : null;
-    if (pick) localStorage.setItem('hb.current', pick.session_id);
-    if (pick && !fromHash) history.replaceState(null, '', `#/b/${encodeURIComponent(pick.session_id)}`);
+    if (pick) rememberCurrent(pick);
+    if (pick && !hashed) history.replaceState(null, '', `#/b/${encodeURIComponent(pick.session_id)}`);
+    if (!pick) history.replaceState(null, '', location.pathname + location.search);
   }
   renderPlates();
   if (state.current) await loadBoard(state.current); else renderBoard();
@@ -98,7 +103,48 @@ function curPage(b) {
 }
 const pkey = () => { const b = state.boards.get(state.current); const pg = curPage(b); return `${state.current}#${pg ? pg.id : ''}`; };
 
-function visibleList() { return state.list.filter((b) => !!b.archived === state.showArchived); }
+function visibleList() { return state.list.filter((b) => !!b.archived === state.showArchived && roomOf(b) === state.room); }
+
+// ---------- rooms ----------
+// The room a board is in ('' is the main room); a board of a removed room is back in the main room.
+function roomOf(b) { return b.room && state.rooms.some((r) => r.id === b.room) ? b.room : ''; }
+function takeRooms(rooms) {
+  state.rooms = rooms || [];
+  if (state.room && !state.rooms.some((r) => r.id === state.room)) setRoomState('');
+}
+function setRoomState(id) {
+  state.room = id;
+  localStorage.setItem('hb.room', id);
+}
+function rememberCurrent(b) {
+  localStorage.setItem('hb.current', b.session_id);
+  state.roomCur[roomOf(b)] = b.session_id;
+  localStorage.setItem('hb.roomcur', JSON.stringify(state.roomCur));
+}
+// The board to show in this room: the one open there last time, else the first.
+function pickInRoom() {
+  const vis = visibleList();
+  return vis.find((b) => b.session_id === state.roomCur[state.room]) || vis.find((b) => b.session_id === localStorage.getItem('hb.current')) || vis[0] || null;
+}
+function setRoom(id) {
+  if (id === state.room) return;
+  setRoomState(id);
+  const pick = pickInRoom();
+  state.current = null;
+  if (pick) select(pick.session_id);
+  else { history.replaceState(null, '', location.pathname + location.search); closeDrawer(); renderPlates(); renderBoard(); }
+  if (NARROW.matches) openRooms(false); // a phone: the menu covers the board, so it closes once you picked
+}
+// A room needs you when one of its boards waits for an answer ('waiting'), or changed since you looked ('new').
+function roomAlert(id) {
+  let alert = '';
+  for (const b of state.list) {
+    if (b.archived || roomOf(b) !== id) continue;
+    if (b.status === 'waiting') return 'waiting';
+    if (b.session_id !== state.current && (state.seen[b.session_id] ?? -1) < b.rev) alert = 'new';
+  }
+  return alert;
+}
 // The address of a board, and optionally one of its pages: #/b/<session id>[/<page id>].
 function parseRoute(hash) {
   const m = String(hash).match(/^#\/b\/([^/]+)(?:\/([A-Za-z][A-Za-z0-9_-]{0,23}))?$/);
@@ -146,8 +192,10 @@ function setTheme(name) {
 
 function select(sid) {
   if (sid === state.current) return;
+  const lb = state.list.find((b) => b.session_id === sid);
+  if (lb && roomOf(lb) !== state.room) setRoomState(roomOf(lb)); // e.g. from a notification
   state.current = sid;
-  localStorage.setItem('hb.current', sid);
+  if (lb) rememberCurrent(lb); else localStorage.setItem('hb.current', sid);
   writeRoute();
   closeDrawer();
   renderPlates();
@@ -213,8 +261,12 @@ function refreshList() {
   clearTimeout(listTimer);
   listTimer = setTimeout(async () => {
     const prev = state.list;
-    state.list = (await api('/api/boards')).boards;
+    const r = await api('/api/boards');
+    state.list = r.boards;
+    takeRooms(r.rooms);
     notifyChanges(prev, state.list);
+    const cur = state.list.find((b) => b.session_id === state.current);
+    if (cur && roomOf(cur) !== state.room) { loadList(r); return; }
     renderPlates();
   }, 80);
 }
@@ -253,12 +305,12 @@ if ('Notification' in window && Notification.permission === 'default') {
 const SHARED_ICON = '<svg class="shared-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="5.5" cy="5.5" r="2.3"/><path d="M1.5 13a4 4 0 0 1 8 0"/><path d="M10 3.4a2.3 2.3 0 0 1 0 4.2M11.4 9.4A4 4 0 0 1 14.5 13"/></svg>';
 function renderPlates() {
   if (dragged) return; // redrawn when the drag ends (it would pull the tab out from under the pointer)
-  const el = $('#plates');
+  const el = $('#plate-list');
   const vis = visibleList();
   const waiting = state.list.filter((b) => !b.archived && b.status === 'waiting').length;
   document.title = waiting ? `(${waiting}) Handover Blackboard` : 'Handover Blackboard';
   if (!vis.length) {
-    el.innerHTML = `<span class="plates-empty">${state.showArchived ? esc(themeWord('emptyArchived')) : ''}</span>`;
+    el.innerHTML = `<span class="plates-empty">${state.showArchived ? esc(themeWord('emptyArchived')) : state.room ? esc(t('viewer.rooms.empty')) : ''}</span>`;
   } else {
     el.innerHTML = vis.map((b) => {
       const st = STATUS[b.status] || STATUS.idle;
@@ -271,7 +323,8 @@ function renderPlates() {
     const add = esc(t('viewer.shared.add'));
     el.insertAdjacentHTML('beforeend', `<button type="button" class="plate-add" title="${add}" aria-label="${add}">＋</button>`);
   }
-  const archived = state.list.filter((b) => b.archived).length;
+  const archived = state.list.filter((b) => b.archived && roomOf(b) === state.room).length;
+  renderRooms();
   $('#btn-archived').textContent = state.showArchived ? themeWord('back') : archived ? t('viewer.ledge.archivedCount', { n: archived }) : t('viewer.ledge.archived');
 }
 
@@ -307,6 +360,8 @@ document.addEventListener('dragend', async () => {
   if (!dragged) return;
   dragged.classList.remove('dragging');
   dragged = null;
+  dropTile(null);
+  clearTimeout(roomsHover);
   const moved = [...$('#plates').querySelectorAll('.plate')].map((p) => p.dataset.sid);
   if (moved.length !== visibleList().length) { renderPlates(); return; }
   const vis = new Set(moved);
@@ -320,9 +375,166 @@ document.addEventListener('dragend', async () => {
   catch (err) { toast(err.message); loadList(); }
 });
 
+// ---------- room menu ----------
+// The name at the top left opens a menu of rooms, one tile each, under it. It stays open until the
+// name is clicked again. Pick a tile to show that room's boards; drag a board tab onto a tile to move
+// the board there. Double-click a tile to rename it; its x removes the room (its boards go back to
+// the main room, Handover Blackboard, which is always there).
+const roomMenu = $('#room-menu');
+const roomsBtn = $('#btn-rooms');
+let roomEdit = null; // { id } of the tile being named ('+' for a new room)
+let roomsHover;
+function openRooms(open) {
+  roomMenu.hidden = !open;
+  roomsBtn.setAttribute('aria-expanded', String(open));
+  localStorage.setItem('hb.rooms', open ? 'open' : '');
+  if (open) { placeRooms(); renderRooms(); }
+}
+// The menu grows out of the name: it starts behind it, so the name heads the menu and the tiles hang below.
+function placeRooms() {
+  const r = roomsBtn.getBoundingClientRect();
+  const rtl = getComputedStyle(roomsBtn).direction === 'rtl';
+  const top = r.top - 7 < 10 ? 0 : Math.round(r.top - 7); // near the window edge: hang from the edge itself
+  roomMenu.style.top = `${top}px`;
+  roomMenu.style.paddingTop = `${Math.round(r.bottom - top + 7)}px`;
+  roomMenu.style.width = `${Math.round(r.width + 12)}px`; // as wide as the name, open or closed
+  roomMenu.style.left = rtl ? '' : `${Math.max(0, Math.round(r.left - 6))}px`;
+  roomMenu.style.right = rtl ? `${Math.max(0, Math.round(innerWidth - r.right - 6))}px` : '';
+}
+addEventListener('resize', () => { if (!roomMenu.hidden) placeRooms(); });
+// Room names keep to their width: a longer one is set smaller to fit, down to 70%. Past that the name
+// at the top left stays at 70% and ends in "...", and a tile wraps the name at full size.
+function fitText(el, room, wrap) {
+  el.style.fontSize = '';
+  el.style.whiteSpace = 'nowrap';
+  if (!(room > 0 && el.scrollWidth > room)) return;
+  const k = room / el.scrollWidth;
+  if (k < 0.7 && wrap) { el.style.whiteSpace = ''; return; }
+  el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * Math.max(0.7, k) * 0.98}px`;
+}
+function fitRooms() {
+  const el = $('.rm-text', roomsBtn), box = el.parentElement, cs = getComputedStyle(box);
+  fitText(el, box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
+  for (const name of roomMenu.querySelectorAll('.rm-name')) fitText(name, name.clientWidth, true);
+}
+// A theme or a font arriving changes the width of "Handover Blackboard": fit again.
+new ResizeObserver(fitRooms).observe($('.rm-size', roomsBtn));
+function renderRooms() {
+  // The name at the top left is the room you are in.
+  const cur = state.rooms.find((r) => r.id === state.room);
+  const name = cur ? cur.name : t('viewer.rooms.main');
+  const text = $('.rm-text', roomsBtn);
+  if (text.textContent !== name) { text.textContent = name; fitRooms(); }
+  if (!roomMenu.hidden) placeRooms();
+  const alerts = new Map([['', roomAlert('')], ...state.rooms.map((r) => [r.id, roomAlert(r.id)])]);
+  // Closed menu: the name lights up when another room needs you.
+  const other = [...alerts].filter(([id, a]) => a && id !== state.room).map(([, a]) => a);
+  const dot = $('.rm-dot', roomsBtn);
+  dot.hidden = !other.length;
+  dot.className = `rm-dot${other.includes('waiting') ? ' waiting' : ''}`;
+  if (roomMenu.hidden || roomMenu.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
+  const count = (id) => state.list.filter((b) => !b.archived && roomOf(b) === id).length;
+  const tile = (id, name) => {
+    const a = alerts.get(id);
+    const editing = roomEdit && roomEdit.id === id;
+    return `<div class="rm-tile${id === state.room ? ' active' : ''}" data-room="${esc(id)}">
+      ${editing ? `<input class="rm-input" maxlength="40" value="${esc(name)}" aria-label="${esc(t('viewer.rooms.name'))}">`
+        : `<button type="button" class="rm-pick" role="menuitemradio" aria-checked="${id === state.room}"${state.user && id ? ` title="${esc(t('viewer.rooms.tileHint'))}"` : ''}><span class="rm-name" dir="auto">${esc(name)}</span><span class="rm-count">${esc(t('viewer.rooms.count', { n: count(id) }))}</span></button>`}
+      ${a ? `<i class="rm-dot${a === 'waiting' ? ' waiting' : ''}"></i>` : ''}
+      ${state.user && id && !editing ? `<button type="button" class="rm-del" title="${esc(t('viewer.rooms.remove', { name }))}" aria-label="${esc(t('viewer.rooms.remove', { name }))}">×</button>` : ''}
+    </div>`;
+  };
+  const add = !state.user ? '' : roomEdit && roomEdit.id === '+'
+    ? `<div class="rm-tile rm-add" data-room="+"><input class="rm-input" maxlength="40" placeholder="${esc(t('viewer.rooms.name'))}" aria-label="${esc(t('viewer.rooms.name'))}"></div>`
+    : `<div class="rm-tile rm-add" data-room="+"><button type="button" class="rm-pick" title="${esc(t('viewer.rooms.add'))}" aria-label="${esc(t('viewer.rooms.add'))}">＋</button></div>`;
+  roomMenu.innerHTML = tile('', t('viewer.rooms.main')) + state.rooms.map((r) => tile(r.id, r.name)).join('') + add;
+  fitRooms();
+  const input = $('.rm-input', roomMenu);
+  if (input) { input.focus(); input.select(); }
+}
+roomsBtn.addEventListener('click', () => openRooms(roomMenu.hidden));
+roomMenu.addEventListener('click', async (e) => {
+  const tileEl = e.target.closest('.rm-tile');
+  if (!tileEl || e.target.closest('.rm-input')) return;
+  const id = tileEl.dataset.room;
+  if (e.target.closest('.rm-del')) {
+    try { await api(`/api/rooms/${encodeURIComponent(id)}`, { method: 'DELETE' }); } catch (err) { toast(err.message, roomMenu); }
+    await loadList();
+    return;
+  }
+  if (id === '+') { roomEdit = { id: '+' }; renderRooms(); return; }
+  // A double click renames (the tile was redrawn by the first click, so count clicks, not dblclick).
+  if (e.detail === 2 && state.user && id) { roomEdit = { id }; renderRooms(); return; }
+  setRoom(id);
+});
+// Enter (or leaving the box) saves the name; Esc drops it.
+async function endRoomEdit(save) {
+  const input = $('.rm-input', roomMenu);
+  const edit = roomEdit;
+  roomEdit = null;
+  const name = input ? input.value.trim() : '';
+  if (input) input.blur();
+  const old = edit && state.rooms.find((r) => r.id === edit.id);
+  if (save && edit && name && (!old || old.name !== name)) {
+    try {
+      if (edit.id === '+') await api('/api/rooms', { method: 'POST', body: { name } });
+      else await api(`/api/rooms/${encodeURIComponent(edit.id)}`, { method: 'POST', body: { name } });
+    } catch (err) { toast(err.message, roomMenu); }
+    await loadList();
+  } else renderRooms();
+}
+roomMenu.addEventListener('keydown', (e) => {
+  if (!e.target.closest('.rm-input')) return;
+  if (e.key === 'Enter') { e.preventDefault(); endRoomEdit(true); }
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endRoomEdit(false); }
+});
+roomMenu.addEventListener('focusout', (e) => { if (e.target.closest('.rm-input') && roomEdit) endRoomEdit(true); });
+
+// Dragging a board tab: hold it on the name to open the menu, drop it on a tile to move the board.
+function dropTile(el) {
+  for (const x of roomMenu.querySelectorAll('.drop-over')) if (x !== el) x.classList.remove('drop-over');
+  if (el) el.classList.add('drop-over');
+}
+roomsBtn.addEventListener('dragenter', () => {
+  if (!dragged || !roomMenu.hidden) return;
+  clearTimeout(roomsHover);
+  roomsHover = setTimeout(() => openRooms(true), 350);
+});
+roomsBtn.addEventListener('dragleave', () => clearTimeout(roomsHover));
+roomMenu.addEventListener('dragover', (e) => {
+  const tileEl = dragged && e.target.closest('.rm-tile');
+  if (!tileEl || tileEl.dataset.room === '+') { dropTile(null); return; }
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  dropTile(tileEl);
+});
+roomMenu.addEventListener('dragleave', (e) => { if (!roomMenu.contains(e.relatedTarget)) dropTile(null); });
+roomMenu.addEventListener('drop', (e) => {
+  const tileEl = dragged && e.target.closest('.rm-tile');
+  if (!tileEl || tileEl.dataset.room === '+') return;
+  e.preventDefault();
+  moveToRoom(dragged.dataset.sid, tileEl.dataset.room);
+});
+async function moveToRoom(sid, id) {
+  const b = state.list.find((x) => x.session_id === sid);
+  if (!b || roomOf(b) === id) return;
+  b.room = id || null; // at once, so the tab leaves this room when the drag ends
+  if (sid === state.current) {
+    const pick = pickInRoom();
+    state.current = null;
+    if (pick) select(pick.session_id);
+    else { history.replaceState(null, '', location.pathname + location.search); renderBoard(); }
+  }
+  try { await api(`/api/boards/${encodeURIComponent(sid)}/room`, { method: 'POST', body: { room: id || null } }); }
+  catch (err) { toast(err.message); loadList(); }
+}
 // ---------- board ----------
 function emptyHtml() {
   const origin = location.origin;
+  if (state.room && state.list.length) {
+    const room = state.rooms.find((r) => r.id === state.room);
+    return `<div class="empty"><h1 class="chalk-title" dir="auto">${esc(room ? room.name : '')}</h1><p>${esc(t(state.showArchived ? 'viewer.rooms.emptyArchived' : 'viewer.rooms.emptyHint'))}</p></div>`;
+  }
   const setup = state.features && state.features.setup_url;
   if (setup && !state.showArchived) {
     return `<div class="empty">
@@ -790,7 +1002,7 @@ function openNewShared() {
     const btn = $('button', form);
     btn.disabled = true;
     try {
-      const { board_id: id } = await api('/api/boards', { method: 'POST', body: { name: form.elements.name.value } });
+      const { board_id: id } = await api('/api/boards', { method: 'POST', body: { name: form.elements.name.value, room: state.room || undefined } });
       state.current = id;
       localStorage.setItem('hb.current', id);
       await loadList();
@@ -1007,9 +1219,12 @@ function renderDrawer() {
   const b = state.boards.get(state.current);
   if (d.hidden || !b) return;
   $('h2', d).textContent = t('viewer.drawer.titleFor', { name: b.name });
+  if (pics.board !== b.session_id) setPics([]); // pictures waiting to be sent belong to the board they were added on
   const list = $('#drawer-list');
   list.innerHTML = threadHtml(b.thread, b.members);
   list.scrollTop = list.scrollHeight;
+  // Pictures load after the list is drawn and push it down: keep the newest message in view.
+  for (const img of list.querySelectorAll('img')) img.addEventListener('load', () => { list.scrollTop = list.scrollHeight; }, { once: true });
   const last = b.thread.filter((m) => m.from === 'agent').pop();
   if (last) localStorage.setItem(`hb.reply.${b.session_id}`, last.id);
   $('#btn-thread .count').hidden = true;
@@ -1069,14 +1284,100 @@ menu.addEventListener('mousedown', (e) => e.preventDefault()); // keep the focus
 menu.addEventListener('click', (e) => { const li = e.target.closest('li[data-k]'); if (li) pickMention(Number(li.dataset.k)); });
 $('#btn-thread').addEventListener('click', () => ($('#drawer').hidden ? openDrawer() : closeDrawer()));
 $('#drawer [data-close]').addEventListener('click', closeDrawer);
+// A picture in a message opens large, like pictures on the board.
+$('#drawer-list').addEventListener('click', (e) => { const img = e.target.closest('img[data-zoom]'); if (img) openViewer(img.src, img.alt); });
+// One step larger: most of the window, top to bottom. Remembered.
+function setDrawerBig(big) {
+  $('#drawer').classList.toggle('big', big);
+  const btn = $('#drawer-big');
+  btn.setAttribute('aria-pressed', String(big));
+  btn.dataset.i18n = big ? 'viewer.drawer.shrink' : 'viewer.drawer.enlarge';
+  btn.textContent = t(btn.dataset.i18n);
+  localStorage.setItem('hb.drawerbig', big ? '1' : '');
+}
+$('#drawer-big').addEventListener('click', () => setDrawerBig(!$('#drawer').classList.contains('big')));
+setDrawerBig(localStorage.getItem('hb.drawerbig') === '1');
+
+// Pictures for the next message: pasted, dropped on the drawer or picked. Up to 4; a large one is made
+// smaller first (long side 1600 px), so the agent reading it is not sent more than it needs.
+const MAX_PICS = 4;
+const PIC_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
+const pics = { board: null, list: [] }; // list: [{ blob, url }]
+function setPics(list) {
+  for (const p of pics.list) if (!list.includes(p)) URL.revokeObjectURL(p.url);
+  pics.list = list;
+  pics.board = state.current;
+  const box = $('#drawer-pics');
+  for (const el of box.querySelectorAll('.pic')) el.remove();
+  box.insertAdjacentHTML('afterbegin', list.map((p, i) => `<span class="pic"><img src="${esc(p.url)}" alt=""><button type="button" data-k="${i}" title="${esc(t('viewer.drawer.removePic'))}" aria-label="${esc(t('viewer.drawer.removePic'))}">×</button></span>`).join(''));
+}
+async function smaller(file) {
+  if (file.type === 'image/gif') return file; // keep it moving
+  let bmp;
+  try { bmp = await createImageBitmap(file); } catch { return file; }
+  const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  if (k === 1 && file.size <= 2 * 1024 * 1024) { bmp.close(); return file; }
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close();
+  // Screenshots stay PNG (sharp text, transparency); photos become JPEG.
+  const type = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+  return new Promise((ok) => c.toBlob((b) => ok(b || file), type, 0.9));
+}
+async function addPics(files) {
+  const imgs = [...files].filter((f) => PIC_TYPES.includes(f.type));
+  if (imgs.length < files.length) toast(t('viewer.drawer.badPic'), $('#drawer'));
+  if (!imgs.length) return;
+  if (pics.list.length + imgs.length > MAX_PICS) toast(t('viewer.drawer.tooMany', { n: MAX_PICS }), $('#drawer'));
+  const add = [];
+  for (const f of imgs.slice(0, MAX_PICS - pics.list.length)) { const blob = await smaller(f); add.push({ blob, url: URL.createObjectURL(blob) }); }
+  if (pics.board !== state.current) pics.list = [];
+  setPics([...pics.list, ...add]);
+}
+$('#drawer-addpic').addEventListener('click', () => $('#drawer-file').click());
+$('#drawer-file').addEventListener('change', (e) => { addPics(e.target.files); e.target.value = ''; });
+$('#drawer-pics').addEventListener('click', (e) => {
+  const x = e.target.closest('.pic button');
+  if (x) setPics(pics.list.filter((_, i) => i !== Number(x.dataset.k)));
+});
+$('#drawer textarea').addEventListener('paste', (e) => {
+  const files = [...(e.clipboardData && e.clipboardData.files || [])];
+  if (!files.length) return;
+  if (!e.clipboardData.getData('text/plain')) e.preventDefault(); // a picture alone: nothing to paste as text
+  addPics(files);
+});
+const hasFiles = (e) => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+$('#drawer').addEventListener('dragover', (e) => { if (hasFiles(e)) { e.preventDefault(); $('#drawer').classList.add('drop'); } });
+$('#drawer').addEventListener('dragleave', (e) => { if (!$('#drawer').contains(e.relatedTarget)) $('#drawer').classList.remove('drop'); });
+$('#drawer').addEventListener('drop', (e) => {
+  $('#drawer').classList.remove('drop');
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  addPics(e.dataTransfer.files);
+});
+const blobBase64 = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, '')); r.onerror = no; r.readAsDataURL(blob); });
 $('#drawer-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const ta = e.target.text;
-  if (!ta.value.trim() || !state.current) return;
+  const send = $('button[type="submit"]', e.target);
+  const list = pics.board === state.current ? pics.list : [];
+  if ((!ta.value.trim() && !list.length) || !state.current || send.disabled) return;
+  const sid = encodeURIComponent(state.current);
+  send.disabled = true;
   try {
-    await api(`/api/boards/${encodeURIComponent(state.current)}/messages`, { method: 'POST', body: { text: ta.value } });
+    // The pictures go up first; the message carries them as ![](url), which the board shows and the agent is given.
+    const urls = [];
+    for (const p of list) {
+      const ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' }[p.blob.type] || 'png';
+      urls.push((await api(`/api/boards/${sid}/attach`, { method: 'POST', body: { data_base64: await blobBase64(p.blob), filename: `picture.${ext}` } })).url);
+    }
+    const text = [ta.value.trim().slice(0, 3600), ...urls.map((u) => `![](${u})`)].filter(Boolean).join('\n'); // room for the pictures in 4000
+    await api(`/api/boards/${sid}/messages`, { method: 'POST', body: { text } });
     ta.value = '';
+    setPics([]);
   } catch (err) { toast(err.message, $('#drawer')); }
+  finally { send.disabled = false; }
 });
 $('#drawer textarea').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#drawer-form').requestSubmit(); }
@@ -1148,4 +1449,5 @@ setConn();
 // A theme switch brings in other fonts later: fit again whenever a batch of fonts has loaded.
 if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', scheduleFit);
 applyTheme(document.documentElement.dataset.theme); // the server put the active theme on <html>
+if (localStorage.getItem('hb.rooms') === 'open' && !NARROW.matches) openRooms(true);
 connect();

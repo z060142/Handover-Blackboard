@@ -40,6 +40,17 @@
   "viewer.ledge.message": "Message the agent",
   "viewer.ledge.archived": "Archived",
   "viewer.ledge.archivedCount": "Archived ({n})",
+  "viewer.rooms.main": "Handover Blackboard",
+  "viewer.rooms.button": "Rooms: switch and sort your boards",
+  "viewer.rooms.aria": "Rooms",
+  "viewer.rooms.add": "New room",
+  "viewer.rooms.name": "Room name",
+  "viewer.rooms.count": "{n} boards",
+  "viewer.rooms.tileHint": "Double-click to rename. Drop a board tab here to move it in.",
+  "viewer.rooms.remove": "Delete room \"{name}\" (its boards go back to Blackboard)",
+  "viewer.rooms.empty": "No boards in this room yet",
+  "viewer.rooms.emptyHint": "Click the name at the top left to open the rooms, then drag a board tab onto this room's tile to move it here.",
+  "viewer.rooms.emptyArchived": "No archived boards in this room.",
   "viewer.ledge.admin": "Admin",
   "viewer.ledge.setup": "Connect agents",
   "viewer.readonly": "View only",
@@ -88,6 +99,20 @@
   "viewer.drawer.title": "Messages",
   "viewer.drawer.titleFor": "Messages · {name}",
   "viewer.drawer.placeholder": "Write to the agent (Enter to send, Shift+Enter for a new line)",
+
+  "viewer.drawer.enlarge": "Enlarge",
+
+  "viewer.drawer.shrink": "Shrink",
+
+  "viewer.drawer.addPic": "+ Picture",
+
+  "viewer.drawer.attach": "Add pictures. You can also paste them or drop them on the drawer",
+
+  "viewer.drawer.removePic": "Remove this picture",
+
+  "viewer.drawer.badPic": "Only png, jpg, gif or webp pictures",
+
+  "viewer.drawer.tooMany": "Up to {n} pictures at a time",
   "viewer.drawer.mention": "Mention {name}: a message with @names wakes only the agents it names; the others read it later. Start it with !@ to wake every agent.",
   "block.resp.sent": "Sent {time}",
   "block.resp.read": "read by the agent {time}",
@@ -163,6 +188,8 @@
   },
   "admin.boards.none": "No matching boards",
   "admin.boards.col.agent": "Agent / title",
+  "admin.boards.col.room": "Room",
+  "admin.boards.roomSaved": "{name} moved to \"{room}\"",
   "admin.boards.col.session": "Session",
   "admin.boards.col.pages": "Pages",
   "admin.boards.col.blocks": "Blocks",

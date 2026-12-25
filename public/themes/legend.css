@@ -428,7 +428,7 @@
 
   /* ---------- desktop window: the title bar is the transom ---------- */
   &.desktop #plates { padding-right: 150px; }
-  &.desktop #plates::before { color: rgba(196, 220, 232, .6); letter-spacing: .1em; text-transform: uppercase; }
+  #btn-rooms { color: rgba(196, 220, 232, .6); letter-spacing: .1em; text-transform: uppercase; }
 
   /* ---------- admin panel: dark glass over the same city ---------- */
   #bar, #bar ~ main, #sheet, #hist, .dialog, #toast { font-family: var(--ui); }

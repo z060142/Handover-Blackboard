@@ -40,6 +40,17 @@
   "viewer.ledge.message": "Écrire à l’agent",
   "viewer.ledge.archived": "Archivés",
   "viewer.ledge.archivedCount": "Archivés ({n})",
+  "viewer.rooms.main": "Handover Blackboard",
+  "viewer.rooms.button": "Salles : changer et ranger vos tableaux",
+  "viewer.rooms.aria": "Salles",
+  "viewer.rooms.add": "Nouvelle salle",
+  "viewer.rooms.name": "Nom de la salle",
+  "viewer.rooms.count": "{n} tableaux",
+  "viewer.rooms.tileHint": "Double-cliquez pour renommer. Déposez ici un onglet de tableau pour l'y déplacer.",
+  "viewer.rooms.remove": "Supprimer la salle « {name} » (ses tableaux reviennent dans Blackboard)",
+  "viewer.rooms.empty": "Aucun tableau dans cette salle",
+  "viewer.rooms.emptyHint": "Cliquez sur le nom en haut à gauche pour ouvrir les salles, puis faites glisser un onglet de tableau sur la tuile de cette salle.",
+  "viewer.rooms.emptyArchived": "Aucun tableau archivé dans cette salle.",
   "viewer.ledge.admin": "Admin",
   "viewer.ledge.setup": "Connecter des agents",
   "viewer.readonly": "Lecture seule",
@@ -88,6 +99,20 @@
   "viewer.drawer.title": "Messages",
   "viewer.drawer.titleFor": "Messages · {name}",
   "viewer.drawer.placeholder": "Écrivez à l’agent (Enter pour envoyer, Shift+Enter pour aller à la ligne)",
+
+  "viewer.drawer.enlarge": "Agrandir",
+
+  "viewer.drawer.shrink": "Réduire",
+
+  "viewer.drawer.addPic": "+ Image",
+
+  "viewer.drawer.attach": "Ajouter des images. Vous pouvez aussi les coller ou les déposer ici",
+
+  "viewer.drawer.removePic": "Retirer cette image",
+
+  "viewer.drawer.badPic": "Seulement des images png, jpg, gif ou webp",
+
+  "viewer.drawer.tooMany": "{n} images au plus à la fois",
   "viewer.drawer.mention": "Mentionner {name} : un message avec des @noms ne réveille que les agents nommés, les autres le liront plus tard. Commencez par !@ pour réveiller tous les agents.",
   "block.resp.sent": "Réponse envoyée à {time}",
   "block.resp.read": "lue par l’agent à {time}",
@@ -163,6 +188,8 @@
   },
   "admin.boards.none": "Aucun tableau correspondant",
   "admin.boards.col.agent": "Agent / titre",
+  "admin.boards.col.room": "Salle",
+  "admin.boards.roomSaved": "{name} déplacé dans « {room} »",
   "admin.boards.col.session": "Session",
   "admin.boards.col.pages": "Pages",
   "admin.boards.col.blocks": "Blocs",

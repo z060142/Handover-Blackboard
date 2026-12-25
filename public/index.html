@@ -34,7 +34,7 @@
   <filter id="hb-press" x="-2%" y="-10%" width="104%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="5" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1.4" result="d"/><feTurbulence type="fractalNoise" baseFrequency="2.2" numOctaves="1" seed="8"/><feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.4 1.9" result="g"/><feComposite in="d" in2="g" operator="in"/></filter>
 </svg>
 <div id="room">
-  <nav id="plates" aria-label="黑板列表" data-i18n-aria-label="viewer.plates.aria"></nav>
+  <nav id="plates" aria-label="黑板列表" data-i18n-aria-label="viewer.plates.aria"><button id="btn-rooms" type="button" aria-expanded="false" aria-controls="room-menu" title="分組" data-i18n-title="viewer.rooms.button"><span class="rm-size" aria-hidden="true">Handover Blackboard</span><span class="rm-title"><span class="rm-text" dir="auto">Handover Blackboard</span></span><i class="rm-dot" hidden></i></button><span id="plate-list"></span></nav>
   <main id="frame">
     <section id="board" aria-live="polite"></section>
   </main>
@@ -55,13 +55,15 @@
   </footer>
 </div>
 <aside id="drawer" hidden>
-  <header><h2 data-i18n="viewer.drawer.title">留言板</h2><button type="button" class="x" data-close data-i18n="common.close">關閉</button></header>
+  <header><h2 data-i18n="viewer.drawer.title">留言板</h2><span class="drawer-acts"><button type="button" class="x" id="drawer-big" aria-pressed="false" data-i18n="viewer.drawer.enlarge">放大</button><button type="button" class="x" data-close data-i18n="common.close">關閉</button></span></header>
   <div class="thread-list" id="drawer-list"></div>
+  <div class="pics" id="drawer-pics"><button type="button" class="x add-pic" id="drawer-addpic" title="加入圖片，也可以直接貼上或拖進留言板" data-i18n-title="viewer.drawer.attach" data-i18n="viewer.drawer.addPic">＋ 圖片</button><input type="file" id="drawer-file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden></div>
   <form class="composer" id="drawer-form">
     <textarea name="text" rows="2" placeholder="寫給 agent 的話（Enter 送出，Shift+Enter 換行）" data-i18n-placeholder="viewer.drawer.placeholder"></textarea>
     <button type="submit" data-i18n="common.send">送出</button>
   </form>
 </aside>
+<div id="room-menu" role="menu" aria-label="分組" data-i18n-aria-label="viewer.rooms.aria" hidden></div>
 <ul id="mention-menu" role="listbox" hidden></ul>
 <div id="focus" hidden><div class="modal-inner focus-inner"></div></div>
 <div id="modal" hidden><div class="modal-inner"></div></div>

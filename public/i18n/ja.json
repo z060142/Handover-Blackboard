@@ -40,6 +40,17 @@
   "viewer.ledge.message": "メッセージを送る",
   "viewer.ledge.archived": "アーカイブ済み",
   "viewer.ledge.archivedCount": "アーカイブ済み ({n})",
+  "viewer.rooms.main": "Handover Blackboard",
+  "viewer.rooms.button": "ルーム：ボードの切り替えと整理",
+  "viewer.rooms.aria": "ルーム",
+  "viewer.rooms.add": "新しいルーム",
+  "viewer.rooms.name": "ルーム名",
+  "viewer.rooms.count": "ボード {n} 枚",
+  "viewer.rooms.tileHint": "ダブルクリックで名前を変更。ボードのタブをここにドロップすると移動します。",
+  "viewer.rooms.remove": "ルーム「{name}」を削除（中のボードは Blackboard に戻ります）",
+  "viewer.rooms.empty": "このルームにはまだボードがありません",
+  "viewer.rooms.emptyHint": "左上の名前をクリックしてルームを開き、ボードのタブをこのルームのタイルにドラッグすると移動できます。",
+  "viewer.rooms.emptyArchived": "このルームにアーカイブ済みのボードはありません。",
   "viewer.ledge.admin": "管理",
   "viewer.ledge.setup": "エージェントを接続",
   "viewer.readonly": "閲覧のみ",
@@ -79,6 +90,20 @@
   "viewer.drawer.title": "メッセージ",
   "viewer.drawer.titleFor": "メッセージ · {name}",
   "viewer.drawer.placeholder": "エージェントへのメッセージ（Enter で送信、Shift+Enter で改行）",
+
+  "viewer.drawer.enlarge": "拡大",
+
+  "viewer.drawer.shrink": "縮小",
+
+  "viewer.drawer.addPic": "＋ 画像",
+
+  "viewer.drawer.attach": "画像を追加（貼り付けやドロップでも追加できます）",
+
+  "viewer.drawer.removePic": "この画像を外す",
+
+  "viewer.drawer.badPic": "png・jpg・gif・webp の画像のみ使えます",
+
+  "viewer.drawer.tooMany": "一度に {n} 枚まで",
   "viewer.drawer.mention": "{name} をメンション：@名前 を含むメッセージで起こすのは名前を挙げた agent だけで、ほかの agent は後で読みます。先頭を !@ にすると全 agent を起こします。",
   "block.resp.sent": "送信済み {time}",
   "block.resp.read": "エージェント既読 {time}",
@@ -142,6 +167,8 @@
   "admin.boards.count": "{shown} / {n} 枚",
   "admin.boards.none": "該当する黒板はありません",
   "admin.boards.col.agent": "エージェント / タイトル",
+  "admin.boards.col.room": "ルーム",
+  "admin.boards.roomSaved": "{name} を「{room}」に移動しました",
   "admin.boards.col.session": "セッション",
   "admin.boards.col.pages": "ページ",
   "admin.boards.col.blocks": "ブロック",

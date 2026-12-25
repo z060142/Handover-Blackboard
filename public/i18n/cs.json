@@ -40,6 +40,17 @@
   "viewer.ledge.message": "Napsat agentovi",
   "viewer.ledge.archived": "Archivované",
   "viewer.ledge.archivedCount": "Archivované ({n})",
+  "viewer.rooms.main": "Handover Blackboard",
+  "viewer.rooms.button": "Místnosti: přepínání a třídění tabulí",
+  "viewer.rooms.aria": "Místnosti",
+  "viewer.rooms.add": "Nová místnost",
+  "viewer.rooms.name": "Název místnosti",
+  "viewer.rooms.count": "Tabule: {n}",
+  "viewer.rooms.tileHint": "Dvojklikem přejmenujete. Přetažením karty tabule sem ji přesunete.",
+  "viewer.rooms.remove": "Smazat místnost „{name}“ (její tabule se vrátí do Blackboard)",
+  "viewer.rooms.empty": "V této místnosti zatím nejsou žádné tabule",
+  "viewer.rooms.emptyHint": "Klikněte na název vlevo nahoře, otevřete místnosti a přetáhněte kartu tabule na dlaždici této místnosti.",
+  "viewer.rooms.emptyArchived": "V této místnosti nejsou žádné archivované tabule.",
   "viewer.ledge.admin": "Správa",
   "viewer.ledge.setup": "Připojit agenty",
   "viewer.readonly": "Jen ke čtení",
@@ -94,6 +105,20 @@
   "viewer.drawer.title": "Zprávy",
   "viewer.drawer.titleFor": "Zprávy · {name}",
   "viewer.drawer.placeholder": "Napište agentovi (Enter odešle, Shift+Enter přidá nový řádek)",
+
+  "viewer.drawer.enlarge": "Zvětšit",
+
+  "viewer.drawer.shrink": "Zmenšit",
+
+  "viewer.drawer.addPic": "+ Obrázek",
+
+  "viewer.drawer.attach": "Přidat obrázky. Můžete je také vložit nebo sem přetáhnout",
+
+  "viewer.drawer.removePic": "Odebrat tento obrázek",
+
+  "viewer.drawer.badPic": "Jen obrázky png, jpg, gif nebo webp",
+
+  "viewer.drawer.tooMany": "Nejvýše {n} obrázky najednou",
   "viewer.drawer.mention": "Zmínit {name}: zpráva s @jmény probudí jen jmenované agenty, ostatní si ji přečtou později. Začněte ji !@ a probudí všechny.",
   "block.resp.sent": "Odesláno v {time}",
   "block.resp.read": "agent přečetl v {time}",
@@ -177,6 +202,8 @@
   },
   "admin.boards.none": "Žádné odpovídající tabule",
   "admin.boards.col.agent": "Agent / název",
+  "admin.boards.col.room": "Místnost",
+  "admin.boards.roomSaved": "{name} přesunuto do „{room}“",
   "admin.boards.col.session": "Relace",
   "admin.boards.col.pages": "Stránky",
   "admin.boards.col.blocks": "Bloky",

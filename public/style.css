@@ -67,6 +67,23 @@ a:hover { color: var(--link-hover); }
   display: flex; gap: 6px; align-items: flex-end;
   min-height: 34px; padding: 0 18px; overflow: hidden;
 }
+/* The name at the top left: opens the room menu. */
+#btn-rooms {
+  position: relative; flex: none; align-self: center; margin-inline-end: 10px; padding: 3px 12px; border: 0; border-radius: 6px; cursor: pointer;
+  font-size: 12.5px; color: rgba(230, 211, 184, .55); white-space: nowrap;
+  /* a faint plate in its own text colour, so it reads as something to press */
+  background: color-mix(in srgb, currentColor 12%, transparent); transition: background-color .15s;
+}
+#btn-rooms:hover { background: color-mix(in srgb, currentColor 22%, transparent); }
+/* Open: the name sits on top of the menu that grew out of it. */
+#btn-rooms[aria-expanded="true"] { z-index: 25; color: var(--chalk); text-decoration: none; }
+/* Always as wide as "Handover Blackboard": a hidden copy sets the width, the room name sits over it. */
+#btn-rooms .rm-size { visibility: hidden; }
+/* The room name is centred; a long one is set smaller to fit (fitRoomTitle in app.js). */
+#btn-rooms .rm-title { position: absolute; inset: 0; padding: inherit; display: flex; align-items: center; justify-content: center; }
+#btn-rooms .rm-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#btn-rooms .rm-dot { position: absolute; top: -3px; inset-inline-end: -3px; }
+#plate-list { display: contents; }
 .plates-empty { color: var(--chalk-dim); font-size: 13px; padding-bottom: 6px; }
 .plate {
   flex: 0 1 auto; min-width: 70px; max-width: 220px;
@@ -472,6 +489,42 @@ input.other { margin-top: .4em; }
 .conn.off { background: #e36b5c; }
 
 /* ---------- @ mention list (shared boards) ---------- */
+/* ---------- room menu: one tile per room, under the name ---------- */
+#room-menu {
+  position: fixed; z-index: 24; display: flex; flex-direction: column; gap: 6px;
+  max-height: calc(100vh - 20px); overflow-y: auto; padding: 8px 12px 12px;
+  /* the wall behind the name, carried on down over the board */
+  background: inherit; background-attachment: fixed; color: var(--chalk); border-radius: 0 0 8px 8px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .5); font-size: 14px;
+  animation: rm-drop .2s ease-out;
+}
+/* It slides down out of the name, over the board. */
+@keyframes rm-drop { from { clip-path: inset(0 0 calc(100% - 34px) 0); } to { clip-path: inset(0 -40px -40px -40px); } }
+@media (prefers-reduced-motion: reduce) { #room-menu { animation: none; } }
+.rm-tile { position: relative; flex: none; }
+.rm-pick {
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 4px;
+  width: 100%; min-height: 58px; padding: 8px 14px; text-align: center; cursor: pointer;
+  background: var(--slate-deep); border: 1px solid var(--chalk-line); border-radius: 6px;
+}
+.rm-pick:hover { border-color: var(--chalk-dim); }
+.rm-tile.active .rm-pick { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.rm-tile.drop-over .rm-pick { border: 1px dashed var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.rm-name { max-width: calc(100% - 14px); overflow-wrap: anywhere; font-weight: 600; }
+.rm-count { font-size: 12px; color: var(--chalk-dim); }
+.rm-add .rm-pick { min-height: 40px; align-items: center; justify-content: center; border-style: dashed; color: var(--chalk-dim); font-size: 18px; }
+.rm-input { width: 100%; min-height: 58px; padding: 8px 10px; background: var(--field-bg-focus); border: 1px solid var(--accent); border-radius: 6px; outline: none; }
+.rm-add .rm-input { min-height: 40px; }
+.rm-dot { display: block; width: 8px; height: 8px; border-radius: 50%; background: var(--yellow); pointer-events: none; }
+.rm-dot.waiting { background: var(--pink); animation: pulse 1.6s infinite; }
+.rm-tile > .rm-dot { position: absolute; top: 9px; inset-inline-end: 9px; }
+.rm-del {
+  position: absolute; bottom: 4px; inset-inline-end: 4px; width: 22px; height: 22px; padding: 0; line-height: 1;
+  border: 0; border-radius: 4px; background: none; color: var(--chalk-dim); cursor: pointer; opacity: 0;
+}
+.rm-tile:hover .rm-del, .rm-del:focus-visible { opacity: 1; }
+.rm-del:hover { color: var(--red); background: var(--field-bg); }
+@media (hover: none) { .rm-del { opacity: .7; } }
 #mention-menu { position: fixed; z-index: 26; width: 280px; max-height: 40vh; overflow-y: auto; margin: 0; padding: 4px; list-style: none; background: var(--slate-deep); color: var(--chalk); border: 1px solid var(--chalk-line); border-radius: 6px; box-shadow: 0 10px 26px rgba(0, 0, 0, .5); font-size: 14px; }
 #mention-menu[hidden] { display: none; }
 #mention-menu li { display: flex; align-items: baseline; gap: .6em; padding: 5px 8px; border-radius: 4px; cursor: pointer; }
@@ -494,6 +547,18 @@ input.other { margin-top: .4em; }
 #drawer .composer button { padding: 6px 14px; border-radius: 20px; border: 2px solid var(--pink); background: transparent; color: var(--pink); font-weight: 700; cursor: pointer; }
 #drawer .thread-list::-webkit-scrollbar { width: 6px; }
 #drawer .thread-list::-webkit-scrollbar-thumb { background: var(--chalk-line); border-radius: 3px; }
+#drawer .drawer-acts { display: flex; gap: 14px; }
+/* Enlarged: most of the window, top to bottom (one step; on a phone the drawer already fills the width). */
+#drawer.big { top: 12px; bottom: 12px; width: min(70vw, 1200px); }
+/* Pictures for the next message */
+#drawer .pics { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; flex: none; }
+#drawer .add-pic { font-size: 13px; }
+#drawer .pic { position: relative; width: 56px; height: 56px; }
+#drawer .pic img { width: 100%; height: 100%; object-fit: cover; border-radius: 4px; border: 1px solid var(--chalk-line); }
+#drawer .pic button { position: absolute; top: -6px; inset-inline-end: -6px; width: 20px; height: 20px; padding: 0; line-height: 1; border: 0; border-radius: 50%; background: var(--slate-deep); color: var(--chalk); cursor: pointer; box-shadow: 0 1px 3px rgba(0, 0, 0, .4); }
+#drawer .pic button:hover { color: var(--red); }
+#drawer.drop .thread-list { outline: 2px dashed var(--accent); outline-offset: -2px; border-radius: 6px; }
+@media (max-width: 720px), (max-height: 500px) { #drawer-big { display: none; } }
 
 /* ---------- trust mode: agent HTML and popups ---------- */
 .blk-html .blk-body { display: flex; }
@@ -543,11 +608,7 @@ html.desktop #plates {
   -webkit-app-region: drag; app-region: drag;
   min-height: 40px; padding-right: 150px; padding-top: 6px;
 }
-html.desktop #plates::before {
-  content: 'Handover Blackboard'; align-self: center; margin-right: 10px;
-  font-size: 12.5px; color: rgba(230, 211, 184, .55); white-space: nowrap; padding-bottom: 4px;
-}
-html.desktop .plate { -webkit-app-region: no-drag; app-region: no-drag; }
+html.desktop .plate, html.desktop #btn-rooms, html.desktop #room-menu { -webkit-app-region: no-drag; app-region: no-drag; }
 
 /* ---------- check marks: drawn masks anchored to their box (font-independent) ---------- */
 :root {

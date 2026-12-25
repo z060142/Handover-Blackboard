@@ -40,6 +40,17 @@
   "viewer.ledge.message": "Escribir al agente",
   "viewer.ledge.archived": "Archivadas",
   "viewer.ledge.archivedCount": "Archivadas ({n})",
+  "viewer.rooms.main": "Handover Blackboard",
+  "viewer.rooms.button": "Salas: cambia y ordena tus pizarras",
+  "viewer.rooms.aria": "Salas",
+  "viewer.rooms.add": "Nueva sala",
+  "viewer.rooms.name": "Nombre de la sala",
+  "viewer.rooms.count": "{n} pizarras",
+  "viewer.rooms.tileHint": "Doble clic para renombrar. Suelta aquí una pestaña de pizarra para moverla.",
+  "viewer.rooms.remove": "Eliminar la sala «{name}» (sus pizarras vuelven a Blackboard)",
+  "viewer.rooms.empty": "Todavía no hay pizarras en esta sala",
+  "viewer.rooms.emptyHint": "Haz clic en el nombre de arriba a la izquierda para abrir las salas y arrastra una pestaña de pizarra a la casilla de esta sala.",
+  "viewer.rooms.emptyArchived": "No hay pizarras archivadas en esta sala.",
   "viewer.ledge.admin": "Administrar",
   "viewer.ledge.setup": "Conectar agentes",
   "viewer.readonly": "Solo lectura",
@@ -88,6 +99,20 @@
   "viewer.drawer.title": "Mensajes",
   "viewer.drawer.titleFor": "Mensajes · {name}",
   "viewer.drawer.placeholder": "Escribe al agente (Enter para enviar, Shift+Enter para una línea nueva)",
+
+  "viewer.drawer.enlarge": "Ampliar",
+
+  "viewer.drawer.shrink": "Reducir",
+
+  "viewer.drawer.addPic": "+ Imagen",
+
+  "viewer.drawer.attach": "Añadir imágenes. También puedes pegarlas o soltarlas aquí",
+
+  "viewer.drawer.removePic": "Quitar esta imagen",
+
+  "viewer.drawer.badPic": "Solo imágenes png, jpg, gif o webp",
+
+  "viewer.drawer.tooMany": "Hasta {n} imágenes a la vez",
   "viewer.drawer.mention": "Mencionar a {name}: un mensaje con @nombres solo despierta a los agentes nombrados; los demás lo leen después. Empiézalo con !@ para despertar a todos.",
   "block.resp.sent": "Enviada a las {time}",
   "block.resp.read": "leída por el agente a las {time}",
@@ -163,6 +188,8 @@
   },
   "admin.boards.none": "No hay pizarras que coincidan",
   "admin.boards.col.agent": "Agente / título",
+  "admin.boards.col.room": "Sala",
+  "admin.boards.roomSaved": "{name} se movió a «{room}»",
   "admin.boards.col.session": "Sesión",
   "admin.boards.col.pages": "Páginas",
   "admin.boards.col.blocks": "Bloques",
