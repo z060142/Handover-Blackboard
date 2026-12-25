@@ -233,7 +233,7 @@
 
   /* ---------- desktop window ---------- */
   &.desktop #plates { padding-top: 0; }
-  &.desktop #plates::before { margin: 0 14px; padding: 0; color: var(--ed-faint); }
+  #btn-rooms { margin: 0 14px; padding: 0; color: var(--ed-faint); }
   &.desktop #drawer { top: 41px; }
 
   /* ---------- admin panel ---------- */

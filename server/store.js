@@ -41,6 +41,8 @@ function newPage(id, title, name) {
   return { id, title: title || null, doc: emptyDoc(name), responses: {}, rev: 0 };
 }
 
+const ROOM_RE = /^r[0-9a-f]{8}$/;
+const roomName = (name) => String(name).trim().slice(0, 40);
 const clampPages = (n) => Math.max(1, Math.min(PAGE_CAP, Math.round(Number(n)) || 1));
 
 class Store extends EventEmitter {
@@ -61,6 +63,9 @@ class Store extends EventEmitter {
     if (!validLanguage(this.settings.language)) this.settings.language = 'auto';
     if (!THEMES.includes(this.settings.theme)) this.settings.theme = DEFAULT_SETTINGS.theme;
     this.settings.board_order = Array.isArray(this.settings.board_order) ? this.settings.board_order.filter((x) => typeof x === 'string') : [];
+    // Rooms: the user's groups of boards. A board not placed in one is in the main room (Blackboard).
+    this.settings.rooms = Array.isArray(this.settings.rooms) ? this.settings.rooms.filter((r) => r && ROOM_RE.test(r.id) && typeof r.name === 'string') : [];
+    this.settings.board_room = this.settings.board_room && typeof this.settings.board_room === 'object' ? this.settings.board_room : {};
     this.history = new Map(); // "<file_key>/<page>" -> versions (loaded on demand)
     this.boards = new Map(); // sid -> board
     this.byToken = new Map(); // token -> sid
@@ -272,6 +277,46 @@ class Store extends EventEmitter {
     this.settings.board_order = [...new Set(list.map(String))].filter((sid) => this.boards.has(sid));
     fs.writeFileSync(this.settingsFile, JSON.stringify(this.settings, null, 1));
     this.emit('change', { sid: null, rev: 0, kind: 'order' });
+  }
+
+  // ---------- rooms ----------
+  saveRooms() {
+    fs.writeFileSync(this.settingsFile, JSON.stringify(this.settings, null, 1));
+    this.emit('change', { sid: null, rev: 0, kind: 'order' });
+  }
+
+  roomOf(sid) {
+    const id = this.settings.board_room[sid];
+    return id && this.settings.rooms.some((r) => r.id === id) ? id : null;
+  }
+
+  addRoom(name) {
+    const room = { id: `r${crypto.randomBytes(4).toString('hex')}`, name: roomName(name) };
+    this.settings.rooms.push(room);
+    this.saveRooms();
+    return room;
+  }
+
+  renameRoom(id, name) {
+    const room = this.settings.rooms.find((r) => r.id === id);
+    if (!room) return null;
+    room.name = roomName(name);
+    this.saveRooms();
+    return room;
+  }
+
+  // The boards of a removed room go back to the main room.
+  removeRoom(id) {
+    this.settings.rooms = this.settings.rooms.filter((r) => r.id !== id);
+    for (const [sid, r] of Object.entries(this.settings.board_room)) if (r === id) delete this.settings.board_room[sid];
+    this.saveRooms();
+  }
+
+  // room: a room id, or null for the main room.
+  setBoardRoom(sid, room) {
+    if (room && this.settings.rooms.some((r) => r.id === room)) this.settings.board_room[sid] = room;
+    else delete this.settings.board_room[sid];
+    this.saveRooms();
   }
 
   maxPages(b) { return b.max_pages ? clampPages(b.max_pages) : this.settings.max_pages; }
@@ -553,6 +598,7 @@ class Store extends EventEmitter {
     fs.rmSync(path.join(this.assetDir, b.file_key || fileKey(sid)), { recursive: true, force: true });
     fs.rmSync(path.join(this.historyDir, b.file_key || fileKey(sid)), { recursive: true, force: true });
     for (const k of [...this.history.keys()]) if (k.startsWith(`${b.file_key}/`)) this.history.delete(k);
+    if (this.settings.board_room[sid]) { delete this.settings.board_room[sid]; fs.writeFileSync(this.settingsFile, JSON.stringify(this.settings, null, 1)); }
     this.emit('change', { sid, rev: -1, kind: 'removed' });
   }
 
@@ -571,7 +617,7 @@ class Store extends EventEmitter {
   summary(b) {
     return {
       session_id: b.session_id, name: b.name, title: b.pages[0].doc.title, status: this.status(b), created_at: b.created_at,
-      pages: b.pages.length, ...(b.shared ? { shared: true } : {}),
+      pages: b.pages.length, ...(b.shared ? { shared: true } : {}), room: this.roomOf(b.session_id),
       updated_at: b.updated_at, rev: b.rev, archived: b.archived,
       unread_by_agent: b.inbox.filter((e) => !e.read_at).length,
       last_agent_msg: (() => { const m = b.thread.filter((x) => x.from === 'agent').pop(); return m ? { id: m.id, text: m.text.slice(0, 160) } : null; })(),

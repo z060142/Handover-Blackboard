@@ -172,7 +172,7 @@ function renderBoards() {
   $('#count').textContent = t('admin.boards.count', { shown: rows.length, n: state.boards.length });
   if ($('#rows').contains(document.activeElement) && document.activeElement.tagName === 'SELECT') return; // don't close an open list
   const s = state.status.settings;
-  if (!rows.length) { $('#rows').innerHTML = `<tr class="empty-row"><td colspan="14">${esc(t('admin.boards.none'))}</td></tr>`; return; }
+  if (!rows.length) { $('#rows').innerHTML = `<tr class="empty-row"><td colspan="15">${esc(t('admin.boards.none'))}</td></tr>`; return; }
   $('#rows').innerHTML = rows.map((b) => {
     const conn = b.connected_at ? `<span class="badge ok" title="${esc(t('admin.boards.lastCall', { when: rel(b.connected_at) }))}">${esc(t('admin.boards.connected'))}</span>` : `<span class="badge off">${esc(t('admin.boards.offline'))}</span>`;
     const r = b.render;
@@ -183,6 +183,7 @@ function renderBoards() {
     return `<tr class="${b.archived ? 'archived' : ''}" data-sid="${esc(b.session_id)}">
       <td title="${esc(statusLabel(b.status))}"><span class="dot ${esc(b.status)}"></span></td>
       <td class="who"><b>${esc(b.name)}</b><span>${esc(b.title)}</span></td>
+      <td><select class="sel" data-pa="room" aria-label="${esc(t('admin.boards.col.room'))}"><option value="">${esc(t('viewer.rooms.main'))}</option>${(s.rooms || []).map((r) => `<option value="${esc(r.id)}" ${b.room === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></td>
       <td><span class="sid" data-act="copy-sid" title="${esc(t('admin.boards.copySid', { sid: b.session_id }))}">${esc(b.session_id.length > 18 ? `${b.session_id.slice(0, 18)}…` : b.session_id)}</span></td>
       <td class="num"><button type="button" class="link" data-act="pages" title="${esc(t('admin.hist.title'))}">${b.pages}/${b.max_pages}${b.max_pages_override ? '*' : ''}</button></td>
       <td><select class="sel" data-pa="limit"><option value="">${esc(t('admin.hist.followGlobal', { n: s.max_pages }))}</option>${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}" ${b.max_pages_override === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></td>
@@ -215,6 +216,9 @@ $('#rows').addEventListener('change', async (e) => {
     if (e.target.dataset.pa === 'limit') {
       const r = await api(`/api/admin/boards/${sid}/max-pages`, { method: 'POST', body: { max_pages: e.target.value ? Number(e.target.value) : null } });
       toast(t('admin.hist.limitSaved', { n: r.max_pages }));
+    } else if (e.target.dataset.pa === 'room') {
+      await api(`/api/boards/${sid}/room`, { method: 'POST', body: { room: e.target.value || null } });
+      toast(t('admin.boards.roomSaved', { name: b ? b.name : '', room: e.target.selectedOptions[0].textContent }));
     } else if (e.target.dataset.pa === 'trust') {
       const on = e.target.checked;
       await api(`/api/admin/boards/${sid}/trust`, { method: 'POST', body: { trust: on } });

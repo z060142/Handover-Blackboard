@@ -168,13 +168,32 @@ function makeRoutes(host) {
     // --- user API (browser) ---
     if (p === '/api/boards' && m === 'GET') {
       const all = store.ordered().map((b) => store.summary(b));
-      return send(res, 200, { boards: all, theme: store.settings.theme, language: store.settings.language, user: host.isUser(req), features });
+      return send(res, 200, { boards: all, rooms: store.settings.rooms, theme: store.settings.theme, language: store.settings.language, user: host.isUser(req), features });
     }
     if (p === '/api/boards' && m === 'POST') { // a shared board: only the user makes one
       needUser(req);
+      const { name, room } = await jsonBody(req);
+      if (typeof name !== 'string' || !name.trim()) throw new OpError(400, 'a name is required', { code: 'text_required' });
+      const sid = store.createShared(name.trim().slice(0, 60)).session_id;
+      if (room) store.setBoardRoom(sid, String(room)); // made while looking at a room: it starts there
+      return send(res, 200, { board_id: sid });
+    }
+    // Rooms: the user's groups of boards (see store.js). Only the user changes them.
+    if (p === '/api/rooms' && m === 'POST') {
+      needUser(req);
       const { name } = await jsonBody(req);
       if (typeof name !== 'string' || !name.trim()) throw new OpError(400, 'a name is required', { code: 'text_required' });
-      return send(res, 200, { board_id: store.createShared(name.trim().slice(0, 60)).session_id });
+      return send(res, 200, store.addRoom(name));
+    }
+    const rmm = p.match(/^\/api\/rooms\/(r[0-9a-f]{8})$/);
+    if (rmm && (m === 'POST' || m === 'DELETE')) {
+      needUser(req);
+      if (m === 'DELETE') { store.removeRoom(rmm[1]); return send(res, 200, { ok: true }); }
+      const { name } = await jsonBody(req);
+      if (typeof name !== 'string' || !name.trim()) throw new OpError(400, 'a name is required', { code: 'text_required' });
+      const room = store.renameRoom(rmm[1], name);
+      if (!room) throw new OpError(404, 'no such room');
+      return send(res, 200, room);
     }
     if (p === '/api/board-order' && m === 'POST') {
       needUser(req);
@@ -222,6 +241,11 @@ function makeRoutes(host) {
       if (action === 'archive' && m === 'POST') {
         store.setArchived(board, (await jsonBody(req)).archived !== false);
         return send(res, 200, { ok: true });
+      }
+      if (action === 'room' && m === 'POST') {
+        const { room } = await jsonBody(req);
+        store.setBoardRoom(sid, room ? String(room) : null);
+        return send(res, 200, { ok: true, room: store.roomOf(sid) });
       }
       if (action === 'render' && m === 'POST') {
         const r = await jsonBody(req);

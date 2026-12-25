@@ -330,7 +330,7 @@
   .rd-shape { fill-opacity: .18; stroke-width: 2.2; mix-blend-mode: multiply; }
 
   /* ---------- desktop window ---------- */
-  &.desktop #plates::before { color: rgba(233, 220, 200, .6); }
+  #btn-rooms { color: rgba(233, 220, 200, .6); }
 
   /* ---------- admin panel: index cards on cork ---------- */
   #bar { background: linear-gradient(180deg, var(--wood-hi), var(--wood) 60%, var(--wood-lo)); color: #2e1f0e; box-shadow: 0 4px 14px rgba(30, 18, 6, .4), inset 0 1px 0 rgba(255, 236, 200, .4); }
