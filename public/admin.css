@@ -121,7 +121,7 @@ main { flex: 1; min-height: 0; overflow: auto; padding: 22px clamp(16px, 3vw, 40
 .row:last-child { border-bottom: 0; }
 .row > span:first-child { min-width: 0; }
 .num-input { width: 90px; background: rgba(0, 0, 0, .25); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; }
-.switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
+.switch { position: relative; display: inline-flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
 .switch input { position: absolute; opacity: 0; pointer-events: none; }
 .switch span { width: 38px; height: 21px; border-radius: 11px; background: color-mix(in srgb, var(--chalk) 18%, transparent); position: relative; transition: background .15s; flex: none; }
 .switch span::after { content: ''; position: absolute; left: 3px; top: 3px; width: 15px; height: 15px; border-radius: 50%; background: var(--chalk); transition: transform .15s; }
