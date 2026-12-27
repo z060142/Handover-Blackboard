@@ -676,6 +676,21 @@ onLangChange(() => {
   if (state.hist) { try { $('#hist-frame').contentWindow.location.reload(); } catch {} }
 });
 
+// "Back to the board": when we came from the board, go back in history rather than load it again.
+// Phone browsers then show the board exactly as it was; a fresh load could leave the bottom bar under
+// the browser's own toolbar. If going back only moved the history frame, load the board after all.
+$('.back').addEventListener('click', (e) => {
+  let from;
+  try { from = new URL(document.referrer); } catch { return; }
+  if (from.origin !== location.origin || from.pathname !== new URL(e.currentTarget.href).pathname) return;
+  e.preventDefault();
+  const href = e.currentTarget.href;
+  let left = false;
+  addEventListener('pagehide', () => { left = true; }, { once: true });
+  history.back();
+  setTimeout(() => { if (!left) location.href = href; }, 700);
+});
+
 const initial = location.hash.slice(1);
 if (['overview', 'boards', 'agents', 'connect', 'settings', 'log', 'about'].includes(initial)) showTab(initial);
 applyTheme(document.documentElement.dataset.theme); // the server put the active theme on <html>
